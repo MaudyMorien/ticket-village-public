@@ -18,6 +18,8 @@ export interface LiveSigns {
     crates: number;
     /** The flag on the pole: a deploy that just went well, one that failed, or one that is running. */
     flag: 'live' | 'failed' | 'running' | null;
+    /** The server has been idle so long that the cloud may reclaim it: cobwebs on the building. */
+    cobweb: boolean;
 }
 
 export function liveSigns(live: ProjectLive, now: number): LiveSigns {
@@ -42,8 +44,11 @@ export function liveSigns(live: ProjectLive, now: number): LiveSigns {
         fallenSign: live.dns === 'elsewhere' || live.dns === 'missing',
         crates: Math.max(0, live.deploy?.behind ?? 0),
         flag,
+        cobweb: live.server?.idle === 'idle',
     };
 }
+
+const STOPPED = new Set(['STOPPED', 'STOPPING', 'TERMINATED', 'TERMINATING']);
 
 /** What is wrong with a live site, as short phrases for the bar; empty when all is well (or not known yet). */
 export function liveProblems(live: ProjectLive): string[] {
@@ -56,5 +61,7 @@ export function liveProblems(live: ProjectLive): string[] {
     if (live.dns === 'elsewhere') problems.push('name points elsewhere');
     if (live.dns === 'missing') problems.push('name does not resolve');
     if (live.deploy?.latest?.state === 'failure') problems.push('deploy failed');
+    if (live.server?.state && STOPPED.has(live.server.state)) problems.push(`server ${live.server.state.toLowerCase()}`);
+    else if (live.server?.idle === 'idle') problems.push('server idle, Oracle may reclaim it');
     return problems;
 }

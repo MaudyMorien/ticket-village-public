@@ -55,6 +55,7 @@ const LIVE: [string, (x: Ctx) => void][] = [
     ['Certificate runs out', x => S.lockSign(x, 11, 8, 'warn')],
     ['Name points elsewhere', x => S.fallenSignpost(x, 7, 18)],
     ['Slow', x => S.snail(x, 10, 18, 0)],
+    ['Server idle', x => S.cobweb(x, 12, 10)],
     [
         'Broken or down',
         x => {

@@ -1,5 +1,6 @@
 // The one place that knows every adapter: it wires them into the use cases of each context and hands
 // those to the HTTP interface. Nothing else creates adapters (the hook has its own small wiring in hook.ts).
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     ContinueHelper,
@@ -43,7 +44,9 @@ import { CheckSites } from '../hosting/application/check-sites.js';
 import { DnsNameResolver } from '../hosting/infrastructure/dns-name-resolver.js';
 import { GhDeployRuns } from '../hosting/infrastructure/gh-deploy-runs.js';
 import { HttpsSiteProbe } from '../hosting/infrastructure/https-site-probe.js';
-import { systemClock } from '../shared-kernel/clock.js';
+import { CheckServers } from '../hosting/application/check-servers.js';
+import { OciCloudServers } from '../hosting/infrastructure/oci-cloud-servers.js';
+import { type Clock, systemClock } from '../shared-kernel/clock.js';
 import { GetStandup } from '../village/application/get-standup.js';
 import { GetVillage } from '../village/application/get-village.js';
 import { FileDecorationStore } from '../village/infrastructure/file-decoration-store.js';
@@ -99,6 +102,8 @@ export function compose(cfg: Config) {
     const vpn = cfg.acc ? new CheckVpn(new RouteVpnProbe(cfg.acc.target.split('@').pop() ?? '')) : null;
     // Hosting: the live sites of your private projects, for the ones with a `site` in projects.json.
     const sites = new CheckSites(new HttpsSiteProbe(), new DnsNameResolver(), new GhDeployRuns(runGh), clock);
+    // Their servers in Oracle Cloud, with OCI_* in .env; a key that cannot be read leaves them out.
+    const servers = cfg.oci ? ociServers(cfg.oci, clock) : null;
 
     const village = new GetVillage(
         {
@@ -107,6 +112,7 @@ export function compose(cfg: Config) {
             projects,
             decorations: new FileDecorationStore(STATE_DIR),
             sites,
+            ...(servers ? { servers } : {}),
             ...(acceptance && environments && vpn ? { acceptance, environments, vpn } : {}),
         },
         {
@@ -185,4 +191,16 @@ export function compose(cfg: Config) {
         /** On a stop: let go of the helpers, but leave them running in tmux. */
         detachHelpers: () => runtime.detachAll(),
     };
+}
+
+/** Reads servers with the Oracle Cloud API key from .env; null (and a warning) when the key file cannot be read. */
+function ociServers(oci: NonNullable<Config['oci']>, clock: Clock): CheckServers | null {
+    let key: string;
+    try {
+        key = readFileSync(oci.keyFile, 'utf8');
+    } catch {
+        console.warn(`Oracle Cloud: cannot read the key in OCI_KEY_FILE (${oci.keyFile}); servers are not checked.`);
+        return null;
+    }
+    return new CheckServers(new OciCloudServers({ ...oci, key }), clock);
 }

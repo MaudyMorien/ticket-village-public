@@ -298,6 +298,10 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         onMap(sctx, cam);
         // Beside a private project's building: how its live site is doing (ADR 0025).
         const drawLive = (hx: number, hy: number, signs: LiveSigns): void => {
+            if (signs.cobweb) {
+                S.cobweb(sctx, hx + 6, hy + 18);
+                S.cobweb(sctx, hx + 36, hy + 20);
+            }
             if (signs.flag) S.deployFlag(sctx, hx - 7, hy + 14, signs.flag, t);
             if (signs.lock) S.lockSign(sctx, hx - 12, hy + 30, signs.lock);
             if (signs.crates) S.crates(sctx, hx + 2, hy + 36, signs.crates);

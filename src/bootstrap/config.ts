@@ -43,6 +43,8 @@ export interface Config {
     };
     /** The docker environments the generator house wakes up, in this order; empty when DOCKER_ENVS is not set. */
     docker: { name: string; path: string }[];
+    /** An Oracle Cloud API key to read your servers with, or null when OCI_* is not filled in. */
+    oci: { tenancy: string; user: string; fingerprint: string; keyFile: string; region: string } | null;
     /** Acceptance over ssh, or null when ACC_SSH is not set. */
     acc: {
         target: string;
@@ -153,6 +155,16 @@ export function config(env: NodeJS.ProcessEnv = process.env): Config {
             ignoreAuthors: list(env.GITHUB_IGNORE_AUTHORS ?? 'dependabot'),
         },
         docker: parseDockerEnvs(env.DOCKER_ENVS || '', env.HOME || process.cwd()),
+        oci:
+            env.OCI_TENANCY && env.OCI_USER && env.OCI_FINGERPRINT && env.OCI_KEY_FILE && env.OCI_REGION
+                ? {
+                      tenancy: env.OCI_TENANCY.trim(),
+                      user: env.OCI_USER.trim(),
+                      fingerprint: env.OCI_FINGERPRINT.trim(),
+                      keyFile: env.OCI_KEY_FILE.trim().replace(/^~(?=\/)/, env.HOME || '~'),
+                      region: env.OCI_REGION.trim(),
+                  }
+                : null,
         acc: env.ACC_SSH
             ? {
                   target: env.ACC_SSH.trim(),

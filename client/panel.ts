@@ -22,6 +22,7 @@ import type {
     HelperRoom,
     QueuedHelperInfo,
     ProjectLive,
+    ProjectServer,
     DeployRunInfo,
 } from '../contract/index.js';
 import type { Animal, Booth, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
@@ -370,6 +371,33 @@ function liveBox(live: ProjectLive): string {
                     ${behind !== null ? `<dt>Waiting</dt><dd>${behind}</dd>` : ''}
                 </dl>
                 ${live.checkedAt ? `<p class="hint">Checked ${ago(live.checkedAt)}, every few minutes.</p>` : ''}
+            </div>
+            ${live.server ? serverBox(live.server) : ''}`;
+}
+
+/** The server in the cloud: its state, and how close it is to being reclaimed for being idle. */
+function serverBox(server: ProjectServer): string {
+    const pct = (n: number | null): string => (n === null ? '<span class="muted">no data</span>' : `${n}%`);
+    const verdict =
+        server.idle === 'idle'
+            ? `Idle: below ${server.limit}% for ${server.days} days, so Oracle may reclaim it. Give it some work, or check the reclaim rules in Oracle's console.`
+            : server.idle === 'busy'
+              ? `Busy enough: Oracle reclaims an Always Free server only below ${server.limit}% for ${server.days} days.`
+              : null;
+    return `
+            <div class="box">
+                <p class="section-title">Server</p>
+                ${
+                    server.error
+                        ? `<p class="muted">${esc(server.error)}</p>`
+                        : `<dl class="meta">
+                    <dt>State</dt><dd>${server.state ? esc(server.state.toLowerCase()) : '<span class="muted">being read…</span>'}</dd>
+                    ${server.shape ? `<dt>Shape</dt><dd>${esc(server.shape)}</dd>` : ''}
+                    <dt>CPU</dt><dd>${pct(server.cpuP95)} <span class="muted">(95th percentile, ${server.days} days)</span></dd>
+                    ${server.memoryCounts ? `<dt>Memory</dt><dd>${pct(server.memoryP95)}</dd>` : ''}
+                </dl>
+                ${verdict ? `<p class="hint">${verdict}</p>` : ''}`
+                }
             </div>`;
 }
 

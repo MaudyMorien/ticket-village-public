@@ -29,3 +29,4 @@ Each file records one decision: the context, what we decided and what follows fr
 | [0023](0023-helpers-wait-in-line-for-room.md)                | Helpers wait in line for room                               | Accepted                          |
 | [0024](0024-pull-requests-live-one-life.md)                  | A pull request animal lives one life: shelter, kennel, farm | Accepted                          |
 | [0025](0025-private-projects-watch-their-live-site.md)       | Private projects watch their live site                      | Accepted                          |
+| [0026](0026-servers-read-from-oracle-cloud.md)               | Servers are read from Oracle Cloud, read only               | Accepted                          |

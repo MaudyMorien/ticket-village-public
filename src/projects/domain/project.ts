@@ -31,6 +31,8 @@ export interface ProjectSite {
     ip: string | null;
     /** The file name of the GitHub workflow that deploys it, such as `deploy.yml`; needs the project's repo. */
     deployWorkflow: string | null;
+    /** The server it runs on in Oracle Cloud: the instance's OCID (ADR 0026). */
+    server: string | null;
 }
 
 const withoutSlash = (path: string): string => path.replace(/\/+$/, '');

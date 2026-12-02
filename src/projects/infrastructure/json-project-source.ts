@@ -15,11 +15,13 @@ interface ProjectEntry {
     site?: unknown;
     ip?: unknown;
     deploy?: unknown;
+    server?: unknown;
 }
 
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 const IPV4 = /^(\d{1,3}\.){3}\d{1,3}$/;
 const WORKFLOW = /^[\w.-]+\.ya?ml$/;
+const INSTANCE = /^ocid1\.instance\.[\w.-]+$/;
 
 /** The live site of an entry: an http(s) address, with an optional server address and deploy workflow. */
 function siteOf(entry: ProjectEntry): ProjectSite | null {
@@ -35,6 +37,7 @@ function siteOf(entry: ProjectEntry): ProjectSite | null {
         url: url.href,
         ip: typeof entry.ip === 'string' && IPV4.test(entry.ip.trim()) ? entry.ip.trim() : null,
         deployWorkflow: typeof entry.deploy === 'string' && WORKFLOW.test(entry.deploy.trim()) ? entry.deploy.trim() : null,
+        server: typeof entry.server === 'string' && INSTANCE.test(entry.server.trim()) ? entry.server.trim() : null,
     };
 }
 

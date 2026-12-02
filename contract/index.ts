@@ -116,6 +116,28 @@ export interface ProjectLive {
     deployError: string | null;
     /** When it was last checked, in ms; 0 when not yet. */
     checkedAt: number;
+    /** The server it runs on in Oracle Cloud, when one is set (ADR 0026). */
+    server: ProjectServer | null;
+}
+
+/** A project's server in the cloud, and whether the cloud may reclaim it for being idle. */
+export interface ProjectServer {
+    name: string | null;
+    /** As the cloud says it: RUNNING, STOPPED, ...; null when it could not be read. */
+    state: string | null;
+    shape: string | null;
+    /** The 95th percentile of CPU and memory use over the last week, in percent. */
+    cpuP95: number | null;
+    memoryP95: number | null;
+    /** Whether memory counts for reclaiming (Ampere A1 shapes). */
+    memoryCounts: boolean;
+    /** `idle`: it may be reclaimed; below `limit` percent for `days` days. */
+    idle: 'idle' | 'busy' | 'unknown';
+    limit: number;
+    days: number;
+    /** Why it could not be read, such as OCI_* missing in .env. */
+    error: string | null;
+    checkedAt: number;
 }
 
 export interface ProjectDeploy {

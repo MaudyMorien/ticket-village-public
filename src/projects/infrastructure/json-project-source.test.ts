@@ -42,7 +42,14 @@ describe('JsonProjectSource', () => {
     it('reads a live site with the server address and deploy workflow, leaving out what it cannot use', () => {
         const file = write({
             projects: [
-                { name: 'A', path: '/a', site: 'https://a.example', ip: '1.2.3.4', deploy: 'deploy.yml' },
+                {
+                    name: 'A',
+                    path: '/a',
+                    site: 'https://a.example',
+                    ip: '1.2.3.4',
+                    deploy: 'deploy.yml',
+                    server: 'ocid1.instance.oc1.eu-amsterdam-1.abc',
+                },
                 { name: 'B', path: '/b', site: 'https://b.example/app', ip: 'not an ip', deploy: 'rm -rf' },
                 { name: 'C', path: '/c', site: 'ftp://c.example' },
                 { name: 'D', path: '/d', site: 'not a url' },
@@ -51,8 +58,8 @@ describe('JsonProjectSource', () => {
         assert.deepEqual(
             new JsonProjectSource(file, '/Users/me').list().map(p => p.site),
             [
-                { url: 'https://a.example/', ip: '1.2.3.4', deployWorkflow: 'deploy.yml' },
-                { url: 'https://b.example/app', ip: null, deployWorkflow: null },
+                { url: 'https://a.example/', ip: '1.2.3.4', deployWorkflow: 'deploy.yml', server: 'ocid1.instance.oc1.eu-amsterdam-1.abc' },
+                { url: 'https://b.example/app', ip: null, deployWorkflow: null, server: null },
                 null,
                 null,
             ],

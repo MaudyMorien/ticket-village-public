@@ -9,6 +9,7 @@ import type { IssueKey } from '../../shared-kernel/issue-key.js';
 import type { ProjectId } from '../../shared-kernel/project-id.js';
 import type { SprintResult } from '../../work/application/list-sprint-work-items.js';
 import type { WorkItem } from '../../work/domain/work-item.js';
+import type { ServerCheck } from '../../hosting/application/check-servers.js';
 import { type SiteCheck, type SiteTarget, UNCHECKED } from '../../hosting/application/check-sites.js';
 import { GetVillage, type VillageSources } from './get-village.js';
 
@@ -78,6 +79,7 @@ function village(
     prResult = prs,
     acc: AccResult | null = null,
     sites?: VillageSources['sites'],
+    servers?: VillageSources['servers'],
 ) {
     const calls = { sprint: 0 };
     const getVillage = new GetVillage(
@@ -91,6 +93,7 @@ function village(
             pullRequests: { execute: async () => prResult },
             projects: { execute: () => projects },
             ...(sites ? { sites } : {}),
+            ...(servers ? { servers } : {}),
             ...(acc
                 ? {
                       acceptance: { execute: async () => acc },
@@ -228,7 +231,7 @@ describe('GetVillage', () => {
     });
 
     it("watches a private project's live site, with its deploy workflow and server address", async () => {
-        const site = { url: 'https://oracle.example/', ip: '1.2.3.4', deployWorkflow: 'deploy.yml' };
+        const site = { url: 'https://oracle.example/', ip: '1.2.3.4', deployWorkflow: 'deploy.yml', server: null };
         const asked: SiteTarget[][] = [];
         const sites = {
             latest: (targets: SiteTarget[]): Record<string, SiteCheck> => {
@@ -255,6 +258,35 @@ describe('GetVillage', () => {
                 [undefined, undefined, undefined, undefined],
             ],
         );
+    });
+
+    it("reads a project's server when a cloud is set up, and says what to fill in when not", async () => {
+        const site = { url: 'https://oracle.example/', ip: null, deployWorkflow: null, server: 'ocid1.instance.oc1.x' };
+        const sites = { latest: (): Record<string, SiteCheck> => ({}) };
+        const servers = {
+            latest: (ids: string[]): Record<string, ServerCheck> =>
+                Object.fromEntries(
+                    ids.map(id => [
+                        id,
+                        {
+                            info: { name: 'oracle', state: 'RUNNING', shape: 'VM.Standard.A1.Flex', compartmentId: 'c' },
+                            cpuP95: 3,
+                            memoryP95: 8,
+                            idle: 'idle' as const,
+                            error: null,
+                            at: 7,
+                        },
+                    ]),
+                ),
+        };
+        const withCloud = await village(undefined, sprint, [{ ...oracle, site }], prs, null, sites, servers).getVillage.execute();
+        const server = withCloud.projects[0]?.live?.server;
+        assert.deepEqual(
+            [server?.state, server?.idle, server?.cpuP95, server?.memoryCounts, server?.limit, server?.days],
+            ['RUNNING', 'idle', 3, true, 20, 7],
+        );
+        const withoutCloud = await village(undefined, sprint, [{ ...oracle, site }], prs, null, sites).getVillage.execute();
+        assert.match(withoutCloud.projects[0]?.live?.server?.error ?? '', /OCI_/);
     });
 
     it('puts a booth on the acc island for each of your issues with an environment, with the weather', async () => {

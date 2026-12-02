@@ -22,6 +22,24 @@ describe('config', () => {
         assert.deepEqual(cfg.jira.projects, []);
         assert.equal(cfg.github.mergedDays, 14);
     });
+    it('reads an Oracle Cloud API key only when all of it is filled in', () => {
+        const oci = {
+            OCI_TENANCY: 't',
+            OCI_USER: 'u',
+            OCI_FINGERPRINT: 'f',
+            OCI_KEY_FILE: '~/.oci/village.pem',
+            OCI_REGION: 'eu-amsterdam-1',
+            HOME: '/Users/me',
+        };
+        assert.deepEqual(config(oci).oci, {
+            tenancy: 't',
+            user: 'u',
+            fingerprint: 'f',
+            keyFile: '/Users/me/.oci/village.pem',
+            region: 'eu-amsterdam-1',
+        });
+        assert.equal(config({ ...oci, OCI_REGION: '' }).oci, null);
+    });
     it('leaves out dependabot unless told otherwise; empty means nobody', () => {
         assert.deepEqual(config({}).github.ignoreAuthors, ['dependabot']);
         assert.deepEqual(config({ GITHUB_IGNORE_AUTHORS: 'dependabot, renovate' }).github.ignoreAuthors, ['dependabot', 'renovate']);

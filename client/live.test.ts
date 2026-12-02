@@ -25,12 +25,21 @@ const live = (over: Partial<ProjectLive> = {}): ProjectLive => ({
     deploy: null,
     deployError: null,
     checkedAt: NOW,
+    server: null,
     ...over,
 });
 
 describe('liveSigns', () => {
     it('shows nothing for a healthy site', () => {
-        assert.deepEqual(liveSigns(live(), NOW), { smoke: false, snail: false, lock: null, fallenSign: false, crates: 0, flag: null });
+        assert.deepEqual(liveSigns(live(), NOW), {
+            smoke: false,
+            snail: false,
+            lock: null,
+            fallenSign: false,
+            crates: 0,
+            flag: null,
+            cobweb: false,
+        });
     });
 
     it('smokes when down or broken, and shows a snail when slow', () => {
@@ -55,6 +64,33 @@ describe('liveSigns', () => {
         assert.equal(liveSigns(live({ deploy: { latest: old, live: old, behind: 0 } }), NOW).flag, null);
         assert.equal(liveSigns(live({ deploy: { ...deploy, latest: run('failure', 5) } }), NOW).flag, 'failed');
         assert.equal(liveSigns(live({ deploy: { ...deploy, latest: run('running', 1) } }), NOW).flag, 'running');
+    });
+});
+
+const server = (over: Partial<NonNullable<ProjectLive['server']>> = {}): NonNullable<ProjectLive['server']> => ({
+    name: 'oracle',
+    state: 'RUNNING',
+    shape: 'VM.Standard.E2.1.Micro',
+    cpuP95: 30,
+    memoryP95: null,
+    memoryCounts: false,
+    idle: 'busy',
+    limit: 20,
+    days: 7,
+    error: null,
+    checkedAt: NOW,
+    ...over,
+});
+
+describe('the server', () => {
+    it('gets cobwebs and a warning when Oracle may reclaim it for being idle', () => {
+        assert.equal(liveSigns(live({ server: server({ idle: 'idle', cpuP95: 3 }) }), NOW).cobweb, true);
+        assert.equal(liveSigns(live({ server: server() }), NOW).cobweb, false);
+        assert.deepEqual(liveProblems(live({ server: server({ idle: 'idle', cpuP95: 3 }) })), ['server idle, Oracle may reclaim it']);
+    });
+
+    it('says when it is stopped', () => {
+        assert.deepEqual(liveProblems(live({ server: server({ state: 'STOPPED', idle: 'idle' }) })), ['server stopped']);
     });
 });
 

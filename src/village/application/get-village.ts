@@ -8,6 +8,7 @@ import type {
     Pet,
     Project as ProjectView,
     ProjectLive,
+    ProjectServer,
     PullRequest as PullRequestView,
     World,
 } from '../../../contract/index.js';
@@ -24,6 +25,8 @@ import type { SprintResult } from '../../work/application/list-sprint-work-items
 import type { WorkItem } from '../../work/domain/work-item.js';
 import { type SiteCheck, type SiteTarget, UNCHECKED } from '../../hosting/application/check-sites.js';
 import { CERT_WARN_DAYS } from '../../hosting/domain/site.js';
+import { type ServerCheck, UNCHECKED_SERVER } from '../../hosting/application/check-servers.js';
+import { IDLE_DAYS, IDLE_LIMIT, memoryCounts } from '../../hosting/domain/server.js';
 import type { DecorationStore } from './decoration-store.js';
 import { lettersFor } from './mail.js';
 
@@ -42,6 +45,8 @@ export interface VillageSources {
     decorations?: DecorationStore;
     /** How your private projects' live sites are doing; checked in the background, so it never waits. */
     sites?: { latest(targets: SiteTarget[]): Record<string, SiteCheck> };
+    /** Your servers in the cloud; missing when no cloud is set up. Read in the background. */
+    servers?: { latest(ids: string[]): Record<string, ServerCheck> };
 }
 
 export interface VillageSettings {
@@ -116,6 +121,8 @@ export class GetVillage {
         const projects = this.sources.projects.execute();
         const sites =
             this.sources.sites?.latest(projects.flatMap(project => (project.site ? [siteTarget(project, project.site)] : []))) ?? {};
+        const servers =
+            this.sources.servers?.latest(projects.flatMap(project => (project.site?.server ? [project.site.server] : []))) ?? {};
         const now = this.clock.now();
         const period = sprint.ok ? sprint.sprint.period : null;
         const sprintStart = period ? Date.parse(period.start) : null;
@@ -129,7 +136,7 @@ export class GetVillage {
             github: { ok: github.ok, error: github.error, configured: github.configured },
             issues: sprint.ok ? sprint.sprint.items.map(item => this.house(item, sprint.sprint.me.accountId, now)) : [],
             prs: github.pullRequests.flatMap(pr => this.animal(pr, projects, now, sprintStart) ?? []),
-            projects: projects.map(project => this.building(project, sites)),
+            projects: projects.map(project => this.building(project, sites, servers)),
             decorations: sprint.ok ? this.decorations(sprint.sprint.items, sprint.sprint.me.accountId, sprint.sprint.site) : [],
             acc:
                 acc &&
@@ -217,8 +224,11 @@ export class GetVillage {
     }
 
     /** A private project as a building in your private village. Its folder stays on the server. */
-    private building(project: Project, sites: Record<string, SiteCheck>): ProjectView {
+    private building(project: Project, sites: Record<string, SiteCheck>, servers: Record<string, ServerCheck>): ProjectView {
         const check = project.site ? sites[project.site.url] : undefined;
+        const server = project.site?.server
+            ? serverOf(this.sources.servers ? (servers[project.site.server] ?? UNCHECKED_SERVER) : null)
+            : null;
         return {
             id: project.id,
             name: project.name,
@@ -231,6 +241,7 @@ export class GetVillage {
                       ip: project.site.ip,
                       certWarnDays: CERT_WARN_DAYS,
                       ...liveOf(check ?? UNCHECKED),
+                      server,
                   }
                 : null,
         };
@@ -270,7 +281,37 @@ function siteTarget(project: Project, site: ProjectSite): SiteTarget {
     return { url: site.url, ip: site.ip, repo: project.repo, workflow: site.deployWorkflow };
 }
 
-function liveOf(check: SiteCheck): Omit<ProjectLive, 'url' | 'ip' | 'certWarnDays'> {
+/** A server as the page sees it; without a cloud set up (null), it says what to fill in. */
+function serverOf(check: ServerCheck | null): ProjectServer {
+    const base = { limit: IDLE_LIMIT, days: IDLE_DAYS };
+    if (!check)
+        return {
+            ...base,
+            name: null,
+            state: null,
+            shape: null,
+            cpuP95: null,
+            memoryP95: null,
+            memoryCounts: false,
+            idle: 'unknown',
+            error: 'Oracle Cloud is not set up: fill in OCI_* in .env.',
+            checkedAt: 0,
+        };
+    return {
+        ...base,
+        name: check.info?.name ?? null,
+        state: check.info?.state ?? null,
+        shape: check.info?.shape ?? null,
+        cpuP95: check.cpuP95,
+        memoryP95: check.memoryP95,
+        memoryCounts: check.info ? memoryCounts(check.info.shape) : false,
+        idle: check.idle,
+        error: check.error,
+        checkedAt: check.at,
+    };
+}
+
+function liveOf(check: SiteCheck): Omit<ProjectLive, 'url' | 'ip' | 'certWarnDays' | 'server'> {
     return {
         health: check.health,
         status: check.status,
