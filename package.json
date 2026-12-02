@@ -13,11 +13,12 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run lint && npm run format:check && npm test",
+    "check": "npm run lint && npm run format:check && npm run adr:check && npm test",
     "agent:install": "tsc -b && node scripts/launch-agent.js install",
     "agent:restart": "tsc -b && node scripts/launch-agent.js restart",
     "agent:status": "node scripts/launch-agent.js status",
-    "agent:uninstall": "node scripts/launch-agent.js uninstall"
+    "agent:uninstall": "node scripts/launch-agent.js uninstall",
+    "adr:check": "node scripts/check-adrs.js"
   },
   "engines": {
     "node": ">=22"

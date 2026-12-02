@@ -17,3 +17,12 @@ Each file records one decision: the context, what we decided and what follows fr
 | [0011](0011-acceptance-read-over-ssh.md)                     | Acceptance is read over ssh                              | Accepted (fog superseded by 0012) |
 | [0012](0012-broken-environments-instead-of-fog.md)           | Broken environments instead of fog                       | Accepted                          |
 | [0013](0013-the-library-reads-claude-code-memory.md)         | The library reads Claude Code's memory                   | Accepted                          |
+| [0014](0014-done-issues-earn-decorations.md)                 | Done issues earn decorations, remembered in a file       | Accepted                          |
+| [0015](0015-a-helper-waits-only-when-it-asks.md)             | A helper only waits for you when it asks something       | Accepted                          |
+| [0016](0016-helpers-link-to-a-pull-request.md)               | A helper links to the pull request in its first message  | Accepted                          |
+| [0017](0017-the-generator-restarts-docker-environments.md)   | The generator house restarts your docker environments    | Accepted                          |
+| [0018](0018-sound-made-with-web-audio.md)                    | Sound is made with Web Audio, without sound files        | Accepted                          |
+| [0019](0019-terminal-replays-without-reports.md)             | Terminal replays leave out the terminal's own answers    | Accepted                          |
+| [0020](0020-run-as-a-launch-agent.md)                        | The village runs as a macOS LaunchAgent, not in docker   | Accepted                          |
+| [0021](0021-a-public-copy-is-exported.md)                    | A public copy is exported from the private repository    | Accepted                          |
+| [0022](0022-every-source-is-optional.md)                     | Every outside source is optional                         | Accepted                          |

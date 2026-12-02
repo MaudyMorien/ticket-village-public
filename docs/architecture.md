@@ -151,6 +151,8 @@ flowchart TD
 
 "Start a new helper instead" skips straight to the last step.
 
+A task for a pull request goes the same way, to the helper that has that pull request in its first message ([ADR 0016](adr/0016-helpers-link-to-a-pull-request.md)); such a helper is not linked to an issue by its branch.
+
 ### The mailbox
 
 Jira does not know which comments you read, so the village decides what a letter is: a comment by someone else after your own last comment on the issue, of the last two weeks (`village/application/mail.ts`). On a colleague's house only letters that mention you count. The comments come with the sprint search (one request), as plain text with the people they mention (`JiraWorkItemSource` reads the Atlassian Document Format). Which letters you opened is remembered per browser; opening the house puts the flag down.
@@ -165,7 +167,7 @@ The Library context reads Claude Code's memory folders on every request ([ADR 00
 
 ### Decorations
 
-`GetVillage` hands every issue of yours it sees in a done status to the `DecorationStore` port, which remembers them in `state/done-issues.json`, so a decoration stays after the sprint closes. The moment it counts from is when Jira says the status moved to the done category (`statuscategorychangedate`), or its last update when Jira does not say. Done issues earn decorations rather than merged pull requests, because research issues usually have no pull request. Only the decorations of the current season stand on the square: at the change of season (midnight on the first of March, June, September and December) the square is cleared and you start earning the new season's kinds. The older ones stay in the store and become crystals in the crystal museum: one per past season, sized by how many issues went to done in it (`crystalsOf` on the page, from the same store). The page places this season's ones around the square in the order they went to done, oldest nearest, and shows the newest when they no longer fit.
+`GetVillage` hands every issue of yours it sees in a done status to the `DecorationStore` port, which remembers them in `state/done-issues.json`, so a decoration stays after the sprint closes ([ADR 0014](adr/0014-done-issues-earn-decorations.md)). The moment it counts from is when Jira says the status moved to the done category (`statuscategorychangedate`), or its last update when Jira does not say. Done issues earn decorations rather than merged pull requests, because research issues usually have no pull request. Only the decorations of the current season stand on the square: at the change of season (midnight on the first of March, June, September and December) the square is cleared and you start earning the new season's kinds. The older ones stay in the store and become crystals in the crystal museum: one per past season, sized by how many issues went to done in it (`crystalsOf` on the page, from the same store). The page places this season's ones around the square in the order they went to done, oldest nearest, and shows the newest when they no longer fit.
 
 ### The acc island
 
@@ -173,7 +175,7 @@ The Acceptance context reads the acceptance host with one read-only ssh command 
 
 ### The generator house
 
-The Generator context knows the docker environments from `DOCKER_ENVS`: folders with a compose file, in order. `Generator.status()` asks `docker ps -a` which containers belong to each folder (by the compose working-directory label) and how many run. `Generator.wake()` restarts them in the background, one at a time (`docker compose stop`, then `up -d`, which also creates missing containers), and starts Docker Desktop first when docker does not answer. The first folder goes first, as it may hold a proxy the others need. The page reads `GET /api/generator` on its own, every twenty seconds and every two during a wake-up, like the helpers; the generator is not part of the village read model.
+The Generator context ([ADR 0017](adr/0017-the-generator-restarts-docker-environments.md)) knows the docker environments from `DOCKER_ENVS`: folders with a compose file, in order. `Generator.status()` asks `docker ps -a` which containers belong to each folder (by the compose working-directory label) and how many run. `Generator.wake()` restarts them in the background, one at a time (`docker compose stop`, then `up -d`, which also creates missing containers), and starts Docker Desktop first when docker does not answer. The first folder goes first, as it may hold a proxy the others need. The page reads `GET /api/generator` on its own, every twenty seconds and every two during a wake-up, like the helpers; the generator is not part of the village read model.
 
 ### Private projects
 
@@ -181,7 +183,15 @@ A helper belongs to a private project when it runs in the project's folder (or a
 
 ### The hook
 
-Claude Code runs `hooks/session-status.js` on every session event, which loads `bootstrap/hook.ts`. That wires the Helpers adapters and hands the input to `interfaces/hook/`, the driving adapter that turns it into a report for `RecordHookEvent`. The use case applies the helper state machine and the issue link policy, and stores the result through `SessionStore`; it asks the `Workspace` (git) and the `Transcript` only on the events that need them. The hook must never block Claude: it always exits 0 and stays fast, so it only loads the helpers context, not the whole server.
+Claude Code runs `hooks/session-status.js` on every session event, which loads `bootstrap/hook.ts`. That wires the Helpers adapters and hands the input to `interfaces/hook/`, the driving adapter that turns it into a report for `RecordHookEvent`. The use case applies the helper state machine (a finished turn only waits for you when it ends with a question, [ADR 0015](adr/0015-a-helper-waits-only-when-it-asks.md)) and the issue link policy, and stores the result through `SessionStore`; it asks the `Workspace` (git) and the `Transcript` only on the events that need them. The hook must never block Claude: it always exits 0 and stays fast, so it only loads the helpers context, not the whole server.
+
+### Optional sources
+
+Every outside source is optional ([ADR 0022](adr/0022-every-source-is-optional.md)). Without settings, Jira and GitHub come back as `ok: false` with `configured: false`, which the page shows as "not connected" instead of as a problem; acceptance, the generator and private projects only appear when they are set up. New trackers and forges come in as adapters behind `WorkItemSource` and `PullRequestSource`.
+
+### Running and sharing
+
+The village runs on the host, as a macOS LaunchAgent installed by `scripts/launch-agent.js`, not in docker, because it drives tmux, the `claude` CLI, docker and the VPN of this computer ([ADR 0020](adr/0020-run-as-a-launch-agent.md)). A public copy without work names is exported from this repository by `scripts/public-export.js` ([ADR 0021](adr/0021-a-public-copy-is-exported.md)).
 
 ## Source layout
 
@@ -251,26 +261,26 @@ Every `POST` must come from the village page itself (Origin check) and is valida
 
 The client is a driving adapter of its own kind: a browser app that renders the village read model. It has no domain logic; decisions such as task routing happen on the server. It is plain ES modules compiled by `tsc` and loaded by the browser without a bundler, typed strictly against `contract/`. Its parts:
 
-| Module             | Role                                                                                                                                                |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main`             | Boots the page: creates the parts below, wires them together and starts polling                                                                     |
-| `api`              | Typed calls to the HTTP API                                                                                                                         |
-| `state`            | The page state: world, sessions, selection, helper figures; notifies listeners on a change                                                          |
-| `layout`           | Read model to positions on the map (villages, plots, pens)                                                                                          |
-| `map`              | Map geometry and the background                                                                                                                     |
-| `sprites`          | Pixel drawing of houses, animals, people, lamps                                                                                                     |
-| `render`           | The canvas loop: only the part of the map in view, at the zoom times the screen's pixel density, with outline and shadow, selection, night and snow |
-| `viewport`         | Zoom, pan and hit testing                                                                                                                           |
-| `labels`           | The HTML overlay with labels and signs                                                                                                              |
-| `panel`            | HTML for the details modal                                                                                                                          |
-| `details`          | The details modal itself: renders `panel`, handles its buttons (tasks, moving a helper)                                                             |
-| `toolbar`          | The bar above the map: counters, "only my plots", time of day, sound, refresh, workday sun                                                          |
-| `sound`            | The bell, the chimes and click sounds, and a quiet tune; made with Web Audio, waiting for your first click                                          |
-| `legend`           | The legend under the map, drawn with the same sprites                                                                                               |
-| `dock`             | The terminal dock (xterm.js)                                                                                                                        |
-| `toast`            | Short messages and copying to the clipboard                                                                                                         |
-| `icons`            | Pixel icons for buttons and chips, drawn from little 9 by 9 maps as inline SVG                                                                      |
-| `clock`, `seasons` | Day and night by the clock, the season by the month, and the colours of the ground and trees per season                                             |
+| Module             | Role                                                                                                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`             | Boots the page: creates the parts below, wires them together and starts polling                                                                                |
+| `api`              | Typed calls to the HTTP API                                                                                                                                    |
+| `state`            | The page state: world, sessions, selection, helper figures; notifies listeners on a change                                                                     |
+| `layout`           | Read model to positions on the map (villages, plots, pens)                                                                                                     |
+| `map`              | Map geometry and the background                                                                                                                                |
+| `sprites`          | Pixel drawing of houses, animals, people, lamps                                                                                                                |
+| `render`           | The canvas loop: only the part of the map in view, at the zoom times the screen's pixel density, with outline and shadow, selection, night and snow            |
+| `viewport`         | Zoom, pan and hit testing                                                                                                                                      |
+| `labels`           | The HTML overlay with labels and signs                                                                                                                         |
+| `panel`            | HTML for the details modal                                                                                                                                     |
+| `details`          | The details modal itself: renders `panel`, handles its buttons (tasks, moving a helper)                                                                        |
+| `toolbar`          | The bar above the map: counters, "only my plots", time of day, sound, refresh, workday sun                                                                     |
+| `sound`            | The bell, the chimes and click sounds, and a quiet tune; made with Web Audio, waiting for your first click ([ADR 0018](adr/0018-sound-made-with-web-audio.md)) |
+| `legend`           | The legend under the map, drawn with the same sprites                                                                                                          |
+| `dock`             | The terminal dock (xterm.js); while old output is replayed it leaves out the terminal's own answers ([ADR 0019](adr/0019-terminal-replays-without-reports.md)) |
+| `toast`            | Short messages and copying to the clipboard                                                                                                                    |
+| `icons`            | Pixel icons for buttons and chips, drawn from little 9 by 9 maps as inline SVG                                                                                 |
+| `clock`, `seasons` | Day and night by the clock, the season by the month, and the colours of the ground and trees per season                                                        |
 
 The parts that need each other get it passed in by `main` (the renderer's redraw, the modal's open, the viewport's focus), so there are no import cycles: the screen parts import `state`, and `state` imports only `api`, `layout` and `map`.
 
