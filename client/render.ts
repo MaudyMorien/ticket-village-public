@@ -67,6 +67,7 @@ function prPose(pr: Animal, t: number): Pose {
 export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera | null): Renderer {
     let W = M.W;
     let H = M.H;
+    let shape = M.mapShape();
     const cv = canvas;
     const mainCtx = context2d(cv);
     // Everything standing on the ground is drawn on a sprite layer first, then gets an outline and a drop shadow.
@@ -416,10 +417,14 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
     return {
         canvas: cv,
         resize() {
+            // The ground changes with the villages too, not only with the size of the map.
+            if (M.mapShape() !== shape) {
+                shape = M.mapShape();
+                bg = M.buildBackground(season);
+            }
             if (M.H === H && M.W === W) return false;
             W = M.W;
             H = M.H;
-            bg = M.buildBackground(season);
             return true;
         },
         redraw,

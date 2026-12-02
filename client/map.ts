@@ -181,6 +181,9 @@ let HEDGED = 0;
 /** The village on a hill, or -1. */
 let HILL = -1;
 
+/** What the ground depends on besides its size: which plots are villages or woods, the hedges and the hill. */
+export const mapShape = (): string => `${W}x${H}:${VILLAGE_COUNT}:${HEDGED}:${HILL}`;
+
 /** Sets the size of the map. */
 
 export function configureMap(plotRows: number, plotCols = 3, options: MapOptions = {}): void {

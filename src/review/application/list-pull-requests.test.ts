@@ -60,5 +60,6 @@ describe('ListPullRequests', () => {
         const result = await new ListPullRequests(source, { repos: [], mergedDays: 14 }, clock).execute();
         assert.equal(result.ok, false);
         assert.match(result.error ?? '', /GITHUB_REPOS/);
+        assert.equal(result.configured, false);
     });
 });

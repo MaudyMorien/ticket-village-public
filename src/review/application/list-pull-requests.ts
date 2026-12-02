@@ -12,6 +12,8 @@ export interface PullRequestsResult {
     /** False when any repository could not be read; the others still come back. */
     ok: boolean;
     error: string | null;
+    /** False when no repositories are set up. */
+    configured: boolean;
     pullRequests: PullRequest[];
 }
 
@@ -32,7 +34,7 @@ export class ListPullRequests {
     async execute(): Promise<PullRequestsResult> {
         const { repos, mergedDays } = this.settings;
         if (!repos.length) {
-            return { ok: false, error: 'No repositories configured. Fill in GITHUB_REPOS in .env.', pullRequests: [] };
+            return { ok: false, error: 'No repositories configured. Fill in GITHUB_REPOS in .env.', configured: false, pullRequests: [] };
         }
         const since = new Date(this.clock.now() - mergedDays * DAY);
         const results = await Promise.allSettled(repos.map(repo => this.source.listForRepo(repo, since)));
@@ -46,6 +48,6 @@ export class ListPullRequests {
                 errors.push(`${repos[i]}: ${reason instanceof Error ? reason.message : String(reason)}`);
             }
         });
-        return { ok: errors.length === 0, error: errors.join(' · ') || null, pullRequests };
+        return { ok: errors.length === 0, error: errors.join(' · ') || null, configured: true, pullRequests };
     }
 }

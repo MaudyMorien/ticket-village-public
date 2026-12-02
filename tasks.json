@@ -1,35 +1,35 @@
 {
-  "_comment": "What a helper can be sent to do. Copy this file to tasks.local.json to change the prompts for yourself. Placeholders: {key}, {title}, {url}, {num}, {repo}.",
+  "_comment": "What a helper can be sent to do. Copy this file to tasks.local.json to change the prompts for yourself, for example in your own language. Placeholders: {key}, {title}, {url}, {num}, {repo}.",
   "issue": [
     {
       "id": "pickup",
       "label": "Pick it up",
-      "prompt": "Pak {key} op"
+      "prompt": "Pick up {key}: {title}"
     },
     {
       "id": "testcases",
       "label": "Write test cases",
-      "prompt": "Schrijf testcases voor {key} en zet ze in Jira."
+      "prompt": "Write test cases for {key} and add them to the issue."
     },
     {
       "id": "cause",
       "label": "Find the cause",
-      "prompt": "Zoek de oorzaak van bug {key} uit en zet wat je vindt in Jira.",
+      "prompt": "Find the cause of bug {key} and add what you find to the issue.",
       "types": ["bug"]
     }
   ],
   "pr": {
     "sick": {
       "label": "Send a helper to fix CI",
-      "prompt": "De CI van {url} ({key}) faalt. Zoek uit waarom en los het op."
+      "prompt": "CI fails on {url} ({key}). Find out why and fix it."
     },
     "restless": {
       "label": "Send a helper to resolve the conflict",
-      "prompt": "PR {url} ({key}) heeft een merge conflict. Los het op."
+      "prompt": "PR {url} ({key}) has a merge conflict. Resolve it."
     },
     "chatty": {
       "label": "Send a helper to work on the review",
-      "prompt": "Verwerk de reviewcomments op {url} ({key}) in de code. Reageer niet zelf in de PR-thread."
+      "prompt": "Work the review comments on {url} ({key}) into the code. Do not reply in the PR threads yourself."
     },
     "review": {
       "label": "Prepare the review with a helper",
@@ -38,6 +38,6 @@
   },
   "book": {
     "label": "Give it to a helper",
-    "prompt": "Lees {path} en houd daar rekening mee in wat je doet."
+    "prompt": "Read {path} and take it into account in what you do."
   }
 }

@@ -49,6 +49,7 @@ const sprint: SprintResult = {
 };
 const prs: PullRequestsResult = {
     ok: true,
+    configured: true,
     error: null,
     pullRequests: [
         pr({}),
@@ -109,7 +110,13 @@ describe('GetVillage', () => {
                 ['CAM-3', null, null, 'review'],
             ],
         );
-        assert.deepEqual(world.jira, { ok: true, error: null, site: 'https://example.atlassian.net', me: { accountId: 'a1', name: 'Me' } });
+        assert.deepEqual(world.jira, {
+            ok: true,
+            error: null,
+            configured: true,
+            site: 'https://example.atlassian.net',
+            me: { accountId: 'a1', name: 'Me' },
+        });
     });
 
     it('makes animals of pull requests, with the mood of their health and the place of their relation', async () => {
@@ -130,9 +137,20 @@ describe('GetVillage', () => {
             error: 'Jira answered 401',
             site: 'https://example.atlassian.net',
         }).getVillage.execute();
-        assert.deepEqual(world.jira, { ok: false, error: 'Jira answered 401', site: 'https://example.atlassian.net', me: null });
+        assert.deepEqual(world.jira, {
+            ok: false,
+            error: 'Jira answered 401',
+            configured: true,
+            site: 'https://example.atlassian.net',
+            me: null,
+        });
         assert.deepEqual(world.issues, []);
         assert.equal(world.prs.length, 2);
+    });
+
+    it('tells a Jira that is not set up from a Jira that fails', async () => {
+        const world = await village(undefined, { ok: false, error: 'Jira is not connected yet.', site: null }).getVillage.execute();
+        assert.equal(world.jira.configured, false);
     });
 
     it('keeps the village for a minute, unless you ask for a fresh one', async () => {

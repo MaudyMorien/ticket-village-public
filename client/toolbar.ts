@@ -105,8 +105,22 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
             statsEl.appendChild(el);
         };
         const world = st.world;
-        if (world && !world.jira.ok) chip('Jira not connected', null, () => toast(world.jira.error ?? ''), 'alert', 'warning');
-        if (world && !world.github.ok) chip('GitHub problem', null, () => toast(world.github.error ?? ''), 'alert', 'warning');
+        if (world && !world.jira.ok)
+            chip(
+                world.jira.configured ? 'Jira problem' : 'Jira not connected',
+                null,
+                () => toast(world.jira.error ?? ''),
+                'alert',
+                'warning',
+            );
+        if (world && !world.github.ok)
+            chip(
+                world.github.configured ? 'GitHub problem' : 'GitHub not connected',
+                null,
+                () => toast(world.github.error ?? ''),
+                'alert',
+                'warning',
+            );
         if (world?.acc?.vpn?.up === false)
             chip(
                 'VPN is off',

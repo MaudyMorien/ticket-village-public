@@ -115,9 +115,9 @@ export class GetVillage {
             generatedAt: now,
             standupTime: this.settings.standupTime,
             jira: sprint.ok
-                ? { ok: true, error: null, site: sprint.sprint.site, me: sprint.sprint.me }
-                : { ok: false, error: sprint.error, site: sprint.site, me: null },
-            github: { ok: github.ok, error: github.error },
+                ? { ok: true, error: null, configured: true, site: sprint.sprint.site, me: sprint.sprint.me }
+                : { ok: false, error: sprint.error, configured: sprint.site !== null, site: sprint.site, me: null },
+            github: { ok: github.ok, error: github.error, configured: github.configured },
             issues: sprint.ok ? sprint.sprint.items.map(item => this.house(item, sprint.sprint.me.accountId, now)) : [],
             prs: github.pullRequests.map(pr => this.animal(pr, projects, now)),
             projects: projects.map(project => this.building(project)),

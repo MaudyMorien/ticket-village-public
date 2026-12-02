@@ -95,6 +95,11 @@ export class TmuxHelperRuntime implements HelperRuntime, TerminalConsole {
             ...args,
         ]);
         if (created.status !== 0) {
+            const missing = (created.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
+            if (missing)
+                throw new Error(
+                    `Helpers run in tmux, and there is no tmux at ${this.settings.tmuxBin}. Install it (brew install tmux) or set TMUX_BIN in .env.`,
+                );
             throw new Error((created.stderr || created.error?.message || 'tmux could not start the helper').trim());
         }
         for (const [option, value] of [

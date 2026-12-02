@@ -88,6 +88,8 @@ export interface Project {
 export interface SourceStatus {
     ok: boolean;
     error: string | null;
+    /** False when its settings are not filled in at all: not a problem, just not in use (yet). */
+    configured: boolean;
 }
 
 /** An app of an issue on acceptance, and how its front page answered. */
