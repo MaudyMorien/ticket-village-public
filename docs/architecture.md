@@ -135,7 +135,7 @@ flowchart TB
 | Projects   | `ListProjects`                                                              | `GetVillage`, and the helpers (through `ProjectDirectory`) |
 | Work       | `ListMyStatusMoves`                                                         | `GetStandup`                                               |
 | Acceptance | `ReadAcceptance`                                                            | `GetVillage`                                               |
-| Hosting    | `CheckSites`, `CheckServers`                                                | `GetVillage`, in the background                            |
+| Hosting    | `CheckSites`, `CheckServers`, `PowerServer`                                 | `GetVillage`, in the background                            |
 | Library    | `ListShelves`, `ReadBook`                                                   | opening the library and a book                             |
 | Village    | `GetVillage`                                                                | the page, every minute and on Refresh                      |
 | Village    | `GetStandup`                                                                | opening the clock tower                                    |
@@ -187,7 +187,7 @@ The Library context reads Claude Code's memory folders on every request ([ADR 00
 
 A private project with a `site` in `projects.json` is watched by the Hosting context ([ADR 0025](adr/0025-private-projects-watch-their-live-site.md)). `CheckSites` works like `CheckEnvironments`: `GetVillage` gets what is known at once, and stale sites (older than three minutes) are checked in the background. Per site it asks for the front page and its certificate (`HttpsSiteProbe`), looks up the name (`DnsNameResolver`) and compares it with the `ip` from `projects.json`, and reads the runs of the `deploy` workflow and how far its branch got since the last successful run (`GhDeployRuns`, through `gh`). The page turns the result into signs beside the building (`client/live.ts`) and a chip in the bar when something is wrong.
 
-A project can also name its `server` in Oracle Cloud ([ADR 0026](adr/0026-servers-read-from-oracle-cloud.md)). `CheckServers` reads it through the `CloudServers` port at most every half hour: the instance's state and a week of CPU and memory use from Oracle's monitoring. The domain rule `idleVerdictOf` says whether Oracle may reclaim it for being idle; an idle server gets cobwebs. `OciCloudServers` signs its requests with the API key from `OCI_*` in `.env` and only reads.
+A project can also name its `server` in Oracle Cloud ([ADR 0026](adr/0026-servers-read-from-oracle-cloud.md)). `CheckServers` reads it through the `CloudServers` port at most every half hour: the instance's state and a week of CPU and memory use from Oracle's monitoring. The domain rule `idleVerdictOf` says whether Oracle may reclaim it for being idle; an idle server gets cobwebs. `OciCloudServers` signs its requests with the API key from `OCI_*` in `.env`. The one thing it changes is the power of a server ([ADR 0027](adr/0027-the-village-may-restart-a-server.md)): `PowerServer` restarts a running server gracefully or starts a stopped one, for a project named in `projects.json`, from the button in the Server box (`POST /api/projects/:id/server/power`).
 
 ### The acc island
 
@@ -240,7 +240,7 @@ src/
     infrastructure/       SshAcceptanceHost, HttpEnvironmentProbe
   hosting/
     domain/               SiteHealth, certificate days, DNS verdict, deploy status, idle verdict of a server
-    application/          CheckSites, SiteProbe, NameResolver, DeployRuns (ports), CheckServers, CloudServers (port)
+    application/          CheckSites, SiteProbe, NameResolver, DeployRuns (ports), CheckServers, PowerServer, CloudServers (port)
     infrastructure/       HttpsSiteProbe, DnsNameResolver, GhDeployRuns, OciCloudServers
   generator/
     domain/               DockerEnvironment, Container, status per environment

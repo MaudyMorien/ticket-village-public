@@ -81,6 +81,23 @@ describe('OciCloudServers', () => {
         assert.equal(JSON.parse(calls[1]?.body ?? '{}').query, 'CpuUtilization[5m]{resourceId = "ocid1.instance.x"}.mean()');
     });
 
+    it('restarts gracefully and starts, with an empty signed body', async () => {
+        const calls: { url: string; body: unknown; auth: string }[] = [];
+        const fetch = (async (url: string, init: RequestInit) => {
+            calls.push({ url, body: init.body, auth: (init.headers as Record<string, string>).authorization ?? '' });
+            return new Response('{}', { status: 200 });
+        }) as typeof globalThis.fetch;
+        const cloud = new OciCloudServers(settings, fetch);
+        await cloud.power('ocid1.instance.x', 'restart');
+        await cloud.power('ocid1.instance.x', 'start');
+        assert.deepEqual(
+            calls.map(c => c.url.split('?')[1]),
+            ['action=SOFTRESET', 'action=START'],
+        );
+        assert.equal(calls[0]?.body, '');
+        assert.match(calls[0]?.auth ?? '', /headers="date \(request-target\) host content-length content-type x-content-sha256"/);
+    });
+
     it('fails with what Oracle said', async () => {
         const fetch = (async () =>
             new Response(JSON.stringify({ code: 'NotAuthenticated', message: 'Bad key' }), { status: 401 })) as typeof globalThis.fetch;

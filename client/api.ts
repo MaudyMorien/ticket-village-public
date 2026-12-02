@@ -20,6 +20,7 @@ import type {
     World,
     GeneratorStatus,
     WakeRequest,
+    PowerServerResponse,
 } from '../contract/index.js';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -42,6 +43,7 @@ export const api = {
     sessions: (): Promise<SessionsResponse> => request('/api/sessions'),
     tasks: (): Promise<Tasks> => request('/api/tasks'),
     generator: (): Promise<GeneratorStatus> => request('/api/generator'),
+    powerServer: (project: string): Promise<PowerServerResponse> => post(`/api/projects/${encodeURIComponent(project)}/server/power`),
     wake: (name: string | null = null): Promise<GeneratorStatus> => post('/api/generator/wake', { name } satisfies WakeRequest),
     sendTask: (task: SendTaskRequest): Promise<SendTaskResponse> => post('/api/tasks/send', task),
     linkSession: (id: string, link: LinkSessionRequest): Promise<OkResponse> => post(`/api/sessions/${encodeURIComponent(id)}/link`, link),

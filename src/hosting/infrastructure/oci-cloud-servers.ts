@@ -1,6 +1,6 @@
 import { createHash, createSign, type KeyObject } from 'node:crypto';
 import type { CloudServers } from '../application/check-servers.js';
-import type { ServerInfo } from '../domain/server.js';
+import type { PowerAction, ServerInfo } from '../domain/server.js';
 
 type Fetch = typeof globalThis.fetch;
 
@@ -52,6 +52,16 @@ export class OciCloudServers implements CloudServers {
         return { cpu: cpu ?? [], memory: memory ?? [] };
     }
 
+    async power(id: string, action: PowerAction): Promise<void> {
+        // SOFTRESET shuts the server down gracefully and starts it again.
+        const oci = action === 'restart' ? 'SOFTRESET' : 'START';
+        await this.call(
+            'POST',
+            `https://iaas.${this.settings.region}.oraclecloud.com/20160918/instances/${encodeURIComponent(id)}?action=${oci}`,
+            '',
+        );
+    }
+
     private async metric(metric: string, id: string, compartmentId: string, from: Date, to: Date): Promise<number[]> {
         const url = `https://telemetry.${this.settings.region}.oraclecloud.com/20180401/metrics/actions/summarizeMetricsData?compartmentId=${encodeURIComponent(compartmentId)}`;
         const series = await this.call<{ aggregatedDatapoints?: { value?: number }[] }[]>('POST', url, {
@@ -64,7 +74,8 @@ export class OciCloudServers implements CloudServers {
     }
 
     private async call<T>(method: 'GET' | 'POST', url: string, body?: unknown): Promise<T> {
-        const text = body === undefined ? undefined : JSON.stringify(body);
+        // A string is sent as it is: an action without details has an empty body.
+        const text = body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body);
         const headers = signedHeaders(this.settings, method, new URL(url), text, new Date());
         const res = await this.fetch(url, {
             method,

@@ -40,3 +40,15 @@ export function percentile(values: number[], p: number): number | null {
     const sorted = [...values].sort((a, b) => a - b);
     return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))] ?? null;
 }
+
+/**
+ * What the village may do to a server (ADR 0027): restart it gracefully when it runs, start it when it is
+ * stopped. Never stop it, and nothing while it is between states.
+ */
+export type PowerAction = 'restart' | 'start';
+
+export function powerActionFor(state: string): PowerAction | null {
+    if (state === 'RUNNING') return 'restart';
+    if (state === 'STOPPED') return 'start';
+    return null;
+}

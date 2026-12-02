@@ -325,6 +325,35 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     }
 
     /** Wakes up the village, or restarts one environment; the generator is then read more often. */
+    /**
+     * Restarting a server takes the site down for a minute, so the first click only asks: the button turns
+     * into "Yes, restart …" for a few seconds (ADR 0027).
+     */
+    async function powerServer(b: HTMLButtonElement, project: ProjectHouse): Promise<void> {
+        const verb = b.dataset.state === 'STOPPED' ? 'start' : 'restart';
+        if (b.dataset.armed !== '1') {
+            const label = b.textContent;
+            b.dataset.armed = '1';
+            b.classList.add('primary');
+            b.textContent = `Yes, ${verb} ${b.dataset.name ?? 'the server'}`;
+            setTimeout(() => {
+                if (!b.isConnected) return;
+                b.dataset.armed = '';
+                b.classList.remove('primary');
+                b.textContent = label;
+            }, 5000);
+            return;
+        }
+        b.disabled = true;
+        try {
+            const done = await api.powerServer(project.id);
+            toast(done.action === 'restart' ? `Restarting ${done.name}: the site is back in a minute or two.` : `Starting ${done.name}…`);
+        } catch (err) {
+            toast(`Could not ${verb} the server: ${(err as Error).message}`);
+            b.disabled = false;
+        }
+    }
+
     async function wake(name: string | null): Promise<void> {
         try {
             st.generator = await api.wake(name);
@@ -401,6 +430,8 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         } else if (act === 'open-crystal') {
             st.crystal = Number(b.dataset.start);
             changed();
+        } else if (act === 'server-power' && sel.kind === 'project') {
+            void powerServer(b, sel);
         } else if (act === 'wake-village' || act === 'restart-env') {
             void wake(act === 'restart-env' ? (b.dataset.name ?? null) : null);
         } else if (act === 'museum-back') {

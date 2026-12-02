@@ -46,7 +46,9 @@ import { GhDeployRuns } from '../hosting/infrastructure/gh-deploy-runs.js';
 import { HttpsSiteProbe } from '../hosting/infrastructure/https-site-probe.js';
 import { CheckServers } from '../hosting/application/check-servers.js';
 import { OciCloudServers } from '../hosting/infrastructure/oci-cloud-servers.js';
-import { type Clock, systemClock } from '../shared-kernel/clock.js';
+import { PowerServer } from '../hosting/application/power-server.js';
+import { hostingRoutes } from '../interfaces/http/hosting-routes.js';
+import { systemClock } from '../shared-kernel/clock.js';
 import { GetStandup } from '../village/application/get-standup.js';
 import { GetVillage } from '../village/application/get-village.js';
 import { FileDecorationStore } from '../village/infrastructure/file-decoration-store.js';
@@ -103,7 +105,10 @@ export function compose(cfg: Config) {
     // Hosting: the live sites of your private projects, for the ones with a `site` in projects.json.
     const sites = new CheckSites(new HttpsSiteProbe(), new DnsNameResolver(), new GhDeployRuns(runGh), clock);
     // Their servers in Oracle Cloud, with OCI_* in .env; a key that cannot be read leaves them out.
-    const servers = cfg.oci ? ociServers(cfg.oci, clock) : null;
+    const cloud = cfg.oci ? ociCloud(cfg.oci) : null;
+    const servers = cloud ? new CheckServers(cloud, clock) : null;
+    const powerServer =
+        cloud && servers ? new PowerServer(cloud, servers, id => projects.execute().find(p => p.id === id)?.site?.server ?? null) : null;
 
     const village = new GetVillage(
         {
@@ -180,6 +185,7 @@ export function compose(cfg: Config) {
         libraryRoutes({ listShelves: new ListShelves(books), readBook: new ReadBook(books) }),
         helperRoutes(helpers, guard),
         generatorRoutes(generator, guard),
+        hostingRoutes(powerServer, guard),
         terminalRoutes(helpers, runtime, guard),
         staticFiles({ publicDir: join(ROOT, 'public'), clientDir: join(ROOT, 'dist', 'client') }),
     ]);
@@ -193,8 +199,8 @@ export function compose(cfg: Config) {
     };
 }
 
-/** Reads servers with the Oracle Cloud API key from .env; null (and a warning) when the key file cannot be read. */
-function ociServers(oci: NonNullable<Config['oci']>, clock: Clock): CheckServers | null {
+/** Oracle Cloud with the API key from .env; null (and a warning) when the key file cannot be read. */
+function ociCloud(oci: NonNullable<Config['oci']>): OciCloudServers | null {
     let key: string;
     try {
         key = readFileSync(oci.keyFile, 'utf8');
@@ -202,5 +208,5 @@ function ociServers(oci: NonNullable<Config['oci']>, clock: Clock): CheckServers
         console.warn(`Oracle Cloud: cannot read the key in OCI_KEY_FILE (${oci.keyFile}); servers are not checked.`);
         return null;
     }
-    return new CheckServers(new OciCloudServers({ ...oci, key }), clock);
+    return new OciCloudServers({ ...oci, key });
 }

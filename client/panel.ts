@@ -375,6 +375,14 @@ function liveBox(live: ProjectLive): string {
             ${live.server ? serverBox(live.server) : ''}`;
 }
 
+/** The button that restarts a running server, or starts a stopped one; it asks once more before it does. */
+function powerButton(server: ProjectServer): string {
+    const label = server.state === 'RUNNING' ? 'Restart server' : server.state === 'STOPPED' ? 'Start server' : null;
+    return label
+        ? `<div class="actions">${button('server-power', label, false, ` data-name="${esc(server.name ?? 'the server')}" data-state="${esc(server.state ?? '')}"`)}</div>`
+        : '';
+}
+
 /** The server in the cloud: its state, and how close it is to being reclaimed for being idle. */
 function serverBox(server: ProjectServer): string {
     const pct = (n: number | null): string => (n === null ? '<span class="muted">no data</span>' : `${n}%`);
@@ -396,7 +404,8 @@ function serverBox(server: ProjectServer): string {
                     <dt>CPU</dt><dd>${pct(server.cpuP95)} <span class="muted">(95th percentile, ${server.days} days)</span></dd>
                     ${server.memoryCounts ? `<dt>Memory</dt><dd>${pct(server.memoryP95)}</dd>` : ''}
                 </dl>
-                ${verdict ? `<p class="hint">${verdict}</p>` : ''}`
+                ${verdict ? `<p class="hint">${verdict}</p>` : ''}
+                ${powerButton(server)}`
                 }
             </div>`;
 }

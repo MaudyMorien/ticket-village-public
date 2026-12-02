@@ -1,5 +1,5 @@
 import type { Clock } from '../../shared-kernel/clock.js';
-import { IDLE_DAYS, type IdleVerdict, idleVerdictOf, percentile, type ServerInfo } from '../domain/server.js';
+import { IDLE_DAYS, type IdleVerdict, idleVerdictOf, percentile, type PowerAction, type ServerInfo } from '../domain/server.js';
 
 /** Port: the cloud the servers run in. Read only. */
 export interface CloudServers {
@@ -7,6 +7,8 @@ export interface CloudServers {
     info(id: string): Promise<ServerInfo>;
     /** CPU and memory use in percent, one value per few minutes, from `from` to now. */
     usage(id: string, compartmentId: string, from: Date, to: Date): Promise<{ cpu: number[]; memory: number[] }>;
+    /** Restarts the server gracefully, or starts it. The only thing the village changes in the cloud. */
+    power(id: string, action: PowerAction): Promise<void>;
 }
 
 export interface ServerCheck {
@@ -48,6 +50,11 @@ export class CheckServers {
         });
         if (stale.length) void this.check(stale);
         return Object.fromEntries(ids.map(id => [id, this.known.get(id) ?? UNCHECKED_SERVER]));
+    }
+
+    /** Forgets what is known of a server, so the next look reads it again: after a restart. */
+    forget(id: string): void {
+        this.known.delete(id);
     }
 
     /** Reads the servers one after the other. Resolves when all are done; never throws. */

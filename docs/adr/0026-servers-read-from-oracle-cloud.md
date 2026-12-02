@@ -1,6 +1,6 @@
 # 0026. Servers are read from Oracle Cloud, read only
 
-- **Status:** Accepted
+- **Status:** Accepted, extended by [0027](0027-the-village-may-restart-a-server.md): the village may also restart or start a server
 - **Date:** 2026-12-02
 
 ## Context

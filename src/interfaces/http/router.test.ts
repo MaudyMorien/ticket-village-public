@@ -8,6 +8,7 @@ import { after, before, describe, it } from 'node:test';
 import type { SessionsResponse, Standup, World } from '../../../contract/index.js';
 import { DesktopAppError, HelperRequestError, type RuntimeTerminal, type TerminalConsole } from '../../helpers/application/ports.js';
 import { helperRoutes, type HelperUseCases } from './helper-routes.js';
+import { hostingRoutes } from './hosting-routes.js';
 import { libraryRoutes } from './library-routes.js';
 import { originGuard } from './http.js';
 import { router } from './router.js';
@@ -93,6 +94,15 @@ before(async () => {
             readBook: { execute: id => (id === book.id ? { ...book, path: '/m/docs.md', text: 'Ship docs.' } : null) },
         }),
         terminalRoutes(helpers, terminals, guard),
+        hostingRoutes(
+            {
+                execute: async project =>
+                    project === 'mtg-oracle'
+                        ? { ok: true, action: 'restart', name: 'Expensive Paper' }
+                        : { ok: false, status: 404, error: 'That project has no server.' },
+            },
+            guard,
+        ),
         staticFiles({ publicDir: dir, clientDir: join(dir, 'client') }),
     ]);
     server = createServer((req, res) => void handle(req, res));
@@ -113,6 +123,14 @@ const post = (path: string, body: unknown, origin: string | null = ORIGIN) =>
     });
 
 describe('HTTP interface', () => {
+    it("restarts a project's server only for the village itself", async () => {
+        const ok = await post('/api/projects/mtg-oracle/server/power', {});
+        assert.equal(ok.status, 202);
+        assert.deepEqual(await ok.json(), { action: 'restart', name: 'Expensive Paper' });
+        assert.equal((await post('/api/projects/other/server/power', {})).status, 404);
+        assert.equal((await post('/api/projects/mtg-oracle/server/power', {}, 'http://evil.test')).status, 403);
+    });
+
     it('serves the village, fresh on request', async () => {
         assert.equal(((await (await fetch(`${base}/api/world`)).json()) as World).generatedAt, 1);
         assert.equal(((await (await fetch(`${base}/api/world?fresh=1`)).json()) as World).generatedAt, 2);

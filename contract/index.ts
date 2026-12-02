@@ -463,6 +463,12 @@ export interface GeneratorStatus {
     environments: DockerEnvironmentStatus[];
 }
 
+/** POST /api/projects/:id/server/power: what was done to the project's server (ADR 0027). */
+export interface PowerServerResponse {
+    action: 'restart' | 'start';
+    name: string;
+}
+
 /** POST /api/generator/wake: all environments, or only the one named. */
 export interface WakeRequest {
     name?: string | null;

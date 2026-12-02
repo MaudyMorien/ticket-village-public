@@ -14,6 +14,7 @@ describe('CheckServers', () => {
                 asked.push({ from: from.toISOString(), compartment });
                 return { cpu: [1, 2, 3, 30], memory: [10, 12] };
             },
+            power: async () => {},
         };
         const check = new CheckServers(cloud, { now: () => NOW });
         await check.check([ID]);
@@ -32,6 +33,7 @@ describe('CheckServers', () => {
                     new Error('Oracle Cloud answered 401: The required information to complete authentication was not provided'),
                 ),
             usage: async () => ({ cpu: [], memory: [] }),
+            power: async () => {},
         };
         const check = new CheckServers(cloud, { now: () => NOW });
         await check.check([ID]);
