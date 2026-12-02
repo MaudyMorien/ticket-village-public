@@ -5,7 +5,7 @@ import type { ProjectId } from '../../shared-kernel/project-id.js';
 import type { HelperSession } from '../domain/helper-session.js';
 import { ContinueHelper, EndHelper, LinkHelper, SendTask, StartHelper } from './helpers.js';
 import type { DesktopApp } from './ports.js';
-import { FakeProjects, FakeRuntime, FakeStore } from './testing/fakes.js';
+import { FakeProjects, FakeRuntime, FakeStore, startNow } from './testing/fakes.js';
 
 const KEY = 'CAM-1' as IssueKey;
 const VILLAGE = 'ticket-village' as ProjectId;
@@ -45,8 +45,8 @@ describe('SendTask', () => {
             store,
             runtime,
             desktop,
-            new StartHelper(runtime, settings, projects, clock),
-            new ContinueHelper(store, runtime, settings, projects),
+            new StartHelper(startNow(runtime), settings, projects, clock),
+            new ContinueHelper(store, startNow(runtime), settings, projects),
         );
     });
 
@@ -74,8 +74,8 @@ describe('SendTask', () => {
                     throw new Error('requires signing in');
                 },
             },
-            new StartHelper(runtime, { cwd: '/' }, projects, clock),
-            new ContinueHelper(store, runtime, { cwd: '/' }, projects),
+            new StartHelper(startNow(runtime), { cwd: '/' }, projects, clock),
+            new ContinueHelper(store, startNow(runtime), { cwd: '/' }, projects),
         );
         assert.deepEqual(await failing.execute(request), {
             outcome: 'app',
@@ -127,20 +127,20 @@ describe('SendTask', () => {
 
 describe('StartHelper', () => {
     it('refuses a helper without a prompt', () => {
-        const start = new StartHelper(new FakeRuntime(), { cwd: '/' }, projects, clock);
+        const start = new StartHelper(startNow(new FakeRuntime()), { cwd: '/' }, projects, clock);
         assert.throws(() => start.execute({ key: KEY, project: null, title: null, prompt: '  ', worktree: false, size }), {
             reason: 'invalid',
         });
     });
     it('refuses a project that is not in projects.json', () => {
-        const start = new StartHelper(new FakeRuntime(), { cwd: '/' }, projects, clock);
+        const start = new StartHelper(startNow(new FakeRuntime()), { cwd: '/' }, projects, clock);
         assert.throws(() => start.execute({ key: null, project: 'gone' as ProjectId, title: null, prompt: 'x', worktree: false, size }), {
             reason: 'invalid',
         });
     });
     it('names the tab after the pull request when there is no key', () => {
         const runtime = new FakeRuntime();
-        new StartHelper(runtime, { cwd: '/' }, projects, clock).execute({
+        new StartHelper(startNow(runtime), { cwd: '/' }, projects, clock).execute({
             key: null,
             project: null,
             title: '#2668',
@@ -156,7 +156,7 @@ describe('ContinueHelper', () => {
     it('only continues a helper that ended', () => {
         const store = new FakeStore();
         store.live.push(session({ id: 'busy' }));
-        assert.throws(() => new ContinueHelper(store, new FakeRuntime(), { cwd: '/' }, projects).execute('busy', null, size), {
+        assert.throws(() => new ContinueHelper(store, startNow(new FakeRuntime()), { cwd: '/' }, projects).execute('busy', null, size), {
             reason: 'notFound',
         });
     });

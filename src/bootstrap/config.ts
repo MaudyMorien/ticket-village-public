@@ -28,6 +28,10 @@ export interface Config {
         cwd: string;
         claudeBin: string;
         tmuxBin: string;
+        /** The most helpers at work at once; 0 for no limit. */
+        maxWorking: number;
+        /** Below this many percent free memory, no helper starts; 0 to never look. */
+        minMemoryFree: number;
     };
     github: {
         repos: RepoConfig[];
@@ -109,6 +113,12 @@ export function parseDockerEnvs(value: string, home: string): { name: string; pa
     });
 }
 
+/** A whole number of zero or more, or the fallback when the value is not one. */
+export function wholeNumber(value: string | undefined, fallback: number): number {
+    const n = Number((value ?? '').trim());
+    return (value ?? '').trim() !== '' && Number.isInteger(n) && n >= 0 ? n : fallback;
+}
+
 export function config(env: NodeJS.ProcessEnv = process.env): Config {
     return {
         port: Number(env.PORT || 4747),
@@ -129,6 +139,8 @@ export function config(env: NodeJS.ProcessEnv = process.env): Config {
             cwd: env.TERMINAL_CWD || env.HOME || process.cwd(),
             claudeBin: env.CLAUDE_BIN || 'claude',
             tmuxBin: env.TMUX_BIN || 'tmux',
+            maxWorking: wholeNumber(env.MAX_WORKING_HELPERS, 3),
+            minMemoryFree: Math.min(100, wholeNumber(env.MIN_FREE_MEMORY, 15)),
         },
         github: {
             repos: parseRepos(env.GITHUB_REPOS || ''),

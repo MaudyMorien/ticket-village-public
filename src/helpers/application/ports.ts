@@ -111,6 +111,12 @@ export interface ProjectDirectory {
     find(id: ProjectId): { name: string; path: string } | null;
 }
 
+/** How much memory this computer has free. */
+export interface MemoryGauge {
+    /** Free memory in percent, or null when the computer does not say. */
+    freePercent(): number | null;
+}
+
 export interface TaskCatalogSource {
     read(): Promise<TaskCatalog>;
 }

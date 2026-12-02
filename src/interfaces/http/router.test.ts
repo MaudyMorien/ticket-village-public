@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import type { Standup, World } from '../../../contract/index.js';
+import type { SessionsResponse, Standup, World } from '../../../contract/index.js';
 import { DesktopAppError, HelperRequestError, type RuntimeTerminal, type TerminalConsole } from '../../helpers/application/ports.js';
 import { helperRoutes, type HelperUseCases } from './helper-routes.js';
 import { libraryRoutes } from './library-routes.js';
@@ -47,9 +47,19 @@ const helpers: HelperUseCases & TerminalUseCases = {
         },
     },
     listTasks: { execute: async () => ({ issue: [], pr: {} }) },
-    startHelper: { execute: () => terminal },
-    continueHelper: { execute: () => terminal },
+    startHelper: { execute: () => ({ kind: 'started', terminal }) },
+    continueHelper: {
+        execute: () => ({
+            kind: 'queued',
+            queued: { id: 'q1', key: null, project: null, title: 'CAM-1 ↺', queuedAt: 5, reason: 'memory' },
+        }),
+    },
     endHelper: { close: () => {} },
+    queue: {
+        list: () => [{ id: 'q1', key: null, project: null, title: 'CAM-1', queuedAt: 5, reason: 'busy' }],
+        room: () => ({ working: 3, maxWorking: 3, memoryFree: 40, minMemoryFree: 15 }),
+        cancel: id => id === 'q1',
+    },
 };
 const terminals: TerminalConsole = {
     list: () => [terminal],
@@ -182,6 +192,24 @@ describe('HTTP interface', () => {
         assert.match(text, /: connected/);
         assert.match(text, new RegExp(`data: ${Buffer.from('hello').toString('base64')}`));
         assert.match(text, /event: exit/);
+    });
+
+    it('lists the helpers in line with the room, and takes one out of the line', async () => {
+        const sessions = (await (await fetch(`${base}/api/sessions`)).json()) as SessionsResponse;
+        assert.deepEqual(
+            sessions.queued?.map(q => q.id),
+            ['q1'],
+        );
+        assert.deepEqual(sessions.room, { working: 3, maxWorking: 3, memoryFree: 40, minMemoryFree: 15 });
+        assert.equal((await post('/api/queue/q1/cancel', {}, null)).status, 403);
+        assert.equal((await post('/api/queue/q1/cancel', {})).status, 200);
+        assert.equal((await post('/api/queue/q9/cancel', {})).status, 404);
+    });
+
+    it('starts a helper, or says it waits in line', async () => {
+        assert.deepEqual(await (await post('/api/terminals', { key: 'CAM-1', prompt: 'x' })).json(), { terminal });
+        const resumed = (await (await post('/api/terminals', { resume: 's1' })).json()) as { queued?: { reason: string } };
+        assert.equal(resumed.queued?.reason, 'memory');
     });
 
     it('types into a terminal from the village', async () => {

@@ -1,5 +1,5 @@
 // The details modal: what you clicked on the map, and its buttons.
-import type { IssueTask, SendTaskRequest } from '../contract/index.js';
+import type { IssueTask, SendTaskRequest, StartTerminalResponse } from '../contract/index.js';
 import { api } from './api.js';
 import type { Dock } from './dock.js';
 import { byId } from './dom.js';
@@ -16,6 +16,7 @@ import {
     helperPanel,
     issuePanel,
     type LinkChoices,
+    lineReason,
     PROJECT_VALUE,
     prPanel,
     projectPanel,
@@ -122,6 +123,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                 history: st.history.filter(h => h.key === sel.key && !h.project),
                 prs: lay?.housePrs.filter(p => p.house === sel) ?? [],
                 freshMail: freshMail?.key === sel.key ? freshMail.ids : [],
+                queued: st.queued.filter(q => q.key === sel.key && !q.project),
             });
         else if (sel.kind === 'project')
             html = projectPanel(sel, {
@@ -132,6 +134,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                 liveTerminals: dock.live(),
                 history: st.history.filter(h => h.project === sel.id),
                 prs: lay?.housePrs.filter(p => p.house === sel) ?? [],
+                queued: st.queued.filter(q => q.project === sel.id),
             });
         else if (sel.kind === 'pr') html = prPanel(sel, { ...ctx, helpers: helpersForPr(sel), liveTerminals: dock.live(), choices });
         else if (sel.kind === 'decoration') {
@@ -158,6 +161,27 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         }
     }
 
+    /** After "Continue last helper": back in a terminal, or in line. */
+    function resumed(result: StartTerminalResponse, at: string): void {
+        if ('terminal' in result) {
+            toast(`The last helper for ${at} is back. Continue in the terminal under the map.`);
+            return;
+        }
+        toast(`The last helper for ${at} waits in line: ${lineReason(result.queued, st.room)}. It starts by itself when there is room.`);
+        void loadSessions().then(changed);
+    }
+
+    async function cancelQueued(id: string): Promise<void> {
+        try {
+            await api.cancelQueued(id);
+            toast('The helper no longer waits in line.');
+        } catch (err) {
+            toast(`Could not take it out of the line: ${(err as Error).message}`);
+        }
+        await loadSessions();
+        changed();
+    }
+
     /** The server routes a task to the helper that already knows the work item (see the task router). */
     async function routeTask({ key, project, prompt, title, label, forceNew = false, pr }: TaskRequest): Promise<void> {
         const request: SendTaskRequest = { key, project: project?.id ?? null, pr, title, prompt, forceNew, worktree: st.worktree };
@@ -172,6 +196,14 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             } catch {
                 toast(`The helper for ${at} ${where}. Tell it: ${prompt}`);
             }
+            return;
+        }
+        if (result.outcome === 'queued') {
+            await loadSessions();
+            changed();
+            toast(
+                `The helper for ${at ?? label} waits in line: ${lineReason(result.queued, st.room)}. It starts by itself when there is room.`,
+            );
             return;
         }
         dock.adopt(result.terminal);
@@ -246,7 +278,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         if (act === 'resume-helper' && b.dataset.id) {
             b.disabled = true;
             dock.resume(house.key, b.dataset.id)
-                .then(() => toast(`The last helper for ${house.key} is back. Continue in the terminal under the map.`))
+                .then(result => resumed(result, house.key))
                 .catch((err: Error) => {
                     b.disabled = false;
                     toast(`Could not continue the helper: ${err.message}`);
@@ -273,7 +305,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         if (act === 'resume-helper' && b.dataset.id) {
             b.disabled = true;
             dock.resume(null, b.dataset.id)
-                .then(() => toast(`The last helper for ${project.name} is back. Continue in the terminal under the map.`))
+                .then(result => resumed(result, project.name))
                 .catch((err: Error) => {
                     b.disabled = false;
                     toast(`Could not continue the helper: ${err.message}`);
@@ -361,6 +393,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         if (act === 'pr-task') prAction(b);
         else if (act === 'open-session' && b.dataset.id) void openSession(b.dataset.id, b);
         else if (act === 'open-term' && b.dataset.id) dock.show(b.dataset.id);
+        else if (act === 'cancel-queued' && b.dataset.id) void cancelQueued(b.dataset.id);
         else if (act === 'copy-review' && sel.kind === 'pr') copy(REVIEW_PROMPT(sel), 'Review prompt');
         else if (act === 'copy-standup' && st.standup) copy(st.standup.text, 'Stand-up');
         else if (act === 'open-book' && b.dataset.id) {

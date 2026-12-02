@@ -1,14 +1,15 @@
 // The terminal dock under the map: one tab per helper started from the village.
 // Output comes in through an event stream, keystrokes go out as small POSTs.
-import type { StartTerminalRequest, TerminalInfo } from '../contract/index.js';
+import type { StartTerminalRequest, StartTerminalResponse, TerminalInfo } from '../contract/index.js';
 import { api } from './api.js';
 import { byId } from './dom.js';
 import { withIcon } from './icons.js';
 import { withoutReports } from './terminal-reports.js';
 
 export interface Dock {
-    start(body: StartTerminalRequest): Promise<TerminalInfo>;
-    resume(key: string | null, sessionId: string, prompt?: string): Promise<TerminalInfo>;
+    /** Starts a helper and shows its terminal, unless it has to wait in line. */
+    start(body: StartTerminalRequest): Promise<StartTerminalResponse>;
+    resume(key: string | null, sessionId: string, prompt?: string): Promise<StartTerminalResponse>;
     /** Shows a terminal the server started or used, adding its tab when it is new. */
     adopt(info: TerminalInfo): TerminalInfo;
     show(id: string): void;
@@ -184,7 +185,11 @@ export function createDock({ toast, onChange }: { toast(message: string): void; 
         return info;
     }
 
-    const open = async (body: StartTerminalRequest): Promise<TerminalInfo> => adopt(await api.startTerminal(body));
+    const open = async (body: StartTerminalRequest): Promise<StartTerminalResponse> => {
+        const result = await api.startTerminal(body);
+        if ('terminal' in result) adopt(result.terminal);
+        return result;
+    };
 
     toggle.addEventListener('click', () => {
         if (dock.hidden) {

@@ -1,5 +1,16 @@
 // The page state: what the server told us, what you selected, and the helpers walking around.
-import type { BookResponse, GeneratorStatus, Letter, LibraryResponse, Session, Standup, Tasks, World } from '../contract/index.js';
+import type {
+    BookResponse,
+    GeneratorStatus,
+    HelperRoom,
+    Letter,
+    LibraryResponse,
+    QueuedHelperInfo,
+    Session,
+    Standup,
+    Tasks,
+    World,
+} from '../contract/index.js';
 import { api } from './api.js';
 import {
     type Animal,
@@ -83,6 +94,9 @@ export const st = {
     onlyMine: Boolean(prefs.get('onlyMine', false)),
     mode: prefs.get<TimeMode>('mode', 'auto'),
     waitingIds: new Set<string>(),
+    /** Helpers waiting in line to start, and how busy the computer is. */
+    queued: [] as QueuedHelperInfo[],
+    room: null as HelperRoom | null,
     /** The stand-up, once the clock tower was opened; `standupError` when it could not be read. */
     standup: null as Standup | null,
     standupError: null as string | null,
@@ -314,7 +328,9 @@ export async function loadWorld(fresh: boolean): Promise<World> {
 
 /** Reads the sessions; resolves to true when a helper started waiting for you since the last time. */
 export async function loadSessions(): Promise<boolean> {
-    const { sessions, history = [] } = await api.sessions();
+    const { sessions, history = [], queued = [], room = null } = await api.sessions();
+    st.queued = queued;
+    st.room = room;
     const waitingNow = new Set(sessions.filter(s => s.state === 'waiting').map(s => s.id));
     const someoneNew = [...waitingNow].some(id => !st.waitingIds.has(id));
     st.history = history;

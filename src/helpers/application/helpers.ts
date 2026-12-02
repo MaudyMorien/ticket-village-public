@@ -15,6 +15,7 @@ import {
     type TaskCatalogSource,
     type TerminalSize,
 } from './ports.js';
+import type { HelperStarter, QueuedHelper, StartResult } from './start-queue.js';
 
 export interface HelperSettings {
     /** Where new helpers start. */
@@ -66,21 +67,24 @@ export interface StartHelperRequest {
     size: TerminalSize;
 }
 
-/** "Send a helper": a new helper in a village terminal, in the project's folder for a private project. */
+/**
+ * "Send a helper": a new helper in a village terminal, in the project's folder for a private project. It starts
+ * when there is room, or else waits in line (see `StartQueue`).
+ */
 export class StartHelper {
-    private readonly runtime: HelperRuntime;
+    private readonly starter: HelperStarter;
     private readonly settings: HelperSettings;
     private readonly projects: ProjectDirectory;
     private readonly clock: Clock;
 
-    constructor(runtime: HelperRuntime, settings: HelperSettings, projects: ProjectDirectory, clock: Clock) {
-        this.runtime = runtime;
+    constructor(starter: HelperStarter, settings: HelperSettings, projects: ProjectDirectory, clock: Clock) {
+        this.starter = starter;
         this.settings = settings;
         this.projects = projects;
         this.clock = clock;
     }
 
-    execute({ key, project, title, prompt, worktree, size }: StartHelperRequest): RuntimeTerminal {
+    execute({ key, project, title, prompt, worktree, size }: StartHelperRequest): StartResult {
         if (!prompt.trim()) {
             throw new HelperRequestError('invalid', 'Send a prompt for the new helper.');
         }
@@ -89,7 +93,7 @@ export class StartHelper {
             throw new HelperRequestError('invalid', 'That project is not in projects.json.');
         }
         const label = place?.name || key || title || 'Helper';
-        return this.runtime.start({
+        return this.starter.start({
             key: project ? null : key,
             project,
             title: worktree ? `${label} ⎇` : label,
@@ -102,21 +106,21 @@ export class StartHelper {
     }
 }
 
-/** "Continue last helper": an ended helper back in a village terminal, where it left off. */
+/** "Continue last helper": an ended helper back in a village terminal, where it left off, or in line for it. */
 export class ContinueHelper {
     private readonly store: SessionStore;
-    private readonly runtime: HelperRuntime;
+    private readonly starter: HelperStarter;
     private readonly settings: HelperSettings;
     private readonly projects: ProjectDirectory;
 
-    constructor(store: SessionStore, runtime: HelperRuntime, settings: HelperSettings, projects: ProjectDirectory) {
+    constructor(store: SessionStore, starter: HelperStarter, settings: HelperSettings, projects: ProjectDirectory) {
         this.store = store;
-        this.runtime = runtime;
+        this.starter = starter;
         this.settings = settings;
         this.projects = projects;
     }
 
-    execute(sessionId: string, prompt: string | null, size: TerminalSize): RuntimeTerminal {
+    execute(sessionId: string, prompt: string | null, size: TerminalSize): StartResult {
         const session = this.store.history().find(s => s.id === sessionId);
         if (!session) {
             throw new HelperRequestError('notFound', 'That session is still running somewhere, or it is not known to the village.');
@@ -124,9 +128,9 @@ export class ContinueHelper {
         return this.resume(session, prompt, size);
     }
 
-    resume(session: HelperSession, prompt: string | null, size: TerminalSize): RuntimeTerminal {
+    resume(session: HelperSession, prompt: string | null, size: TerminalSize): StartResult {
         const label = (session.project && this.projects.find(session.project)?.name) || session.key || 'Helper';
-        return this.runtime.start({
+        return this.starter.start({
             key: session.project ? null : session.key,
             project: session.project,
             title: `${label} ↺`,
@@ -148,6 +152,8 @@ export interface SendTaskRequest extends StartHelperRequest {
 
 export type SendTaskOutcome =
     | { outcome: 'typed' | 'resumed' | 'started'; terminal: RuntimeTerminal }
+    /** There was no room for a new or resumed helper: it waits in line. */
+    | { outcome: 'queued'; queued: QueuedHelper }
     /** The helper runs in the desktop app: only you can paste the instruction there. */
     | { outcome: 'app'; sessionId: string; focused: boolean; error: string | null };
 
@@ -201,10 +207,18 @@ export class SendTask {
                         error: err instanceof Error ? err.message : String(err),
                     };
                 }
-            case 'resume':
-                return { outcome: 'resumed', terminal: this.continueHelper.resume(route.session, request.prompt, request.size) };
-            case 'start':
-                return { outcome: 'started', terminal: this.startHelper.execute(request) };
+            case 'resume': {
+                const result = this.continueHelper.resume(route.session, request.prompt, request.size);
+                return result.kind === 'started'
+                    ? { outcome: 'resumed', terminal: result.terminal }
+                    : { outcome: 'queued', queued: result.queued };
+            }
+            case 'start': {
+                const result = this.startHelper.execute(request);
+                return result.kind === 'started'
+                    ? { outcome: 'started', terminal: result.terminal }
+                    : { outcome: 'queued', queued: result.queued };
+            }
         }
     }
 }

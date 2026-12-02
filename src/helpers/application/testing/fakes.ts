@@ -3,6 +3,7 @@ import type { ProjectId } from '../../../shared-kernel/project-id.js';
 import type { HelperSession } from '../../domain/helper-session.js';
 import type { Home } from '../../domain/task-router.js';
 import type { HelperRuntime, ProjectDirectory, RuntimeTerminal, SessionStore, StartInTerminal } from '../ports.js';
+import type { HelperStarter } from '../start-queue.js';
 
 export class FakeStore implements SessionStore {
     live: HelperSession[] = [];
@@ -68,3 +69,8 @@ export class FakeProjects implements ProjectDirectory {
         (Object.keys(this.projects).find(id => folder === `/projects/${id}` || folder.startsWith(`/projects/${id}/`)) as ProjectId) ?? null;
     find = (id: ProjectId) => (this.projects[id] ? { name: this.projects[id], path: `/projects/${id}` } : null);
 }
+
+/** Starts every helper at once, as when there is always room. */
+export const startNow = (runtime: HelperRuntime): HelperStarter => ({
+    start: request => ({ kind: 'started', terminal: runtime.start(request) }),
+});

@@ -1,7 +1,7 @@
 // The bar above the map: counters that take you somewhere, your view choices, sound and the workday sun.
 import { byId } from './dom.js';
 import { icon, type IconName, withIcon } from './icons.js';
-import { STAGES } from './panel.js';
+import { hhmm, lineReason, STAGES } from './panel.js';
 import { STAGE_COLOR } from './sprites.js';
 import { changed, prefs, type Selectable, st, type TimeMode, towerRinging, unreadMail, villageAsleep } from './state.js';
 import { sound } from './sound.js';
@@ -18,8 +18,6 @@ export interface Toolbar {
     /** Plays a short chime when sounds are on: a helper started waiting for you. */
     chime(): void;
 }
-
-const hhmm = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 export function createToolbar(deps: { focus(obj: Selectable | null | undefined): void; refresh(): void }): Toolbar {
     const statsEl = byId('stats');
@@ -147,6 +145,44 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
                 'wait',
                 'lantern',
             );
+        // Room for helpers: how many are at work, how much memory is free, and who waits in line (ADR 0023).
+        const room = st.room;
+        if (room) {
+            const tight = room.minMemoryFree > 0 && room.memoryFree !== null && room.memoryFree < room.minMemoryFree + 10;
+            if (room.memoryFree !== null)
+                chip(
+                    `Memory <b>${room.memoryFree}%</b> free`,
+                    null,
+                    () =>
+                        toast(
+                            room.minMemoryFree
+                                ? `New helpers wait in line while less than ${room.minMemoryFree}% of memory is free (MIN_FREE_MEMORY in .env).`
+                                : 'Memory is not watched: set MIN_FREE_MEMORY in .env to let new helpers wait when it runs low.',
+                        ),
+                    tight ? 'alert' : '',
+                    tight ? 'warning' : undefined,
+                );
+            if (room.maxWorking > 0 && room.working > 0)
+                chip(`At work <b>${room.working}/${room.maxWorking}</b>`, null, () =>
+                    toast(
+                        `At most ${room.maxWorking} helpers work at once (MAX_WORKING_HELPERS in .env); idle and waiting helpers do not count.`,
+                    ),
+                );
+        }
+        if (st.queued.length) {
+            const first = st.queued[0]!;
+            chip(
+                `${st.queued.length} in line`,
+                null,
+                () => {
+                    const house = lay.houses.find(h => h.key === first.key) ?? lay.projectHouses.find(p => p.id === first.project);
+                    if (house) deps.focus(house);
+                    toast(`${first.title} waits in line: ${lineReason(first, room)}.`);
+                },
+                'wait',
+                'lantern',
+            );
+        }
         if (villageAsleep() && lay.generator) {
             const asleep = st.generator?.engine !== 'up' ? 'Docker is off' : 'The village sleeps';
             chip(asleep, null, () => deps.focus(lay.generator), 'alert', 'warning');

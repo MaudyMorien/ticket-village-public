@@ -26,3 +26,4 @@ Each file records one decision: the context, what we decided and what follows fr
 | [0020](0020-run-as-a-launch-agent.md)                        | The village runs as a macOS LaunchAgent, not in docker   | Accepted                          |
 | [0021](0021-a-public-copy-is-exported.md)                    | A public copy is exported from the private repository    | Accepted                          |
 | [0022](0022-every-source-is-optional.md)                     | Every outside source is optional                         | Accepted                          |
+| [0023](0023-helpers-wait-in-line-for-room.md)                | Helpers wait in line for room                            | Accepted                          |

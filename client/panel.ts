@@ -19,6 +19,8 @@ import type {
     Tasks,
     TerminalInfo,
     World,
+    HelperRoom,
+    QueuedHelperInfo,
 } from '../contract/index.js';
 import type { Animal, Booth, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
 import { type Crystal, CRYSTAL_STEPS, crystalSize, DECORATION_NAMES, MINERALS, toNextSize } from './decorations.js';
@@ -182,7 +184,33 @@ export interface IssueContext extends PanelContext {
     freshMail?: string[];
     /** All running village terminals, to find the one each helper runs in. */
     liveTerminals?: TerminalInfo[];
+    /** Helpers for this house waiting in line to start. */
+    queued?: QueuedHelperInfo[];
 }
+
+/** A time of day as HH:MM. */
+export const hhmm = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** Why a helper waits in line, in a sentence. */
+export function lineReason(q: Pick<QueuedHelperInfo, 'reason'>, room: HelperRoom | null): string {
+    if (q.reason === 'memory')
+        return `only ${room?.memoryFree ?? '?'}% of memory is free (it waits until at least ${room?.minMemoryFree ?? '?'}% is)`;
+    return `${room?.working ?? 'enough'} helpers are at work${room?.maxWorking ? `, the most at once is ${room.maxWorking}` : ''}`;
+}
+
+/** Helpers in line for a house, with a way out. */
+const queueBox = (queued: QueuedHelperInfo[]): string =>
+    queued.length
+        ? `<div class="box">
+                <p class="section-title">Waiting in line</p>
+                ${queued
+                    .map(
+                        q =>
+                            `<p>${esc(q.title)}, since ${hhmm(new Date(q.queuedAt))}: starts by itself when there is room. ${button('cancel-queued', 'Cancel', false, ` data-id="${esc(q.id)}"`)}</p>`,
+                    )
+                    .join('')}
+            </div>`
+        : '';
 
 /** The mailbox: comments by others since your own last one, linked to the comment in Jira. */
 function mailBox(it: House, site: string | null, fresh: string[]): string {
@@ -209,8 +237,9 @@ export function issuePanel(it: House, ctx: IssueContext): string {
     );
     const jiraUrl = ctx.site ? `${ctx.site}/browse/${encodeURIComponent(it.key)}` : null;
     // Your house with no helper and no terminal: offer to continue the last one or send a new one.
-    const free = it.owner === 'me' && !ctx.helpers.length && !ctx.terminals.length;
-    const busy = ctx.helpers.length > 0 || ctx.terminals.length > 0;
+    const queued = ctx.queued ?? [];
+    const free = it.owner === 'me' && !ctx.helpers.length && !ctx.terminals.length && !queued.length;
+    const busy = ctx.helpers.length > 0 || ctx.terminals.length > 0 || queued.length > 0;
     const last = (ctx.history || [])[0] || null;
     const tasks = (ctx.tasks?.issue || []).filter(task => !task.types || task.types.includes(it.type));
     return `
@@ -226,6 +255,7 @@ export function issuePanel(it: House, ctx: IssueContext): string {
                 ${STAGES.map(([_key, label], i) => `<li class="${i < index ? 'past' : i === index ? 'now' : ''}" style="--sc:${STAGE_COLOR[it.status]}"><span class="bar"></span>${label}</li>`).join('')}
             </ol>
             ${ctx.helpers.map(helper => sessionBox(helper, ctx.liveTerminals ?? ctx.terminals, ctx.choices)).join('')}
+            ${queueBox(queued)}
             ${mailBox(it, ctx.site, ctx.freshMail ?? [])}
             ${ctx.prs.map(pr => prCard(pr, ctx)).join('')}
             ${free && last ? lastHelperBox(last) : ''}
@@ -266,7 +296,8 @@ export const BUILDING_NAMES: Record<Building, string> = {
 
 /** A private project: no issues and no stages, so you tell the helper what to do in your own words. */
 export function projectPanel(project: ProjectHouse, ctx: IssueContext): string {
-    const busy = ctx.helpers.length > 0 || ctx.terminals.length > 0;
+    const queued = ctx.queued ?? [];
+    const busy = ctx.helpers.length > 0 || ctx.terminals.length > 0 || queued.length > 0;
     const last = busy ? null : (ctx.history[0] ?? null);
     const repoUrl = project.repo ? `https://github.com/${project.repo}` : null;
     return `
@@ -278,6 +309,7 @@ export function projectPanel(project: ProjectHouse, ctx: IssueContext): string {
                 ${project.with.length ? `<dt>With</dt><dd>${esc(project.with.join(', '))}</dd>` : ''}
             </dl>
             ${ctx.helpers.map(helper => sessionBox(helper, ctx.liveTerminals ?? ctx.terminals, ctx.choices)).join('')}
+            ${queueBox(queued)}
             ${ctx.prs.map(pr => prCard(pr, ctx)).join('')}
             ${last ? lastHelperBox(last) : ''}
             <div class="actions">

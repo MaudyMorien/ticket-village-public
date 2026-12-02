@@ -13,6 +13,8 @@ import {
 } from '../helpers/application/helpers.js';
 import { ClaudeDesktopApp } from '../helpers/infrastructure/claude-desktop-app.js';
 import { FileSessionStore } from '../helpers/infrastructure/file-session-store.js';
+import { StartQueue } from '../helpers/application/start-queue.js';
+import { SystemMemoryGauge } from '../helpers/infrastructure/system-memory-gauge.js';
 import { JsonTaskCatalog } from '../helpers/infrastructure/json-task-catalog.js';
 import { TmuxHelperRuntime } from '../helpers/infrastructure/tmux-helper-runtime.js';
 import { Generator } from '../generator/application/generator.js';
@@ -118,8 +120,17 @@ export function compose(cfg: Config) {
     const desktop = new ClaudeDesktopApp(cfg.helpers.claudeBin);
     const settings = { cwd: cfg.helpers.cwd };
     const directory = projectDirectory(projects);
-    const startHelper = new StartHelper(runtime, settings, directory, clock);
-    const continueHelper = new ContinueHelper(store, runtime, settings, directory);
+    // New helpers wait in line when too many are at work or memory runs low (ADR 0023).
+    const queue = new StartQueue(
+        runtime,
+        store,
+        new SystemMemoryGauge(),
+        { maxWorking: cfg.helpers.maxWorking, minMemoryFree: cfg.helpers.minMemoryFree },
+        clock,
+    );
+    setInterval(() => queue.drain(), 5000).unref();
+    const startHelper = new StartHelper(queue, settings, directory, clock);
+    const continueHelper = new ContinueHelper(store, queue, settings, directory);
     const helpers = {
         listHelpers: new ListHelpers(store),
         linkHelper: new LinkHelper(store, directory),
@@ -129,6 +140,7 @@ export function compose(cfg: Config) {
         startHelper,
         continueHelper,
         endHelper,
+        queue,
     };
 
     // The clock tower's stand-up

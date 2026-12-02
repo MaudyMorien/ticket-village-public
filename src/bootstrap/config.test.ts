@@ -22,6 +22,14 @@ describe('config', () => {
         assert.deepEqual(cfg.jira.projects, []);
         assert.equal(cfg.github.mergedDays, 14);
     });
+    it('lets three helpers work at once and waits below 15% free memory, unless told otherwise', () => {
+        assert.equal(config({}).helpers.maxWorking, 3);
+        assert.equal(config({}).helpers.minMemoryFree, 15);
+        const cfg = config({ MAX_WORKING_HELPERS: '0', MIN_FREE_MEMORY: '120' });
+        assert.equal(cfg.helpers.maxWorking, 0);
+        assert.equal(cfg.helpers.minMemoryFree, 100);
+        assert.equal(config({ MAX_WORKING_HELPERS: 'lots' }).helpers.maxWorking, 3);
+    });
     it('upper-cases project keys', () => {
         assert.deepEqual(config({ JIRA_PROJECTS: 'cam, web' }).jira.projects, ['CAM', 'WEB']);
     });

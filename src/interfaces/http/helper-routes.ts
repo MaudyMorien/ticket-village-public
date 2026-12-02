@@ -9,7 +9,9 @@ import type {
 } from '../../../contract/index.js';
 import type { LinkHelper, ListHelpers, ListTasks, OpenInDesktopApp, SendTask } from '../../helpers/application/helpers.js';
 import { DesktopAppError } from '../../helpers/application/ports.js';
+import type { StartQueue } from '../../helpers/application/start-queue.js';
 import {
+    BadRequest,
     keyFrom,
     projectFrom,
     pullRequestFrom,
@@ -23,6 +25,7 @@ import {
 } from './http.js';
 
 export interface HelperUseCases {
+    queue: Pick<StartQueue, 'list' | 'room' | 'cancel'>;
     listHelpers: Pick<ListHelpers, 'execute'>;
     linkHelper: Pick<LinkHelper, 'execute'>;
     sendTask: Pick<SendTask, 'execute'>;
@@ -31,6 +34,7 @@ export interface HelperUseCases {
 }
 
 const LINK = /^\/api\/sessions\/([a-zA-Z0-9_-]+)\/link$/;
+const CANCEL = /^\/api\/queue\/([a-z0-9]+)\/cancel$/;
 
 /** Helpers and tasks: what the page polls and the buttons in the details. */
 export const helperRoutes =
@@ -39,7 +43,7 @@ export const helperRoutes =
         const path = url.pathname;
         if (path === '/api/sessions') {
             const { running, history } = helpers.listHelpers.execute();
-            const body: SessionsResponse = { sessions: running, history };
+            const body: SessionsResponse = { sessions: running, history, queued: helpers.queue.list(), room: helpers.queue.room() };
             sendJson(res, 200, body);
             return true;
         }
@@ -49,6 +53,14 @@ export const helperRoutes =
             requireVillage(guard, req, 'Only the village itself can move helpers.');
             const body = (await readJson(req)) as Partial<LinkSessionRequest>;
             helpers.linkHelper.execute(link[1] ?? '', { key: keyFrom(body.key), project: projectFrom(body.project) });
+            sendJson(res, 200, { ok: true } satisfies OkResponse);
+            return true;
+        }
+        const cancel = path.match(CANCEL);
+        if (cancel) {
+            // POST /api/queue/:id/cancel: a helper waiting in line does not start after all.
+            requireVillage(guard, req, 'Only the village itself can change the line.');
+            if (!helpers.queue.cancel(cancel[1] ?? '')) throw new BadRequest(404, 'That helper is no longer in line.');
             sendJson(res, 200, { ok: true } satisfies OkResponse);
             return true;
         }

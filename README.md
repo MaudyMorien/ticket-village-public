@@ -29,6 +29,10 @@ It is a thin layer: it reads, links out and starts helpers. Merging, approving a
 
 The buttons come from `tasks.json`: pick an issue up, write test cases, find the cause of a bug, and for PRs fix CI, resolve a conflict, work on review comments or prepare a review. The prompts are plain text with `{key}`, `{title}`, `{url}`, `{num}`, `{repo}` and, for a book from the library, `{path}`. Copy the file to `tasks.local.json` (git-ignored) to make them your own. Tick "New helpers get their own worktree" to start the helper with `claude -w`, so helpers do not get in each other's way in one checkout.
 
+### When the computer gets busy
+
+Every helper at work runs Claude Code and whatever it starts: tests, builds, docker. Too many at once and the computer runs out of memory and grinds to a halt. So the village lets at most three helpers work at once, and starts none while less than 15% of memory is free (`MAX_WORKING_HELPERS` and `MIN_FREE_MEMORY` in `.env`). A helper that would go over waits in line: the house shows it, with a way to cancel, and it starts by itself when there is room, one at a time. The bar above the map shows how much memory is free, how many helpers are at work and who waits. Idle helpers and helpers waiting for you do not count, but they still hold some memory: close the ones you are done with.
+
 ### Private projects
 
 Copy `projects.example.json` to `projects.json` (git-ignored) and list your side projects: a name, the folder, optionally the GitHub repository, a building (`windmill`, `workshop`, `treehouse`, `victorian`, `chapel`), a pet for its PRs and who you share it with. They get a village of their own. Click a building to tell a helper in your own words what to do; a new helper starts in the project's folder. Any Claude session running in that folder shows up there by itself, and "Belongs to" moves a helper to a project by hand. Changes to `projects.json` show on the next refresh.

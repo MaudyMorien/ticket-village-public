@@ -185,6 +185,31 @@ export interface Session {
 export interface SessionsResponse {
     sessions: Session[];
     history: Session[];
+    /** Helpers waiting for room to start, first in line first. */
+    queued?: QueuedHelperInfo[];
+    /** How busy the computer is. */
+    room?: HelperRoom;
+}
+
+/** A helper that waits in line to start: too many helpers are at work, or too little memory is free. */
+export interface QueuedHelperInfo {
+    id: string;
+    key: string | null;
+    project: string | null;
+    title: string;
+    queuedAt: number;
+    reason: 'busy' | 'memory';
+}
+
+/** Room for helpers: how many are at work and how much memory is free, with the limits from .env. */
+export interface HelperRoom {
+    working: number;
+    /** 0 for no limit. */
+    maxWorking: number;
+    /** Percent, or null when the computer does not say. */
+    memoryFree: number | null;
+    /** 0 when memory is not watched. */
+    minMemoryFree: number;
 }
 
 export interface TerminalInfo {
@@ -195,6 +220,9 @@ export interface TerminalInfo {
     alive: boolean;
     createdAt: number;
 }
+
+/** POST /api/terminals: the helper started, or it waits in line. */
+export type StartTerminalResponse = { terminal: TerminalInfo } | { queued: QueuedHelperInfo };
 
 export interface TerminalsResponse {
     terminals: TerminalInfo[];
@@ -293,6 +321,8 @@ export interface SendTaskRequest {
 export type SendTaskResponse =
     /** Typed into a running village terminal, a resumed helper or a new one: show this terminal. */
     | { outcome: 'typed' | 'resumed' | 'started'; terminal: TerminalInfo }
+    /** No room for a new or resumed helper: it waits in line and starts by itself. */
+    | { outcome: 'queued'; queued: QueuedHelperInfo }
     /** The helper runs in the Claude desktop app, which was brought to the front: paste the instruction there. */
     | { outcome: 'app'; sessionId: string; focused: boolean; error: string | null };
 

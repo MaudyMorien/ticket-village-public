@@ -2,6 +2,7 @@ import type { ServerResponse } from 'node:http';
 import type {
     OkResponse,
     StartTerminalRequest,
+    StartTerminalResponse,
     TerminalInputRequest,
     TerminalResizeRequest,
     TerminalsResponse,
@@ -65,7 +66,7 @@ export const terminalRoutes =
             requireVillage(guard, req, 'Only the village itself can start helpers.');
             const body = (await readJson(req)) as StartTerminalRequest;
             const prompt = text(body.prompt);
-            const terminal = body.resume
+            const result = body.resume
                 ? helpers.continueHelper.execute(text(body.resume, 100), prompt || null, sizeOf(body))
                 : helpers.startHelper.execute({
                       key: keyFrom(body.key),
@@ -75,7 +76,8 @@ export const terminalRoutes =
                       worktree: Boolean(body.worktree),
                       size: sizeOf(body),
                   });
-            sendJson(res, 200, terminal);
+            const answer: StartTerminalResponse = result.kind === 'started' ? { terminal: result.terminal } : { queued: result.queued };
+            sendJson(res, 200, answer);
             return true;
         }
         if (!terminals.has(id)) throw new BadRequest(404, 'That terminal is gone.');
