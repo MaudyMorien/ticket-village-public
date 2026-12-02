@@ -3,6 +3,7 @@
 import type { Building, DockerEnvironmentStatus, FarmAnimal, IssueType, Mood, Pet, Stage } from '../contract/index.js';
 import type { Season } from './clock.js';
 import { type Crystal, crystalSize, type DecorationLook, type Habit, MINERALS } from './decorations.js';
+import type { BoothLook } from './layout.js';
 import { TREES, type TreeLook } from './seasons.js';
 
 /** The season the sprites are drawn for: snow on the roofs in winter. */
@@ -850,22 +851,126 @@ export const APP_COLORS = ['#3d86c6', '#e08a1e', '#4b9a46', '#8a6fd1', '#c94a35'
 /** The pennant colour of an app, by its place among the apps. */
 export const appColor = (apps: string[], app: string): string => APP_COLORS[apps.indexOf(app) % APP_COLORS.length] ?? '#8e9886';
 
-/** A market booth for one issue on acceptance, 32 by 30 pixels; a pennant per app that runs there. */
-export function booth(c: Ctx, x: number, y: number, pennants: string[], t: number, broken = false): void {
+/** The awning of each kind of booth: its stripe, the stripe between, and the dark edge on top. */
+const AWNINGS: Record<BoothLook, [string, string, string]> = {
+    fruit: ['#d23b2b', '#f4efe2', '#a82a20'],
+    bread: ['#a8683a', '#f2dfb8', '#7a4a28'],
+    flowers: ['#e27aa8', '#f8eef2', '#b0507e'],
+    fish: ['#3d78b8', '#eef4f8', '#2a5688'],
+    pottery: ['#c9703e', '#f4e6cf', '#94502a'],
+    cheese: ['#e8b830', '#fbf3d6', '#b88a18'],
+    toys: ['#7a5ab8', '#f6d04a', '#563e8a'],
+    lemonade: ['#4b9a46', '#f2f6e6', '#357032'],
+};
+
+/** What lies on the counter of each kind of booth, between x + 5 and x + 27, standing on y + 18. */
+function goods(c: Ctx, x: number, y: number, look: BoothLook): void {
+    const b = y + 18;
+    switch (look) {
+        case 'fruit':
+            // Oranges, apples and a bunch of grapes.
+            [6, 9, 12].forEach(i => R(c, x + i, b - 3, 3, 3, '#e8902a'));
+            [15, 18].forEach(i => R(c, x + i, b - 3, 3, 3, '#c83a2e'));
+            R(c, x + 16.5, b - 5, 3, 2, '#c83a2e');
+            R(c, x + 22, b - 4, 4, 2, '#7a4aa0');
+            R(c, x + 22.5, b - 2, 3, 2, '#7a4aa0');
+            R(c, x + 23.5, b - 5, 1, 1, '#4b9a46');
+            break;
+        case 'bread':
+            // Loaves with cuts on top, and a baguette leaning on the back.
+            [6, 13, 20].forEach(i => {
+                R(c, x + i, b - 3, 6, 3, '#c98a45');
+                R(c, x + i + 1, b - 4, 4, 1, '#d9a060');
+                R(c, x + i + 2, b - 3, 1, 1, '#f2d6a0');
+                R(c, x + i + 4, b - 3, 1, 1, '#f2d6a0');
+            });
+            R(c, x + 25, b - 8, 2, 8, '#d9a060');
+            break;
+        case 'flowers':
+            // Pots with a flower each, in different colours.
+            ['#e04a6a', '#f2c230', '#8a6fd1', '#f08a3a'].forEach((petal, i) => {
+                const px = x + 6 + i * 5;
+                R(c, px, b - 3, 4, 3, '#b8643a');
+                R(c, px + 1.5, b - 6, 1, 3, '#4b9a46');
+                R(c, px + 0.5, b - 8, 3, 2, petal);
+                R(c, px + 1.5, b - 7.5, 1, 1, '#fff2a0');
+            });
+            break;
+        case 'fish':
+            // Fish on a bed of ice.
+            R(c, x + 5, b - 2, 22, 2, '#e8f4fa');
+            [6, 13, 20].forEach((i, n) => {
+                R(c, x + i, b - 4, 5, 2, n % 2 ? '#8aa0b0' : '#b0c0cc');
+                R(c, x + i + 5, b - 5, 1, 4, n % 2 ? '#8aa0b0' : '#b0c0cc');
+                R(c, x + i + 1, b - 4, 1, 1, '#2a2233');
+            });
+            break;
+        case 'pottery':
+            // A jar, a vase and a bowl.
+            R(c, x + 6, b - 6, 5, 6, '#c9703e');
+            R(c, x + 7, b - 7, 3, 1, '#94502a');
+            R(c, x + 6, b - 4, 5, 1, '#f4e6cf');
+            R(c, x + 14, b - 8, 3, 8, '#3d78b8');
+            R(c, x + 13, b - 4, 5, 4, '#3d78b8');
+            R(c, x + 14.5, b - 9, 2, 1, '#2a5688');
+            R(c, x + 20, b - 3, 7, 3, '#e2c060');
+            R(c, x + 21, b - 1, 5, 1, '#b8943a');
+            break;
+        case 'cheese':
+            // Two wheels and a wedge.
+            R(c, x + 6, b - 4, 7, 4, '#f2c440');
+            R(c, x + 6, b - 4, 7, 1, '#f8d870');
+            R(c, x + 14, b - 6, 6, 6, '#e8a830');
+            R(c, x + 14, b - 6, 6, 1, '#f2c440');
+            R(c, x + 21, b - 3, 5, 3, '#f8d870');
+            R(c, x + 23, b - 2, 1, 1, '#e8a830');
+            R(c, x + 8, b - 2, 1, 1, '#d8a020');
+            break;
+        case 'toys':
+            // A ball, a teddy bear and a stack of blocks.
+            R(c, x + 6, b - 4, 4, 4, '#d23b2b');
+            R(c, x + 6, b - 3, 4, 1, '#f4efe2');
+            R(c, x + 13, b - 5, 5, 5, '#a8754a');
+            R(c, x + 13, b - 7, 2, 2, '#a8754a');
+            R(c, x + 16, b - 7, 2, 2, '#a8754a');
+            R(c, x + 14.5, b - 4, 2, 1, '#2a2233');
+            R(c, x + 21, b - 3, 3, 3, '#3d86c6');
+            R(c, x + 24, b - 3, 3, 3, '#4b9a46');
+            R(c, x + 22.5, b - 6, 3, 3, '#f2c230');
+            break;
+        case 'lemonade':
+            // A jug and glasses, with lemons.
+            R(c, x + 6, b - 7, 5, 7, '#f6e88a');
+            R(c, x + 6, b - 7, 5, 1, '#e0eef4');
+            R(c, x + 11, b - 6, 1, 3, '#e0eef4');
+            [14, 18].forEach(i => {
+                R(c, x + i, b - 4, 3, 4, '#f6e88a');
+                R(c, x + i, b - 4, 3, 1, '#e0eef4');
+            });
+            R(c, x + 22, b - 3, 3, 3, '#f2d030');
+            R(c, x + 24, b - 3, 3, 3, '#f2d030');
+            break;
+    }
+}
+
+/**
+ * A market booth for one issue on acceptance, 32 by 30 pixels; a pennant per app that runs there. Its
+ * awning and goods only make the island varied.
+ */
+export function booth(c: Ctx, x: number, y: number, pennants: string[], t: number, broken = false, look: BoothLook = 'fruit'): void {
+    const [stripe, between, edge] = AWNINGS[look];
     R(c, x + 1, y + 28, 30, 2, 'rgba(0,0,0,.18)');
     R(c, x + 2, y + 8, 2, 20, '#6b4a2f');
     R(c, x + 28, y + 8, 2, 20, '#6b4a2f');
     R(c, x + 1, y + 18, 30, 10, '#a8754a');
     R(c, x + 1, y + 18, 30, 2, '#c08a55');
     for (let i = 4; i < 30; i += 6) R(c, x + 1 + i, y + 20, 1, 8, '#8a5a3b');
-    R(c, x + 6, y + 15, 5, 3, '#e2c060');
-    R(c, x + 13, y + 14, 4, 4, '#c0573e');
-    R(c, x + 20, y + 15, 6, 3, '#9fd0ea');
+    goods(c, x, y, look);
     for (let i = 0; i < 32; i += 4) {
-        R(c, x + i, y + 4, 4, 6, (i / 4) % 2 ? '#f4efe2' : '#d23b2b');
-        R(c, x + i + 1, y + 10, 2, 1, (i / 4) % 2 ? '#f4efe2' : '#d23b2b');
+        R(c, x + i, y + 4, 4, 6, (i / 4) % 2 ? between : stripe);
+        R(c, x + i + 1, y + 10, 2, 1, (i / 4) % 2 ? between : stripe);
     }
-    R(c, x, y + 3, 32, 1, '#a82a20');
+    R(c, x, y + 3, 32, 1, edge);
     pennants.forEach((color, i) => {
         const px = x + 4 + i * 8,
             wave = Math.round(Math.sin(t * 4 + i));

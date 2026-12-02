@@ -337,6 +337,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     pennants,
                     t,
                     b.apps.some(app => app.health === 'broken'),
+                    b.look,
                 );
             }
             if (M.PIERS && lay.acc) {

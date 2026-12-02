@@ -76,8 +76,14 @@ export interface Tower {
 }
 
 /** One of your issues with environments on acceptance, as a booth on the acc island. */
+/** What a booth on the acc island sells. Only for variety: it says nothing about the issue. */
+export const BOOTH_LOOKS = ['fruit', 'bread', 'flowers', 'fish', 'pottery', 'cheese', 'toys', 'lemonade'] as const;
+export type BoothLook = (typeof BOOTH_LOOKS)[number];
+
 export interface Booth extends AccBooth {
     kind: 'booth';
+    /** What it sells, with an awning to match; chosen by its issue, so a booth keeps its look. */
+    look: BoothLook;
     hx: number;
     hy: number;
 }
@@ -396,12 +402,30 @@ export function layoutWorld(world: World): Layout {
         })(),
         ...ornaments(world.decorations, new Date(world.generatedAt || Date.now())),
         accApps: [...new Set((world.acc?.booths ?? []).flatMap(b => b.apps.map(app => app.app)))].sort(),
-        booths: (world.acc?.booths ?? []).flatMap((booth, i) => {
-            const at = boothPos(i);
-            return at ? [{ ...booth, kind: 'booth' as const, hx: at.x, hy: at.y }] : [];
-        }),
+        booths: (() => {
+            const looks = boothLooks((world.acc?.booths ?? []).map(booth => booth.key));
+            return (world.acc?.booths ?? []).flatMap((booth, i) => {
+                const at = boothPos(i);
+                return at ? [{ ...booth, kind: 'booth' as const, look: looks[i]!, hx: at.x, hy: at.y }] : [];
+            });
+        })(),
         tower: SQUARE ? { kind: 'tower', hx: (SQUARE.vx + SQUARE.w / 2) * T - 16, hy: (SQUARE.vy + SQUARE.h) * T - 74 } : null,
     };
+}
+
+/**
+ * A look per booth: each issue has its own favourite, so a booth keeps its look, and a look another booth
+ * already has is skipped while there are unused ones, so the island stays varied.
+ */
+export function boothLooks(keys: string[]): BoothLook[] {
+    const used = new Set<BoothLook>();
+    return keys.map(key => {
+        if (used.size === BOOTH_LOOKS.length) used.clear();
+        let i = hash(key) % BOOTH_LOOKS.length;
+        while (used.has(BOOTH_LOOKS[i]!)) i = (i + 1) % BOOTH_LOOKS.length;
+        used.add(BOOTH_LOOKS[i]!);
+        return BOOTH_LOOKS[i]!;
+    });
 }
 
 function place(pr: Animal, x: number, y: number): void {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Issue, Project, PullRequest, World } from '../contract/index.js';
 import { DECORATION_LOOKS } from './decorations.js';
-import { layoutWorld } from './layout.js';
+import { BOOTH_LOOKS, boothLooks, layoutWorld } from './layout.js';
 
 const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
     key,
@@ -303,5 +303,13 @@ describe('layoutWorld', () => {
                 d => d.hx + 16 <= museum.hx || d.hx >= museum.hx + 48 || d.hy + 16 <= museum.hy || d.hy >= museum.hy + 48,
             ),
         );
+    });
+
+    it('gives booths different looks while there are unused ones, and each issue the same one every time', () => {
+        const keys = Array.from({ length: BOOTH_LOOKS.length + 2 }, (_, i) => `CAM-${9700 + i}`);
+        const looks = boothLooks(keys);
+        assert.equal(new Set(looks.slice(0, BOOTH_LOOKS.length)).size, BOOTH_LOOKS.length);
+        assert.deepEqual(boothLooks(keys), looks);
+        assert.equal(boothLooks([keys[3]!])[0], boothLooks([keys[3]!, keys[0]!])[0]);
     });
 });
