@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { GhCliPullRequestSource, type GhPullRequest, reviewersOf, signalsOf, toPullRequest } from './gh-cli-pull-request-source.js';
+import {
+    GhCliPullRequestSource,
+    type GhPullRequest,
+    myReviewOf,
+    reviewersOf,
+    signalsOf,
+    toPullRequest,
+} from './gh-cli-pull-request-source.js';
 
 // Shaped like `gh pr list --json ...` output, trimmed.
 const mine: GhPullRequest = {
@@ -53,6 +60,7 @@ describe('toPullRequest', () => {
             relation: 'mine',
             health: 'approved',
             reviewers: [],
+            myReview: null,
         });
     });
     it('keeps who asked for your review, with the login as name when there is none', () => {
@@ -64,11 +72,18 @@ describe('toPullRequest', () => {
 });
 
 describe('GhCliPullRequestSource', () => {
-    it('asks gh for the three lists and merges them', async () => {
+    it('asks gh for the four lists and merges them', async () => {
         const calls: string[][] = [];
+        const reviewed = {
+            ...toReview,
+            number: 2710,
+            latestReviews: [{ author: { login: 'me' }, state: 'APPROVED', submittedAt: '2026-12-01T09:00:00Z' }],
+        };
         const run = async (args: string[]) => {
             calls.push(args);
-            if (args.includes('review-requested:@me')) return JSON.stringify([toReview]);
+            if (args[0] === 'api') return 'me\n';
+            if (args.includes('review-requested:@me')) return JSON.stringify([toReview, { ...mine, author: { login: 'me' } }]);
+            if (args.includes('reviewed-by:@me')) return JSON.stringify([reviewed]);
             if (args.includes('merged')) return JSON.stringify([{ ...mine, number: 2600 }]);
             return JSON.stringify([mine]);
         };
@@ -78,10 +93,14 @@ describe('GhCliPullRequestSource', () => {
             [
                 [2668, 'mine', 'approved'],
                 [2700, 'reviewRequested', 'waiting'],
+                [2710, 'reviewedByMe', 'waiting'],
                 [2600, 'recentlyMerged', 'merged'],
             ],
         );
-        assert.ok(calls.every(args => args.slice(0, 4).join(' ') === 'pr list --repo o/admin'));
+        assert.deepEqual(prs.find(pr => pr.number === 2710)?.myReview, { state: 'approved', at: '2026-12-01T09:00:00Z' });
+        const lists = calls.filter(args => args[0] !== 'api');
+        assert.equal(calls.length - lists.length, 1);
+        assert.ok(lists.every(args => args.slice(0, 4).join(' ') === 'pr list --repo o/admin'));
         assert.ok(calls.some(args => args.includes('merged:>=2026-11-17')));
     });
 
@@ -90,6 +109,22 @@ describe('GhCliPullRequestSource', () => {
             throw new Error('gh: To get started with GitHub CLI, please run: gh auth login');
         };
         await assert.rejects(new GhCliPullRequestSource(run).listForRepo('o/admin', new Date()), /gh auth login/);
+    });
+});
+
+describe('myReviewOf', () => {
+    const reviewed = (reviews: GhPullRequest['latestReviews']): GhPullRequest => ({ ...toReview, latestReviews: reviews });
+
+    it('finds your own latest review among the others', () => {
+        const pr = reviewed([
+            { author: { login: 'someone' }, state: 'APPROVED', submittedAt: '2026-12-01T08:00:00Z' },
+            { author: { login: 'me' }, state: 'CHANGES_REQUESTED', submittedAt: '2026-12-01T09:00:00Z' },
+        ]);
+        assert.deepEqual(myReviewOf(pr, 'me'), { state: 'changesRequested', at: '2026-12-01T09:00:00Z' });
+    });
+    it('gives null when you did not review, or the state is unknown', () => {
+        assert.equal(myReviewOf(reviewed([{ author: { login: 'someone' }, state: 'APPROVED' }]), 'me'), null);
+        assert.equal(myReviewOf(reviewed([{ author: { login: 'me' }, state: 'DISMISSED' }]), 'me'), null);
     });
 });
 

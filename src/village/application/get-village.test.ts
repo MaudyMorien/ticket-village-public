@@ -37,6 +37,7 @@ const pr = (fields: Partial<PullRequest>): PullRequest => ({
     relation: 'mine',
     health: 'ciFailing',
     reviewers: [],
+    myReview: null,
     ...fields,
 });
 const sprint: SprintResult = {
@@ -45,6 +46,7 @@ const sprint: SprintResult = {
         site: 'https://example.atlassian.net',
         me: { accountId: 'a1', name: 'Me' },
         items: [item('CAM-1', 'a1'), item('CAM-2', 'b2'), item('CAM-3', null)],
+        period: null,
     },
 };
 const prs: PullRequestsResult = {
@@ -127,7 +129,34 @@ describe('GetVillage', () => {
         );
         assert.deepEqual(
             [toReview?.mood, toReview?.place, toReview?.author, toReview?.authorName],
-            ['hungry', 'review', 'gh:colleague', 'Colleague'],
+            ['hungry', 'shelter', 'gh:colleague', 'Colleague'],
+        );
+    });
+
+    it('keeps merged PRs of this sprint on the farm and lets approved ones leave the shelter', async () => {
+        const start = new Date(NOW - 7 * 24 * 3600 * 1000).toISOString();
+        const inSprint: SprintResult = { ok: true, sprint: { ...sprint.sprint, period: { name: 'Sprint 48', start, end: null } } };
+        const ago = (days: number) => new Date(NOW - days * 24 * 3600 * 1000).toISOString();
+        const approved = (days: number) => ({ state: 'approved' as const, at: ago(days) });
+        const result: PullRequestsResult = {
+            ...prs,
+            pullRequests: [
+                pr({ number: 1, relation: 'recentlyMerged', health: 'merged', mergedAt: ago(2) }),
+                pr({ number: 2, relation: 'recentlyMerged', health: 'merged', mergedAt: ago(10) }),
+                pr({ number: 3, relation: 'reviewedByMe', health: 'waiting', myReview: approved(0.5) }),
+                pr({ number: 4, relation: 'reviewedByMe', health: 'waiting', myReview: approved(3) }),
+                pr({ number: 5, relation: 'reviewedByMe', health: 'waiting', myReview: { state: 'commented', at: ago(3) } }),
+            ],
+        };
+        const world = await village(undefined, inSprint, [], result).getVillage.execute();
+        assert.deepEqual(world.sprint, { name: 'Sprint 48', start, end: null });
+        assert.deepEqual(
+            world.prs.map(p => [p.num, p.place]),
+            [
+                [1, 'farm'],
+                [3, 'leaving'],
+                [5, 'shelter'],
+            ],
         );
     });
 

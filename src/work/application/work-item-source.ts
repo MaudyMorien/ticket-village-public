@@ -7,6 +7,15 @@ export interface Sprint {
     site: string;
     me: Person;
     items: WorkItem[];
+    /** The active sprint the items are in, when the tracker says; null when it does not. */
+    period: SprintPeriod | null;
+}
+
+/** When the active sprint runs, as ISO dates. */
+export interface SprintPeriod {
+    name: string;
+    start: string;
+    end: string | null;
 }
 
 /** Port: where the work items come from. Throws when it cannot read them. */

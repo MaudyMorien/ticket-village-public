@@ -56,7 +56,7 @@ export function compose(cfg: Config) {
     const clock = systemClock;
 
     // Work
-    const { site, email, token, jql, projects: jiraProjects } = cfg.jira;
+    const { site, email, token, jql, projects: jiraProjects, sprintField } = cfg.jira;
     const stages = new StagePolicy({
         review: cfg.jira.reviewWords,
         acc: cfg.jira.accWords,
@@ -65,7 +65,7 @@ export function compose(cfg: Config) {
     });
     const workItems =
         site && email && token
-            ? new JiraWorkItemSource({ site, email, token, jql, projects: jiraProjects }, stages)
+            ? new JiraWorkItemSource({ site, email, token, jql, projects: jiraProjects, sprintField }, stages)
             : new NotConnectedWorkItemSource();
 
     // Projects: read again on every use, so a change in projects.json shows without a restart.

@@ -6,24 +6,24 @@ Ticket Village shows a sprint as a pixel village: issues are houses, pull reques
 
 The words below mean the same thing in conversations, in code and in the UI.
 
-| Term                | Meaning                                                                                                                                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Work item**       | A Jira issue in the sprint. Drawn as a **house**.                                                                                                                                                               |
-| **Stage**           | Where a work item is on the sprint board: To do, In progress, Review, Testing, Staging, Done. Drawn as the **build stage** of the house.                                                                        |
-| **Resident**        | The person a work item is assigned to. Every resident has a **village**.                                                                                                                                        |
-| **Pull request**    | A GitHub PR. Your own are **pets** next to their house, other people's waiting for your review are **farm animals** in the review pen.                                                                          |
-| **Health**          | The state of a pull request: waiting for review, CI failing, merge conflict, changes requested, approved, merged. Drawn as the animal's **mood**.                                                               |
-| **Helper**          | A Claude Code session working on a work item. Shown as a figure walking to the house and as the **lamp post** light.                                                                                            |
-| **Helper state**    | idle, working, waiting (for you), ended.                                                                                                                                                                        |
-| **Task**            | An instruction you can give a helper for a work item or pull request, such as "write test cases" or "fix CI". Defined in `tasks.json`.                                                                          |
-| **Runtime**         | Where a helper runs: a village terminal (tmux) or the Claude desktop app.                                                                                                                                       |
-| **Letter**          | A Jira comment that waits for you: someone else's, after your own last comment, of the last two weeks. Drawn in the **mailbox** in front of the house; the flag is up until you open the house.                 |
-| **Stand-up**        | What you did since the previous workday, what is on today and what blocks you. Drawn as the **clock tower** on the village square.                                                                              |
-| **Book**            | A memory note of Claude Code, on the **shelf** of its project in the **library** on the square. You can give one to a helper.                                                                                   |
-| **Visitor**         | A reviewer of one of your pull requests at your door: asked and not answered yet, or who reviewed it in the last two days.                                                                                      |
-| **Decoration**      | An issue of yours that went to done, kept for good. Drawn around the **village square** in its season.                                                                                                          |
-| **Booth**           | One of your issues with a feature environment on acceptance. Drawn on the **acc island**, where a **storm** shows that Redis on acceptance is nearly full.                                                      |
-| **Private project** | Something you work on outside the sprint, without issues: a folder and maybe a repository. Drawn as a **building** (windmill, workshop, treehouse, Victorian house, Gothic chapel) in your **private village**. |
+| Term                | Meaning                                                                                                                                                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Work item**       | A Jira issue in the sprint. Drawn as a **house**.                                                                                                                                                                                 |
+| **Stage**           | Where a work item is on the sprint board: To do, In progress, Review, Testing, Staging, Done. Drawn as the **build stage** of the house.                                                                                          |
+| **Resident**        | The person a work item is assigned to. Every resident has a **village**.                                                                                                                                                          |
+| **Pull request**    | A GitHub PR. Your own are **pets** next to their house, other people's waiting for your review are **farm animals** in the shelter, and your merged ones graze on the farm ([ADR 0024](adr/0024-pull-requests-live-one-life.md)). |
+| **Health**          | The state of a pull request: waiting for review, CI failing, merge conflict, changes requested, approved, merged. Drawn as the animal's **mood**.                                                                                 |
+| **Helper**          | A Claude Code session working on a work item. Shown as a figure walking to the house and as the **lamp post** light.                                                                                                              |
+| **Helper state**    | idle, working, waiting (for you), ended.                                                                                                                                                                                          |
+| **Task**            | An instruction you can give a helper for a work item or pull request, such as "write test cases" or "fix CI". Defined in `tasks.json`.                                                                                            |
+| **Runtime**         | Where a helper runs: a village terminal (tmux) or the Claude desktop app.                                                                                                                                                         |
+| **Letter**          | A Jira comment that waits for you: someone else's, after your own last comment, of the last two weeks. Drawn in the **mailbox** in front of the house; the flag is up until you open the house.                                   |
+| **Stand-up**        | What you did since the previous workday, what is on today and what blocks you. Drawn as the **clock tower** on the village square.                                                                                                |
+| **Book**            | A memory note of Claude Code, on the **shelf** of its project in the **library** on the square. You can give one to a helper.                                                                                                     |
+| **Visitor**         | A reviewer of one of your pull requests at your door: asked and not answered yet, or who reviewed it in the last two days.                                                                                                        |
+| **Decoration**      | An issue of yours that went to done, kept for good. Drawn around the **village square** in its season.                                                                                                                            |
+| **Booth**           | One of your issues with a feature environment on acceptance. Drawn on the **acc island**, where a **storm** shows that Redis on acceptance is nearly full.                                                                        |
+| **Private project** | Something you work on outside the sprint, without issues: a folder and maybe a repository. Drawn as a **building** (windmill, workshop, treehouse, Victorian house, Gothic chapel) in your **private village**.                   |
 
 ## Bounded contexts
 
@@ -58,16 +58,16 @@ flowchart LR
     classDef policy fill:#d9ead3,stroke:#4f8a2a
 ```
 
-| Context        | Responsibility                                   | Domain logic                                                                                                          | Outbound ports                                                                                                                  | Adapters                                                                                                                     |
-| -------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Work**       | Sprint issues and where they are                 | Stage policy: Jira status to board lane                                                                               | `WorkItemSource`                                                                                                                | Jira REST API                                                                                                                |
-| **Review**     | Pull requests and their health                   | Health policy: checks, reviews and mergeability to a health; issue key from branch or title                           | `PullRequestSource`                                                                                                             | `gh` CLI                                                                                                                     |
-| **Helpers**    | Claude Code sessions and what they do            | Helper state machine; issue link policy (first message wins over the branch); task router; room to start (`mayStart`) | `SessionStore`, `HelperRuntime`, `TerminalConsole`, `DesktopApp`, `Workspace`, `Transcript`, `TaskCatalogSource`, `MemoryGauge` | files in `state/`, tmux + pty bridge, `claude --desktop`, git, session transcripts, `tasks.json`, `sysctl` / `/proc/meminfo` |
-| **Projects**   | Your private projects                            | Which folder belongs to which project                                                                                 | `ProjectSource`                                                                                                                 | `projects.json`                                                                                                              |
-| **Acceptance** | Feature environments and the state of acceptance | Storm: when Redis on acceptance is too full                                                                           | `AcceptanceHost`                                                                                                                | ssh to the acceptance host                                                                                                   |
-| **Generator**  | The docker environments of your projects         | Which containers belong to an environment; up, partly, down; one wake-up at a time, in order                          | `DockerEngine`                                                                                                                  | `docker` CLI, Docker Desktop                                                                                                 |
-| **Library**    | Claude Code's memory notes                       | Titles from the index, kinds from the frontmatter                                                                     | `BookSource`                                                                                                                    | `~/.claude/projects/*/memory`                                                                                                |
-| **Village**    | One view for the page                            | none: a read model that combines Work, Review and Projects into houses, buildings and animals                         | uses the other contexts' application layer                                                                                      |                                                                                                                              |
+| Context        | Responsibility                                   | Domain logic                                                                                                                             | Outbound ports                                                                                                                  | Adapters                                                                                                                     |
+| -------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Work**       | Sprint issues and where they are                 | Stage policy: Jira status to board lane                                                                                                  | `WorkItemSource`                                                                                                                | Jira REST API                                                                                                                |
+| **Review**     | Pull requests and their health                   | Health policy: checks, reviews and mergeability to a health; issue key from branch or title                                              | `PullRequestSource`                                                                                                             | `gh` CLI                                                                                                                     |
+| **Helpers**    | Claude Code sessions and what they do            | Helper state machine; issue link policy (first message wins over the branch); task router; room to start (`mayStart`)                    | `SessionStore`, `HelperRuntime`, `TerminalConsole`, `DesktopApp`, `Workspace`, `Transcript`, `TaskCatalogSource`, `MemoryGauge` | files in `state/`, tmux + pty bridge, `claude --desktop`, git, session transcripts, `tasks.json`, `sysctl` / `/proc/meminfo` |
+| **Projects**   | Your private projects                            | Which folder belongs to which project                                                                                                    | `ProjectSource`                                                                                                                 | `projects.json`                                                                                                              |
+| **Acceptance** | Feature environments and the state of acceptance | Storm: when Redis on acceptance is too full                                                                                              | `AcceptanceHost`                                                                                                                | ssh to the acceptance host                                                                                                   |
+| **Generator**  | The docker environments of your projects         | Which containers belong to an environment; up, partly, down; one wake-up at a time, in order                                             | `DockerEngine`                                                                                                                  | `docker` CLI, Docker Desktop                                                                                                 |
+| **Library**    | Claude Code's memory notes                       | Titles from the index, kinds from the frontmatter                                                                                        | `BookSource`                                                                                                                    | `~/.claude/projects/*/memory`                                                                                                |
+| **Village**    | One view for the page                            | `placeOf`, where a pull request lives; otherwise a read model that combines Work, Review and Projects into houses, buildings and animals | uses the other contexts' application layer                                                                                      |                                                                                                                              |
 
 The contexts share only the **shared kernel**: `IssueKey`, `ProjectId` and small primitives such as a clock. They never import each other's domain; the village read model talks to their application layer. Helpers are not part of the read model: they change every few seconds while the village changes every minute, so the page polls them on their own (`GET /api/sessions`) and puts them on the map itself.
 
@@ -114,25 +114,25 @@ flowchart TB
 
 ## Use cases
 
-| Context    | Use case                                                   | Triggered by                                               |
-| ---------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| Work       | `ListSprintWorkItems`                                      | `GetVillage`                                               |
-| Review     | `ListPullRequests` (own, review requests, recently merged) | `GetVillage`                                               |
-| Helpers    | `RecordHookEvent`                                          | the Claude Code hook, on every session event               |
-| Helpers    | `ListHelpers` (running and ended)                          | the page, every few seconds                                |
-| Helpers    | `LinkHelper`                                               | "Belongs to" in a helper's details                         |
-| Helpers    | `ListTasks`                                                | the page, once on load                                     |
-| Helpers    | `StartHelper`                                              | a new helper from a task button                            |
-| Helpers    | `SendTask`                                                 | task buttons: routes the task (see below)                  |
-| Helpers    | `ContinueHelper`                                           | "Continue last helper"                                     |
-| Helpers    | `EndHelper`                                                | closing a terminal tab, or tmux ending it                  |
-| Helpers    | `OpenInDesktopApp`                                         | "Switch to the Claude app"                                 |
-| Projects   | `ListProjects`                                             | `GetVillage`, and the helpers (through `ProjectDirectory`) |
-| Work       | `ListMyStatusMoves`                                        | `GetStandup`                                               |
-| Acceptance | `ReadAcceptance`                                           | `GetVillage`                                               |
-| Library    | `ListShelves`, `ReadBook`                                  | opening the library and a book                             |
-| Village    | `GetVillage`                                               | the page, every minute and on Refresh                      |
-| Village    | `GetStandup`                                               | opening the clock tower                                    |
+| Context    | Use case                                                                    | Triggered by                                               |
+| ---------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Work       | `ListSprintWorkItems`                                                       | `GetVillage`                                               |
+| Review     | `ListPullRequests` (own, review requests, reviewed by you, recently merged) | `GetVillage`                                               |
+| Helpers    | `RecordHookEvent`                                                           | the Claude Code hook, on every session event               |
+| Helpers    | `ListHelpers` (running and ended)                                           | the page, every few seconds                                |
+| Helpers    | `LinkHelper`                                                                | "Belongs to" in a helper's details                         |
+| Helpers    | `ListTasks`                                                                 | the page, once on load                                     |
+| Helpers    | `StartHelper`                                                               | a new helper from a task button                            |
+| Helpers    | `SendTask`                                                                  | task buttons: routes the task (see below)                  |
+| Helpers    | `ContinueHelper`                                                            | "Continue last helper"                                     |
+| Helpers    | `EndHelper`                                                                 | closing a terminal tab, or tmux ending it                  |
+| Helpers    | `OpenInDesktopApp`                                                          | "Switch to the Claude app"                                 |
+| Projects   | `ListProjects`                                                              | `GetVillage`, and the helpers (through `ProjectDirectory`) |
+| Work       | `ListMyStatusMoves`                                                         | `GetStandup`                                               |
+| Acceptance | `ReadAcceptance`                                                            | `GetVillage`                                               |
+| Library    | `ListShelves`, `ReadBook`                                                   | opening the library and a book                             |
+| Village    | `GetVillage`                                                                | the page, every minute and on Refresh                      |
+| Village    | `GetStandup`                                                                | opening the clock tower                                    |
 
 ### Task routing
 
@@ -156,6 +156,10 @@ A task for a pull request goes the same way, to the helper that has that pull re
 ### Room for helpers
 
 `StartHelper` and `ContinueHelper` do not start a helper themselves: they hand it to the `StartQueue` ([ADR 0023](adr/0023-helpers-wait-in-line-for-room.md)). It starts the helper when the domain rule `mayStart` says there is room (fewer than `MAX_WORKING_HELPERS` at work, at least `MIN_FREE_MEMORY` percent free according to the `MemoryGauge` port), and otherwise puts it in line. The server tries the first in line every five seconds, one at a time. `GET /api/sessions` lists the line and the room for the page.
+
+### Where a pull request lives
+
+Each pull request animal is in one place, decided by `placeOf` in the Village domain ([ADR 0024](adr/0024-pull-requests-live-one-life.md)): yours at their house (each in front of its own kennel, inside it with a heart when approved), other people's in the shelter while they wait for your review or you asked for changes, leaving the shelter for a day once you approved, and yours merged since the start of the active sprint on the farm. The sprint comes from the work item source (`Sprint.period`, read from Jira's sprint field); without one, every merged PR that was fetched stays on the farm. The walk out of the shelter, with the helper that adopted the PR on a lead, is played by the page.
 
 ### The mailbox
 
@@ -231,6 +235,7 @@ src/
     application/          ListProjects, ProjectSource (port)
     infrastructure/       JsonProjectSource (projects.json)
   village/
+    domain/               placeOf: where a pull request lives (house, shelter, leaving, farm)
     application/          GetVillage (read model: houses, animals, cached for a minute), GetStandup (the clock tower), mail (which comments are letters)
     infrastructure/       FileDecorationStore (your done issues, for good)
   interfaces/

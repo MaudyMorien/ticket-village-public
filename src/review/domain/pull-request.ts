@@ -2,7 +2,7 @@ import { findIssueKey, type IssueKey } from '../../shared-kernel/issue-key.js';
 import type { Health } from './health-policy.js';
 
 /** How a pull request relates to you: it decides where it lives in the village. */
-export type Relation = 'mine' | 'reviewRequested' | 'recentlyMerged';
+export type Relation = 'mine' | 'reviewRequested' | 'reviewedByMe' | 'recentlyMerged';
 
 export interface Author {
     login: string;
@@ -36,6 +36,8 @@ export interface PullRequest {
     health: Health;
     /** Known for your own open pull requests. */
     reviewers: Reviewer[];
+    /** Your own last review, for someone else's pull request you reviewed; null otherwise. */
+    myReview: { state: Reviewer['state']; at: string | null } | null;
 }
 
 /** The issue key in the branch name, or else in the title. The branch wins: titles get edited. */

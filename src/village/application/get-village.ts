@@ -1,3 +1,4 @@
+import { placeOf } from '../domain/pr-place.js';
 import type {
     AccIsland,
     Decoration,
@@ -5,7 +6,6 @@ import type {
     Issue,
     Mood,
     Pet,
-    PrPlace,
     Project as ProjectView,
     PullRequest as PullRequestView,
     World,
@@ -17,7 +17,7 @@ import { isStormy } from '../../acceptance/domain/acceptance.js';
 import type { Project } from '../../projects/domain/project.js';
 import type { PullRequestsResult } from '../../review/application/list-pull-requests.js';
 import type { Health } from '../../review/domain/health-policy.js';
-import type { PullRequest, Relation } from '../../review/domain/pull-request.js';
+import type { PullRequest } from '../../review/domain/pull-request.js';
 import type { Clock } from '../../shared-kernel/clock.js';
 import type { SprintResult } from '../../work/application/list-sprint-work-items.js';
 import type { WorkItem } from '../../work/domain/work-item.js';
@@ -60,7 +60,6 @@ const MOOD: Record<Health, Mood> = {
     approved: 'asleep',
     merged: 'merged',
 };
-const PLACE: Record<Relation, PrPlace> = { mine: 'house', reviewRequested: 'review', recentlyMerged: 'yard' };
 const DAY = 24 * 3600 * 1000;
 const TTL = 60 * 1000;
 
@@ -111,7 +110,10 @@ export class GetVillage {
         ]);
         const projects = this.sources.projects.execute();
         const now = this.clock.now();
+        const period = sprint.ok ? sprint.sprint.period : null;
+        const sprintStart = period ? Date.parse(period.start) : null;
         return {
+            sprint: period,
             generatedAt: now,
             standupTime: this.settings.standupTime,
             jira: sprint.ok
@@ -119,7 +121,7 @@ export class GetVillage {
                 : { ok: false, error: sprint.error, configured: sprint.site !== null, site: sprint.site, me: null },
             github: { ok: github.ok, error: github.error, configured: github.configured },
             issues: sprint.ok ? sprint.sprint.items.map(item => this.house(item, sprint.sprint.me.accountId, now)) : [],
-            prs: github.pullRequests.map(pr => this.animal(pr, projects, now)),
+            prs: github.pullRequests.flatMap(pr => this.animal(pr, projects, now, sprintStart) ?? []),
             projects: projects.map(project => this.building(project)),
             decorations: sprint.ok ? this.decorations(sprint.sprint.items, sprint.sprint.me.accountId, sprint.sprint.site) : [],
             acc:
@@ -213,7 +215,9 @@ export class GetVillage {
     }
 
     /** A pull request as an animal of the kind its repository was given; in a private project's repository, it lives there. */
-    private animal(pr: PullRequest, projects: Project[], now: number): PullRequestView {
+    private animal(pr: PullRequest, projects: Project[], now: number, sprintStart: number | null): PullRequestView | null {
+        const place = placeOf(pr, sprintStart, now);
+        if (!place) return null;
         const repo = this.settings.repos.find(r => r.repo === pr.repo);
         const project = projects.find(p => p.repo?.toLowerCase() === pr.repo.toLowerCase()) ?? null;
         return {
@@ -228,8 +232,11 @@ export class GetVillage {
             draft: pr.draft,
             idleDays: pr.updatedAt ? Math.floor((now - Date.parse(pr.updatedAt)) / DAY) : 0,
             ...(pr.author ? { author: `gh:${pr.author.login}`, authorName: pr.author.name } : { author: 'me' }),
-            place: PLACE[pr.relation],
-            mood: MOOD[pr.health],
+            place,
+            // One you reviewed without approving waits for its author: it talks, not hungry for you.
+            mood: pr.relation === 'reviewedByMe' ? 'chatty' : MOOD[pr.health],
+            mergedAt: pr.mergedAt,
+            myReview: pr.myReview,
             project: project?.id ?? null,
             reviewers: pr.reviewers,
         };

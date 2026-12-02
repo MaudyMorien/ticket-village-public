@@ -1,7 +1,7 @@
 import { findIssueKey, type IssueKey } from '../../shared-kernel/issue-key.js';
 import { type BoardStatus, StagePolicy } from '../domain/stage-policy.js';
 import { type Comment, type Epic, type WorkItem, workItemType } from '../domain/work-item.js';
-import type { Sprint, WorkItemSource } from '../application/work-item-source.js';
+import type { Sprint, SprintPeriod, WorkItemSource } from '../application/work-item-source.js';
 import type { StatusMove } from '../domain/status-move.js';
 
 export interface JiraSettings {
@@ -11,11 +11,14 @@ export interface JiraSettings {
     jql: string;
     /** Project keys to limit the query to; empty for all. */
     projects: string[];
+    /** The field that holds an issue's sprints; customfield_10020 on Jira Cloud. */
+    sprintField?: string;
 }
 
 type Fetch = typeof globalThis.fetch;
 
 const FIELDS = ['summary', 'status', 'issuetype', 'assignee', 'parent', 'updated', 'statuscategorychangedate', 'comment'];
+const DEFAULT_SPRINT_FIELD = 'customfield_10020';
 const PAGE_SIZE = 100;
 // A sprint of a few hundred issues is a handful of pages; this keeps a runaway query in check.
 const MAX_ISSUES = 500;
@@ -40,7 +43,18 @@ export interface JiraIssue {
         updated: string;
         statuscategorychangedate?: string | null;
         comment?: { comments?: JiraComment[] };
+        /** The sprint field and any other field asked for. */
+        [field: string]: unknown;
     };
+}
+
+/** A sprint as Jira Cloud's sprint field holds it. */
+interface JiraSprint {
+    id?: number;
+    name?: string;
+    state?: string;
+    startDate?: string;
+    endDate?: string;
 }
 /** A node of the Atlassian Document Format that comment bodies are written in. */
 export interface AdfNode {
@@ -90,7 +104,12 @@ export class JiraWorkItemSource implements WorkItemSource {
             site: this.site,
             me: { accountId: me.accountId, name: me.displayName },
             items: issues.flatMap(issue => toWorkItem(issue, this.policy) ?? []),
+            period: activeSprintOf(issues, this.sprintField),
         };
+    }
+
+    private get sprintField(): string {
+        return this.settings.sprintField || DEFAULT_SPRINT_FIELD;
     }
 
     async readMovesSince(since: Date): Promise<StatusMove[]> {
@@ -134,7 +153,7 @@ export class JiraWorkItemSource implements WorkItemSource {
         do {
             const page = await this.call<JiraSearchPage>('/rest/api/3/search/jql', {
                 jql,
-                fields: FIELDS,
+                fields: [...FIELDS, this.sprintField],
                 maxResults: PAGE_SIZE,
                 ...(nextPageToken ? { nextPageToken } : {}),
             });
@@ -143,6 +162,25 @@ export class JiraWorkItemSource implements WorkItemSource {
         } while (nextPageToken && found.length < MAX_ISSUES);
         return found;
     }
+}
+
+/**
+ * The active sprint most of the issues are in, from the sprint field; null when no issue has an active sprint
+ * with a start date (another tracker setup, or a board without sprints).
+ */
+export function activeSprintOf(issues: JiraIssue[], field: string): SprintPeriod | null {
+    const counted = new Map<string, { sprint: JiraSprint; n: number }>();
+    for (const issue of issues) {
+        const value = issue.fields[field];
+        for (const sprint of Array.isArray(value) ? (value as JiraSprint[]) : []) {
+            if (sprint?.state !== 'active' || !sprint.startDate) continue;
+            const id = String(sprint.id ?? sprint.name);
+            const seen = counted.get(id);
+            counted.set(id, { sprint, n: (seen?.n ?? 0) + 1 });
+        }
+    }
+    const best = [...counted.values()].sort((a, b) => b.n - a.n)[0]?.sprint;
+    return best?.startDate ? { name: best.name ?? 'Sprint', start: best.startDate, end: best.endDate ?? null } : null;
 }
 
 /** Limits a JQL query to the given project keys, keeping its ORDER BY at the end. */

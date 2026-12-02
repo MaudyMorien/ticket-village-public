@@ -7,7 +7,7 @@ export type IssueType = 'story' | 'bug' | 'spike';
 /** The health of a pull request, drawn as the animal's mood. */
 export type Mood = 'hungry' | 'sick' | 'restless' | 'chatty' | 'asleep' | 'merged';
 /** Where a pull request lives in the village. */
-export type PrPlace = 'house' | 'review' | 'yard';
+export type PrPlace = 'house' | 'shelter' | 'leaving' | 'farm';
 export type Pet = 'dog' | 'cat' | 'rabbit';
 export type FarmAnimal = 'sheep' | 'cow' | 'chicken';
 /** How a private project is drawn. */
@@ -57,6 +57,10 @@ export interface PullRequest {
     /** `'me'` or `gh:<login>`. */
     author: string;
     authorName?: string;
+    /** When it was merged, for one on the farm. */
+    mergedAt: string | null;
+    /** Your own last review of someone else's pull request, when you gave one. */
+    myReview: { state: 'approved' | 'changesRequested' | 'commented' | 'requested'; at: string | null } | null;
     place: PrPlace;
     mood: Mood;
     /** The private project whose repository it is in; it then lives at that project instead of at an issue. */
@@ -83,6 +87,13 @@ export interface Project {
     repo: string | null;
     /** The people you share it with, by name. */
     with: string[];
+}
+
+/** The active sprint. */
+export interface SprintInfo {
+    name: string;
+    start: string;
+    end: string | null;
 }
 
 export interface SourceStatus {
@@ -145,6 +156,8 @@ export interface World {
     issues: Issue[];
     prs: PullRequest[];
     projects: Project[];
+    /** The active sprint, when the tracker says when it started: the farm holds what was merged in it. */
+    sprint: SprintInfo | null;
     /** Null when acceptance is not set up (ACC_SSH). */
     acc: AccIsland | null;
     /** Every merged pull request of yours since the village first saw one, oldest first. */

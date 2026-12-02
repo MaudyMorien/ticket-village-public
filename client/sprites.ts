@@ -392,6 +392,8 @@ export interface PersonOptions {
     step?: number | boolean;
     clip?: boolean;
     hammer?: boolean;
+    /** Brushing an animal on the right: how far along its back the brush is, 0 to 1. */
+    brush?: number;
 }
 export function person(c: Ctx, x: number, y: number, body: string, hat: string, opt: PersonOptions = {}): void {
     x = Math.round(x) - 3;
@@ -432,6 +434,26 @@ export function person(c: Ctx, x: number, y: number, body: string, hat: string, 
         const up = opt.hammer;
         R(c, x + 7, y + (up ? 1 : 5), 1, 4, '#8a6040');
         R(c, x + 6, y + (up ? 0 : 4), 3, 2, '#9aa0ab');
+    }
+    if (opt.brush !== undefined) {
+        // The arm reaches out; the brush goes back and forth along the animal's back.
+        const bx = x + 8 + Math.round(opt.brush * 7);
+        R(c, x + 6.5, y + 3.5, 1, 2, body);
+        R(c, x + 6.5, y + 3, bx - x - 6, 1, body);
+        R(c, bx, y + 2.5, 1, 1, '#f1c9a0');
+        R(c, bx + 1, y + 1.5, 4, 1.5, '#8a6040');
+        R(c, bx + 1, y + 3, 4, 1, '#f3e2b8');
+    }
+}
+
+/** A few loose hairs and a sparkle over an animal that is being brushed. */
+export function brushFx(c: Ctx, x: number, y: number, t: number): void {
+    const p = (t * 1.5) % 1;
+    R(c, x + 6 + p * 4, y - 2 - p * 6, 1, 1, `rgba(240,225,190,${1 - p})`);
+    R(c, x + 10 - p * 3, y - 1 - p * 5, 1, 1, `rgba(240,225,190,${1 - p})`);
+    if (Math.floor(t * 2) % 3 === 0) {
+        R(c, x + 13, y - 5, 1, 3, '#fff6c0');
+        R(c, x + 12, y - 4, 3, 1, '#fff6c0');
     }
 }
 
@@ -2026,15 +2048,89 @@ export function moodFx(c: Ctx, mood: Mood | null, x: number, y: number, t: numbe
             const q = (t * 0.6 + i / 2) % 1;
             R(c, x + 11, y - 1 - q * 8, 2 + q * 2, 2 + q * 2, `rgba(140,210,90,${((1 - q) * 0.8).toFixed(2)})`);
         }
-    if (mood === 'asleep') {
-        const q = (t * 0.5) % 1,
-            zx = x + 11 + q * 4,
-            zy = y - 2 - q * 8,
-            col = `rgba(255,255,255,${(1 - q * 0.7).toFixed(2)})`;
-        R(c, zx, zy, 3, 1, col);
-        R(c, zx + 1, zy + 1, 1, 1, col);
-        R(c, zx, zy + 2, 3, 1, col);
+    if (mood === 'asleep') heart(c, x + 11, y - 2, t);
+}
+
+/** A small heart that floats up and fades: approved, ready to merge. */
+export function heart(c: Ctx, x: number, y: number, t: number): void {
+    const q = (t * 0.45) % 1,
+        hx = x + Math.sin(q * 6) * 1,
+        hy = y - q * 9,
+        a = (1 - q * 0.8).toFixed(2);
+    const col = `rgba(232,72,104,${a})`;
+    R(c, hx, hy, 2, 1, col);
+    R(c, hx + 3, hy, 2, 1, col);
+    R(c, hx, hy + 1, 5, 1, col);
+    R(c, hx + 1, hy + 2, 3, 1, col);
+    R(c, hx + 2, hy + 3, 1, 1, col);
+    R(c, hx + 0.5, hy + 0.5, 0.5, 0.5, `rgba(255,220,230,${a})`);
+}
+
+/**
+ * A kennel, 14 by 12 pixels: a wooden box with a pitched roof and a dark doorway. `occupant` draws who lies
+ * inside, clipped to the doorway.
+ */
+export function kennel(c: Ctx, x: number, y: number, roof = '#b24e37', occupant?: (c: Ctx) => void): void {
+    R(c, x + 1, y + 12, 13, 1.5, 'rgba(0,0,0,.18)');
+    R(c, x + 1, y + 4, 12, 8, '#c9955a');
+    R(c, x + 1, y + 7, 12, 0.5, '#a8763f');
+    R(c, x + 1, y + 10, 12, 0.5, '#a8763f');
+    R(c, x + 12, y + 4, 1, 8, '#a8763f');
+    R(c, x, y + 3, 14, 2, roof);
+    R(c, x + 2, y + 1, 10, 2, roof);
+    R(c, x + 4, y, 6, 1, roof);
+    R(c, x + 3, y + 1.5, 8, 0.5, 'rgba(255,255,255,.18)');
+    R(c, x + 4, y + 6, 6, 6, '#3a2a22');
+    R(c, x + 5, y + 5, 4, 1, '#3a2a22');
+    if (occupant) {
+        c.save();
+        c.beginPath();
+        c.rect(x + 4, y + 5, 6, 7);
+        c.clip();
+        occupant(c);
+        c.restore();
     }
+}
+
+/** A lead between a helper's hand and an animal's collar, sagging a little. */
+export function lead(c: Ctx, x0: number, y0: number, x1: number, y1: number): void {
+    const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+    for (let i = 0; i <= n; i++) {
+        const f = i / n;
+        R(c, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f + Math.sin(f * Math.PI) * 3, 0.75, 0.75, '#8a3b2b');
+    }
+}
+
+/** The barn on the farm: a red barn with a white cross on its doors, a hay loft and a weather vane. 52 by 44 pixels. */
+export function barn(c: Ctx, x: number, y: number): void {
+    R(c, x + 2, y + 42, 50, 2, 'rgba(0,0,0,.18)');
+    // Walls and planks.
+    R(c, x + 4, y + 16, 44, 26, '#b8432f');
+    for (let i = 6; i < 48; i += 4) R(c, x + i, y + 16, 0.5, 26, '#93321f');
+    // Roof: a gambrel, darker on its lower slope.
+    R(c, x + 2, y + 12, 48, 5, '#5a3a2a');
+    R(c, x + 8, y + 6, 36, 7, '#6e4632');
+    R(c, x + 14, y + 2, 24, 5, '#6e4632');
+    R(c, x + 2, y + 16, 48, 1, 'rgba(0,0,0,.25)');
+    R(c, x + 14, y + 3, 24, 0.5, 'rgba(255,255,255,.2)');
+    // Hay loft.
+    R(c, x + 21, y + 18, 10, 7, '#f1ead8');
+    R(c, x + 22, y + 19, 8, 5, '#e2c060');
+    R(c, x + 22, y + 22, 8, 1, '#c9a440');
+    // Doors with a white cross.
+    R(c, x + 16, y + 28, 20, 14, '#f1ead8');
+    R(c, x + 17, y + 29, 9, 13, '#a83c2a');
+    R(c, x + 26, y + 29, 9, 13, '#a83c2a');
+    for (let i = 0; i < 9; i++) {
+        R(c, x + 17 + i, y + 29 + i * 1.4, 1, 1, '#f1ead8');
+        R(c, x + 25 - i, y + 29 + i * 1.4, 1, 1, '#f1ead8');
+        R(c, x + 26 + i, y + 29 + i * 1.4, 1, 1, '#f1ead8');
+        R(c, x + 34 - i, y + 29 + i * 1.4, 1, 1, '#f1ead8');
+    }
+    // A weather vane on the ridge.
+    R(c, x + 26, y - 4, 0.5, 6, '#3a3346');
+    R(c, x + 23, y - 3, 6, 0.5, '#3a3346');
+    R(c, x + 27, y - 5, 3, 2, '#3a3346');
 }
 
 /** What the generator house shows: a lamp per environment, and whether docker runs. */

@@ -22,7 +22,7 @@ export function healthOf(relation: Relation, signals: ReviewSignals): Health {
     if (relation === 'recentlyMerged') {
         return 'merged';
     }
-    if (relation === 'reviewRequested') {
+    if (relation === 'reviewRequested' || relation === 'reviewedByMe') {
         return 'waiting';
     }
     if (signals.checks.includes('failed')) {

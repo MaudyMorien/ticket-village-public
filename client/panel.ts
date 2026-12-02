@@ -64,8 +64,14 @@ const ago = (ms: number): string => {
     return `${Math.round(minutes / (24 * 60))} days ago`;
 };
 
-export function prMoodLabel(pr: Pick<Animal, 'draft' | 'mood'>): string {
+export function prMoodLabel(pr: Pick<Animal, 'draft' | 'mood' | 'place' | 'myReview'>): string {
+    if (pr.place === 'leaving') return 'You approved it: it leaves the shelter';
+    if (pr.place === 'shelter' && pr.myReview)
+        return pr.myReview.state === 'changesRequested'
+            ? 'You asked for changes; it waits for its author'
+            : 'You reviewed it; it waits for its author';
     if (pr.draft && pr.mood !== 'merged') return 'Draft';
+    if (pr.place === 'house' && pr.mood === 'asleep') return 'Approved, ready to merge: in its kennel';
     return MOODS[pr.mood].label;
 }
 
@@ -353,12 +359,12 @@ export function prPanel(pr: Animal, ctx: PrContext): string {
             </dl>
             ${reviewerList(pr)}
             <div class="actions">
-                ${pr.place === 'review' ? prTask(pr, 'review', ctx.tasks) : ''}
-                ${link(pr.url, 'Open PR', pr.place !== 'review')}
+                ${pr.place === 'shelter' ? prTask(pr, 'review', ctx.tasks) : ''}
+                ${link(pr.url, 'Open PR', pr.place !== 'shelter')}
                 ${pr.place === 'house' && !pr.draft ? prTask(pr, pr.mood, ctx.tasks, false) : ''}
                 ${link(jiraUrl, 'Open in Jira')}
             </div>
-            ${pr.place === 'review' ? '<p class="hint">A helper can prepare the review. Approving and commenting stays with you.</p>' : ''}
+            ${pr.place === 'shelter' ? '<p class="hint">A helper can prepare the review: it adopts the animal and holds it on a lead. When you approve, they leave the shelter together. Approving and commenting stays with you.</p>' : ''}
             ${ctx.helpers.map(helper => sessionBox(helper, ctx.liveTerminals, ctx.choices)).join('')}
         </div>`;
 }

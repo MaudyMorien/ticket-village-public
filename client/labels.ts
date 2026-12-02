@@ -141,7 +141,7 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
                     `${project.name}, private project`,
                 );
             }
-            for (const pr of [...lay.review, ...lay.yard]) {
+            for (const pr of [...lay.shelter, ...lay.farm].filter(p => p.place !== 'leaving')) {
                 label(
                     pr,
                     pr.bx + 7,

@@ -30,8 +30,10 @@ const pr = (num: number, over: Partial<PullRequest> = {}): PullRequest => ({
     draft: false,
     idleDays: 0,
     author: 'me',
-    place: 'yard',
+    place: 'house',
     mood: 'hungry',
+    mergedAt: null,
+    myReview: null,
     project: null,
     reviewers: [],
     ...over,
@@ -41,6 +43,7 @@ const world = (issues: Issue[], prs: PullRequest[] = [], projects: Project[] = [
     generatedAt: 0,
     standupTime: null,
     acc: null,
+    sprint: null,
     decorations: [],
     jira: { ok: true, error: null, configured: true, site: null, me: null },
     github: { ok: true, error: null, configured: true },
@@ -93,25 +96,41 @@ describe('layoutWorld', () => {
         );
         assert.equal(lay.housePrs[0].house, lay.houses[0]);
         assert.deepEqual(
-            lay.yard.map(p => p.num),
+            lay.farm.map(p => p.num),
             [3],
         );
     });
 
-    it('sends review requests to the review pen and shows how many did not fit', () => {
-        const prs = Array.from({ length: 14 }, (_, i) => pr(i + 1, { place: 'review', author: 'gh:someone' }));
+    it('gives each review request a kennel in the shelter and shows how many did not fit', () => {
+        const prs = Array.from({ length: 14 }, (_, i) => pr(i + 1, { place: 'shelter', author: 'gh:someone' }));
         const lay = layoutWorld(world([], prs));
-        assert.equal(lay.review.length, 12);
-        assert.equal(lay.hidden.review, 2);
-        assert.equal(lay.review[0].cx, lay.review[0].bx);
+        assert.equal(lay.shelter.length, 12);
+        assert.equal(lay.hidden.shelter, 2);
+        assert.ok(lay.shelter.every(p => p.kennel));
+        assert.equal(new Set(lay.shelter.map(p => `${p.kennel?.x},${p.kennel?.y}`)).size, 12);
     });
 
-    it('lists merged PRs after open ones in the yard', () => {
-        const lay = layoutWorld(world([], [pr(1, { mood: 'merged' }), pr(2)]));
+    it('keeps a leaving PR in the shelter until it is gone, after the ones that still wait', () => {
+        const prs = Array.from({ length: 13 }, (_, i) => pr(i + 1, { place: i < 2 ? 'leaving' : 'shelter', author: 'gh:someone' }));
+        const lay = layoutWorld(world([], prs));
+        assert.deepEqual(lay.shelter.map(p => p.num).slice(-2), [13, 1]);
+        assert.equal(lay.hidden.shelter, 1);
+    });
+
+    it('puts strays on the farm before the PRs merged this sprint', () => {
+        const lay = layoutWorld(world([], [pr(1, { place: 'farm', mood: 'merged' }), pr(2)]));
         assert.deepEqual(
-            lay.yard.map(p => p.num),
+            lay.farm.map(p => p.num),
             [2, 1],
         );
+        assert.equal(lay.farm[0].kennel, null);
+    });
+
+    it('gives a PR at its house a kennel of its own', () => {
+        const lay = layoutWorld(world([issue('CAM-4')], [pr(1, { key: 'CAM-4' }), pr(2, { key: 'CAM-4' })]));
+        const [a, b] = lay.housePrs;
+        assert.ok(a.kennel && b.kennel);
+        assert.notDeepEqual(a.kennel, b.kennel);
     });
 
     it('puts your private projects in a village of their own, right after yours, with their PRs', () => {

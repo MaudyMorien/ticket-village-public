@@ -16,6 +16,7 @@ import {
     plotPos,
     plotRowOf,
     roadRow,
+    shelterKennels,
     SQUARE,
     T,
     villageSlots,
@@ -131,6 +132,8 @@ export interface Animal extends PullRequest {
     /** Phase, so animals don't all move in step. */
     ph: number;
     house: Place | null;
+    /** The top left of its kennel: at its house, or in the shelter; null on the farm. */
+    kennel: { x: number; y: number } | null;
     bx: number;
     by: number;
     cx: number;
@@ -144,9 +147,11 @@ export interface Layout {
     houses: House[];
     projectHouses: ProjectHouse[];
     housePrs: Animal[];
-    review: Animal[];
-    yard: Animal[];
-    hidden: { review: number; yard: number };
+    /** Other people's pull requests: waiting for your review, reviewed without approval, or leaving. */
+    shelter: Animal[];
+    /** Yours merged this sprint, and yours without a house (strays). */
+    farm: Animal[];
+    hidden: { shelter: number; farm: number };
     tower: Tower | null;
     /** The acc island, when acceptance is set up; booths that did not fit are left out. */
     acc: AccIsland | null;
@@ -176,8 +181,7 @@ const PALETTE = ['#3f73b5', '#b8476f', '#4f8a2a', '#7a5fb0', '#2a8a7e', '#b24e37
 const SLOTS_PER_VILLAGE = HOUSES_PER_ROW * 2;
 const VILLAGES_PER_ROW = 3;
 // The pens are as big as a village: three rows of animals.
-const REVIEW_SLOTS = 12;
-const YARD_SLOTS = 21;
+const FARM_SLOTS = 18;
 
 // CAM-9017 before CAM-9786: project key first, then the number as a number.
 const byNumber = (a: { key: string }, b: { key: string }): number => {
@@ -321,34 +325,41 @@ export function layoutWorld(world: World): Layout {
     const projectById = new Map(projectHouses.map(house => [house.id, house]));
     const perHouse = new Map<Place, number>();
     const housePrs: Animal[] = [];
-    const review: Animal[] = [];
-    const yard: Animal[] = [];
+    const shelter: Animal[] = [];
+    const farm: Animal[] = [];
     for (const raw of world.prs) {
-        const pr: Animal = { ...raw, kind: 'pr', ph: (raw.num % 97) / 15, house: null, bx: 0, by: 0, cx: 0, cy: 0 };
+        const pr: Animal = { ...raw, kind: 'pr', ph: (raw.num % 97) / 15, house: null, kennel: null, bx: 0, by: 0, cx: 0, cy: 0 };
         const house =
             pr.place !== 'house' ? undefined : pr.project ? projectById.get(pr.project) : pr.key ? houseByKey.get(pr.key) : undefined;
         if (house && (perHouse.get(house) ?? 0) < 2) {
             const n = (perHouse.get(house) ?? 0) + 1;
             perHouse.set(house, n);
-            place(pr, house.hx + 62, house.hy + 35 - (n - 1) * 12);
+            // In front of its own kennel, beside the house.
+            place(pr, house.hx + 56, house.hy + 37 - (n - 1) * 12);
+            pr.kennel = { x: house.hx + 64, y: house.hy + 31 - (n - 1) * 12 };
             pr.house = house;
             housePrs.push(pr);
-        } else if (pr.place === 'review') {
-            review.push(pr);
+        } else if (pr.place === 'shelter' || pr.place === 'leaving') {
+            shelter.push(pr);
         } else {
-            yard.push(pr);
+            farm.push(pr);
         }
     }
-    // Open PRs without a house first in the yard, then the merged ones.
-    yard.sort((a, b) => (a.mood === 'merged' ? 1 : 0) - (b.mood === 'merged' ? 1 : 0));
+    // Strays (yours without a house) first, near the gate; then the merged ones around the barn.
+    farm.sort((a, b) => (a.place === 'farm' ? 1 : 0) - (b.place === 'farm' ? 1 : 0));
+    // The ones that still wait for you get a kennel first; leaving ones take what is left.
+    shelter.sort((a, b) => (a.place === 'leaving' ? 1 : 0) - (b.place === 'leaving' ? 1 : 0));
 
-    const [reviewPen, yardPen] = PENS as [Pen, Pen];
-    const shownReview = review.slice(0, REVIEW_SLOTS);
-    shownReview.forEach((pr, i) =>
-        place(pr, (reviewPen.vx + 1) * T + 30 + (i % 4) * 112, (reviewPen.vy + 1) * T + 26 + Math.floor(i / 4) * 40),
-    );
-    const shownYard = yard.slice(0, YARD_SLOTS);
-    shownYard.forEach((pr, i) => place(pr, (yardPen.vx + 1) * T + 10 + (i % 7) * 62, (yardPen.vy + 1) * T + 24 + Math.floor(i / 7) * 40));
+    const [, farmPen] = PENS as [Pen, Pen];
+    const kennels = shelterKennels();
+    const shownShelter = shelter.slice(0, kennels.length);
+    shownShelter.forEach((pr, i) => {
+        const k = kennels[i]!;
+        pr.kennel = k;
+        place(pr, k.x - 16, k.y + 6);
+    });
+    const shownFarm = farm.slice(0, FARM_SLOTS);
+    shownFarm.forEach((pr, i) => place(pr, (farmPen.vx + 1) * T + 10 + (i % 6) * 62, (farmPen.vy + 1) * T + 24 + Math.floor(i / 6) * 40));
 
     return {
         people,
@@ -357,9 +368,9 @@ export function layoutWorld(world: World): Layout {
         houses,
         projectHouses,
         housePrs,
-        review: shownReview,
-        yard: shownYard,
-        hidden: { review: review.length - shownReview.length, yard: yard.length - shownYard.length },
+        shelter: shownShelter,
+        farm: shownFarm,
+        hidden: { shelter: shelter.length - shownShelter.length, farm: farm.length - shownFarm.length },
         acc: world.acc,
         visitors: visitorsAt(housePrs, world.generatedAt),
         library: (() => {

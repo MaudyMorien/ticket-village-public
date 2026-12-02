@@ -6,7 +6,7 @@ import * as M from './map.js';
 import { context2d } from './map.js';
 import { nightByClock, type Season, SEASONS, seasonOf } from './clock.js';
 import * as S from './sprites.js';
-import { allPrs, generatorShown, lampState, rectOf, reduceMotion, selected, st, towerRinging, unreadMail } from './state.js';
+import { allPrs, generatorShown, lampState, prefs, rectOf, reduceMotion, selected, st, towerRinging, unreadMail } from './state.js';
 
 const { R } = S;
 const WALK_SPEED = 42; // map pixels per second
@@ -38,14 +38,62 @@ export interface Renderer {
     start(): void;
 }
 
-const species = (pr: Animal): S.Species => (pr.place === 'review' ? pr.farm : pr.pet);
+const species = (pr: Animal): S.Species => (pr.place === 'shelter' || pr.place === 'leaving' ? pr.farm : pr.pet);
+/** Ready to merge: it lies in its kennel at the house. */
+const inKennel = (pr: Animal): boolean => pr.place === 'house' && !!pr.house && pr.mood === 'asleep' && !pr.draft;
+const prId = (pr: Animal): string => `${pr.repo}#${pr.num}`;
+
+// An animal you approved walks out of the shelter once, with the helper that held its lead; after that it is gone.
+const LEAVE_SPEED = 22;
+const gone = new Set(prefs.get<string[]>('leftShelter', []));
+const leavingSince = new Map<string, number>();
+function markGone(pr: Animal): void {
+    if (gone.has(prId(pr))) return;
+    gone.add(prId(pr));
+    prefs.set('leftShelter', [...gone].slice(-200));
+}
+
+/** Where a leaving animal is: down to the gate row, along it to the gate, out onto the road and away. Null once gone. */
+function leavingPose(pr: Animal, t: number): Pose | null {
+    const pen = M.PENS[0];
+    if (!pen || reduceMotion || gone.has(prId(pr))) {
+        markGone(pr);
+        return null;
+    }
+    const start = leavingSince.get(prId(pr)) ?? t;
+    leavingSince.set(prId(pr), start);
+    const inside = (pen.vy + pen.h - 1) * T - 4;
+    const gateX = M.penGate(pen) * T + 2;
+    const out = (pen.vy + pen.h) * T + 10;
+    const points: [number, number][] = [
+        [pr.bx, pr.by],
+        [pr.bx, inside],
+        [gateX, inside],
+        [gateX, out],
+        [gateX + 220, out],
+    ];
+    let d = (t - start) * LEAVE_SPEED;
+    for (let i = 1; i < points.length; i++) {
+        const [x0, y0] = points[i - 1]!;
+        const [x1, y1] = points[i]!;
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        if (d <= len) {
+            const f = len ? d / len : 1;
+            return { x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f, flip: x1 < x0, step: Math.floor(t * 6) % 2 };
+        }
+        d -= len;
+    }
+    markGone(pr);
+    return null;
+}
 const BOAT_STAYS = 10 * 60 * 1000;
 const RAINBOW_STAYS = 60 * 60 * 1000;
 const { T } = M;
 const recent = (at: number | null, within: number): boolean => at !== null && Date.now() - at < within;
 
 function prPose(pr: Animal, t: number): Pose {
-    if (pr.place === 'house') {
+    if (pr.place === 'shelter') return { x: pr.bx + Math.sin(t * 0.7 + pr.ph) * 2, y: pr.by, step: Math.floor(t * 3 + pr.ph) % 2 };
+    if (pr.house) {
         if (pr.mood === 'restless')
             return { x: pr.bx + Math.sin(t * 5) * 2, y: pr.by, flip: Math.cos(t * 5) < 0, step: Math.floor(t * 8) % 2 };
         return { x: pr.bx, y: pr.by, flip: true, lie: pr.mood === 'asleep' };
@@ -317,19 +365,51 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 S.drawProjectBuilding(sctx, project.hx, project.hy, project.building, t, lights);
                 S.lamp(sctx, project.hx + 49, project.hy + 10, lay.people.me.color, lampState(project), t, lights);
             }
+            // The shelter's kennels, also the empty ones.
+            const occupied = new Set(lay.shelter.filter(pr => pr.place === 'shelter').map(pr => `${pr.kennel?.x},${pr.kennel?.y}`));
+            for (const k of M.shelterKennels()) {
+                if (seen(k.x, k.y) && !occupied.has(`${k.x},${k.y}`)) S.kennel(sctx, k.x, k.y, '#5b7fa6');
+            }
             for (const pr of allPrs()) {
-                const pose = prPose(pr, t);
+                if (pr.kennel && pr.place !== 'leaving' && seen(pr.kennel.x, pr.kennel.y)) {
+                    const k = pr.kennel;
+                    const sp = species(pr);
+                    // Ready to merge: it lies in its kennel, with a heart over the roof.
+                    S.kennel(
+                        sctx,
+                        k.x,
+                        k.y,
+                        pr.place === 'shelter' ? '#5b7fa6' : '#b24e37',
+                        inKennel(pr) ? c => S.animal(c, sp, k.x - 3, k.y + 3, { lie: true }) : undefined,
+                    );
+                }
+                if (inKennel(pr) && pr.kennel) {
+                    pr.cx = pr.kennel.x;
+                    pr.cy = pr.kennel.y + 2;
+                    S.heart(sctx, pr.kennel.x + 5, pr.kennel.y - 3, t + pr.ph);
+                    continue;
+                }
+                const pose = pr.place === 'leaving' ? leavingPose(pr, t) : prPose(pr, t);
+                if (!pose) {
+                    pr.cx = pr.cy = -9999;
+                    continue;
+                }
                 pr.cx = pose.x;
                 pr.cy = pose.y;
                 if (!seen(pose.x, pose.y)) continue;
-                if (pr.place === 'review') {
-                    const bx = pr.bx - 10,
-                        by = pr.by + 7;
-                    R(sctx, bx - 1, by, 8, 1, '#a3a8b2');
-                    R(sctx, bx, by + 1, 6, 2, '#8a8f99');
-                }
                 S.animal(sctx, species(pr), pose.x, pose.y, { ...pose, wag: Math.floor(t * 6 + pr.ph) % 2, sick: pr.mood === 'sick' });
                 S.moodFx(sctx, pr.mood, pose.x, pose.y, t);
+                if (pr.place === 'leaving') {
+                    // The helper that prepared the review walks it out on its lead; you approved alone: it goes alone.
+                    const helped = [...st.sessions, ...st.history].some(
+                        s => s.pr && `${s.pr.repo}#${s.pr.num}`.toLowerCase() === prId(pr).toLowerCase(),
+                    );
+                    if (helped) {
+                        const hx = pose.x - 12;
+                        S.person(sctx, hx, pose.y - 7, '#e07a3c', '#f3d35c', { step: Math.floor(t * 6) % 2 });
+                        S.lead(sctx, hx + 5, pose.y - 2, pose.x + (pose.flip ? 2 : 12), pose.y + 5);
+                    }
+                }
                 if (pr.house && pr.idleDays >= 3 && pr.mood !== 'asleep') S.cobweb(sctx, pr.house.hx + 54, pr.house.hy + 19);
             }
         }
@@ -341,10 +421,18 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         for (const helper of st.helpers.values()) {
             if (!seen(helper.x, helper.y)) continue;
             const walking = helper.path.length > 0;
+            // A helper that adopted an animal in the shelter brushes it while it works (looking it over), and
+            // holds it on a lead while it waits; at a house it hammers.
+            const adopted = helper.pr?.place === 'shelter' && !walking ? helper.pr : null;
+            const working = !walking && helper.session.state === 'working';
+            const brushing = adopted && working && !reduceMotion;
             S.person(sctx, helper.x, helper.y - 9, '#e07a3c', '#f3d35c', {
                 step: walking ? Math.floor(t * 6) % 2 : 0,
-                hammer: !walking && helper.session.state === 'working' ? Math.floor(t * 4) % 2 === 0 : undefined,
+                hammer: working && !adopted ? Math.floor(t * 4) % 2 === 0 : undefined,
+                brush: brushing ? (Math.sin(t * 5) + 1) / 2 : adopted && working ? 0.5 : undefined,
             });
+            if (brushing) S.brushFx(sctx, adopted.cx, adopted.cy, t);
+            else if (adopted && !working) S.lead(sctx, helper.x + 5, helper.y - 4, adopted.cx + 12, adopted.cy + 5);
         }
         composite();
         onMap(mainCtx, cam);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { StagePolicy } from '../domain/stage-policy.js';
 import {
+    activeSprintOf,
     inProjects,
     type JiraIssue,
     JiraWorkItemSource,
@@ -80,6 +81,27 @@ describe('toWorkItem', () => {
         );
         assert.equal(done?.stage, 'done');
         assert.equal(done?.categoryChangedAt, '2026-11-29T15:00:00.000+0100');
+    });
+});
+
+describe('activeSprintOf', () => {
+    const field = 'customfield_10020';
+    const withSprints = (key: string, sprints: unknown): JiraIssue => ({
+        key,
+        fields: { summary: key, updated: '2026-12-01T09:00:00Z', [field]: sprints },
+    });
+    const current = { id: 2, name: 'Sprint 48', state: 'active', startDate: '2026-11-25T08:00:00Z', endDate: '2026-12-09T08:00:00Z' };
+
+    it('picks the active sprint most issues are in', () => {
+        const other = { id: 3, name: 'Other team', state: 'active', startDate: '2026-11-30T08:00:00Z' };
+        const old = { id: 1, name: 'Sprint 47', state: 'closed', startDate: '2026-11-11T08:00:00Z' };
+        const issues = [withSprints('A-1', [old, current]), withSprints('A-2', [current]), withSprints('A-3', [other])];
+        assert.deepEqual(activeSprintOf(issues, field), { name: 'Sprint 48', start: '2026-11-25T08:00:00Z', end: '2026-12-09T08:00:00Z' });
+    });
+
+    it('gives null without an active sprint with a start date', () => {
+        assert.equal(activeSprintOf([withSprints('A-1', null), withSprints('A-2', [{ ...current, startDate: undefined }])], field), null);
+        assert.equal(activeSprintOf([withSprints('A-1', [current])], 'customfield_1'), null);
     });
 });
 

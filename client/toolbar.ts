@@ -201,11 +201,12 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
                 'alert',
                 'paw',
             );
-        if (lay.review.length)
+        const waitingForMe = lay.shelter.filter(p => p.place === 'shelter' && !p.myReview);
+        if (waitingForMe.length)
             chip(
-                `${lay.review.length + lay.hidden.review} review request${lay.review.length === 1 ? '' : 's'}`,
+                `${waitingForMe.length} review request${waitingForMe.length === 1 ? '' : 's'}`,
                 null,
-                () => deps.focus(lay.review[0]),
+                () => deps.focus(waitingForMe[0]!),
                 'alert',
                 'sheep',
             );

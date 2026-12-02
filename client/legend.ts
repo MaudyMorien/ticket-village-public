@@ -36,15 +36,15 @@ const ANIMALS: [string, S.Species, Mood | null][] = [
     ['Yours: dog', 'dog', null],
     ['Yours: cat', 'cat', null],
     ['Yours: rabbit', 'rabbit', null],
-    ['Others: sheep', 'sheep', null],
-    ['Others: cow', 'cow', null],
-    ['Others: chicken', 'chicken', null],
+    ['Shelter: sheep', 'sheep', null],
+    ['Shelter: cow', 'cow', null],
+    ['Shelter: chicken', 'chicken', null],
     ['Needs review', 'dog', 'hungry'],
     ['CI failing', 'dog', 'sick'],
     ['Conflict', 'dog', 'restless'],
     ['Changes asked', 'dog', 'chatty'],
-    ['Approved', 'dog', 'asleep'],
-    ['Merged', 'dog', 'merged'],
+    ['Ready: in its kennel', 'dog', 'asleep'],
+    ['Merged: on the farm', 'dog', 'merged'],
 ];
 
 export function drawLegend(): void {
@@ -89,7 +89,12 @@ export function drawLegend(): void {
             label,
             x => {
                 grass(x, 32, 30, '#93c96a');
-                S.animal(x, species, 9, 16, { lie: mood === 'asleep', graze: mood === 'merged', sick: mood === 'sick' });
+                if (mood === 'asleep') {
+                    S.kennel(x, 9, 14, '#b24e37', c => S.animal(c, species, 6, 17, { lie: true }));
+                    S.heart(x, 14, 10, 0.3);
+                    return;
+                }
+                S.animal(x, species, 9, 16, { graze: mood === 'merged', sick: mood === 'sick' });
                 S.moodFx(x, mood, 9, 16, 0.4);
                 if (mood === 'hungry' || mood === 'sick' || mood === 'restless' || mood === 'chatty') S.bubble(x, 12, 3, mood);
             },

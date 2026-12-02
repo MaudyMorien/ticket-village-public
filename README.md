@@ -3,10 +3,10 @@
 A cozy pixel village on top of Jira, GitHub and your Claude Code sessions.
 
 - **Houses** are the Jira issues in your open sprint. The building shows the type (story house, bug with a leaky roof, spike tent), the build stage follows the lanes of your sprint board: To do, In progress, Review, Testing, Staging (wrapped like a present, waiting for the release) and Done.
-- **Villages** are people. Yours comes first (up to three plots), then one per colleague with their open work (Staging and Done stay out), and **Up for grabs** for issues without an owner. The map grows with the team; its middle row holds the review pen, the village square and your yard, and what is left of the last row grows into woods.
-- **Pets** next to a house are your open PRs for that issue (dog, cat or rabbit per repository). Their mood is the PR state: hungry for review, sick when CI fails, restless on a merge conflict, chatty when changes are requested, asleep when approved.
-- **Farm animals** in the review pen are other people's PRs waiting for your review.
-- **Your yard** holds your merged PRs and open PRs that have no house on the map.
+- **Villages** are people. Yours comes first (up to three plots), then one per colleague with their open work (Staging and Done stay out), and **Up for grabs** for issues without an owner. The map grows with the team; its middle row holds the shelter, the village square and your farm, and what is left of the last row grows into woods.
+- **Pets** next to a house are your open PRs for that issue (dog, cat or rabbit per repository), each with its own kennel. Their mood is the PR state: hungry for review, sick when CI fails, restless on a merge conflict, chatty when changes are requested. Approved and ready to merge, a pet lies in its kennel with a heart.
+- **The shelter** holds other people's PRs as farm animals, each in a kennel: the ones waiting for your review, and the ones you reviewed without approving. A helper you send to review one adopts it: it brushes the animal while it works and holds it on a lead while it waits; when you approve, the animal walks out of the gate on a lead with its helper. If you asked for changes, it stays.
+- **The farm** holds your PRs merged this sprint (the active Jira sprint) and your open PRs that have no house on the map.
 - **Your private village** holds your private projects (side projects without issues), each as its own building: a windmill, workshop, treehouse, Victorian house or Gothic chapel. Helpers working in a project's folder go there, and the project's PRs are pets next to it.
 - **The acc island** lies east of the village across the sea: a booth for each of your issues with a feature environment on acceptance, with a pennant per app. The boat lies at the island for ten minutes after one of your deploys, and a rainbow stays for an hour. A booth smokes when one of its environments answers with a server error (checked in the background), and a storm means Redis on acceptance is nearly full; a tester walks past your booths in Testing. The lighthouse on its rock by the village pier burns while the VPN to acceptance is on; when it is off the lamp goes dark, mist hides the island and the bar says so. See `ACC_*` in `.env.example`.
 - **Reviewers visit** your houses: someone asked to review one of your PRs waits at the door with an hourglass, and someone who reviewed it in the last two days stands there with a sign (approved, changes asked or commented). Click one to open the PR, which lists all its reviewers.
@@ -23,7 +23,7 @@ The browser tab tells you too: the house in its icon gets an orange lamp when a 
 
 It is a thin layer: it reads, links out and starts helpers. Merging, approving and commenting stay with you.
 
-![The village with sample data: your plots with houses in their build stage, your private village, colleagues' villages, the review pen and yard with PRs as animals, and the village square with the library, the generator house, the clock tower and the crystal museum](docs/screenshot.png)
+![The village with sample data: your plots with houses in their build stage, your private village, colleagues' villages, the shelter and farm with PRs as animals, and the village square with the library, the generator house, the clock tower and the crystal museum](docs/screenshot.png)
 
 ### What a helper can do
 

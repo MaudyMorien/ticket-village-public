@@ -137,7 +137,7 @@ export function changed(): void {
 }
 
 // ---------- selection ----------
-export const allPrs = (): Animal[] => (st.lay ? [...st.lay.housePrs, ...st.lay.review, ...st.lay.yard] : []);
+export const allPrs = (): Animal[] => (st.lay ? [...st.lay.housePrs, ...st.lay.shelter, ...st.lay.farm] : []);
 
 function resolve(ref: SelectionRef | null): Selectable | null {
     if (!ref || !st.lay) return null;
@@ -204,7 +204,14 @@ export function rectOf(obj: Selectable): [number, number, number, number] {
 // ---------- helpers ----------
 /** Gives every active session a figure and sends it to the door of its house. */
 export function syncHelpers(): void {
-    const active = st.sessions.filter(s => s.state === 'working' || s.state === 'waiting');
+    // Helpers at work or waiting for you; an idle one only when it adopted an animal in the shelter: it holds
+    // the lead until you review. An animal leaving the shelter takes its helper along (drawn by the renderer).
+    const shelterOf = (s: Session): Animal | null => (s.pr && s.keySource !== 'manual' ? animalOf(s.pr) : null);
+    const active = st.sessions.filter(s => {
+        const pr = shelterOf(s);
+        if (pr?.place === 'leaving') return false;
+        return s.state === 'working' || s.state === 'waiting' || (s.state === 'idle' && pr?.place === 'shelter');
+    });
     const seen = new Set<string>();
     const perHome: Record<string, number> = {};
     let homeless = 0;
@@ -221,9 +228,10 @@ export function syncHelpers(): void {
         let tx: number;
         let ty: number;
         if (pr && !home) {
+            // Beside the animal, close enough to brush it; a second helper stands behind the first.
             const n = (perHome[pen(pr)] = (perHome[pen(pr)] || 0) + 1);
-            tx = pr.cx - 8 - (n - 1) * 10;
-            ty = pr.cy + 12;
+            tx = pr.bx - 6 - (n - 1) * 10;
+            ty = pr.by + 10;
         } else if (home) {
             // At the front door; a second and third helper stand beside the first.
             const id = homeId(home);
@@ -278,7 +286,7 @@ function animalOf(ref: { repo: string; num: number }): Animal | null {
     const lay = st.lay;
     if (!lay) return null;
     const repo = ref.repo.toLowerCase();
-    return [...lay.housePrs, ...lay.review, ...lay.yard].find(p => p.num === ref.num && p.repo.toLowerCase() === repo) ?? null;
+    return [...lay.housePrs, ...lay.shelter, ...lay.farm].find(p => p.num === ref.num && p.repo.toLowerCase() === repo) ?? null;
 }
 
 /** The helpers working on a pull request. */

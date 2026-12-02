@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { Sprint, WorkItemSource } from './work-item-source.js';
 import { ListSprintWorkItems } from './list-sprint-work-items.js';
 
-const sprint: Sprint = { site: 'https://example.atlassian.net', me: { accountId: 'a1', name: 'Me' }, items: [] };
+const sprint: Sprint = { site: 'https://example.atlassian.net', me: { accountId: 'a1', name: 'Me' }, items: [], period: null };
 
 describe('ListSprintWorkItems', () => {
     it('returns the sprint from the source', async () => {

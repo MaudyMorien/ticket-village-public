@@ -19,6 +19,7 @@ const pr = (repo: string): PullRequest => ({
     relation: 'mine',
     health: 'waiting',
     reviewers: [],
+    myReview: null,
 });
 
 describe('ListPullRequests', () => {
@@ -52,6 +53,21 @@ describe('ListPullRequests', () => {
         assert.deepEqual(
             result.pullRequests.map(p => p.repo),
             ['o/a'],
+        );
+    });
+
+    it('drops a PR you reviewed when you are asked to review it again', async () => {
+        const again = { ...pr('o/a'), number: 7, relation: 'reviewRequested' as const };
+        const reviewed = { ...pr('o/a'), number: 7, relation: 'reviewedByMe' as const };
+        const other = { ...pr('o/a'), number: 8, relation: 'reviewedByMe' as const };
+        const source: PullRequestSource = { listForRepo: async () => [again, reviewed, other] };
+        const result = await new ListPullRequests(source, { repos: ['o/a'], mergedDays: 14 }, clock).execute();
+        assert.deepEqual(
+            result.pullRequests.map(p => [p.number, p.relation]),
+            [
+                [7, 'reviewRequested'],
+                [8, 'reviewedByMe'],
+            ],
         );
     });
 

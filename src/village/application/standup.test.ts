@@ -44,6 +44,7 @@ const pr = (number: number, fields: Partial<PullRequest> = {}): PullRequest => (
     relation: 'mine',
     health: 'waiting',
     reviewers: [],
+    myReview: null,
     ...fields,
 });
 const helper = (fields: Partial<HelperSession>): HelperSession =>

@@ -43,6 +43,12 @@ const QUERIES: Record<Relation, { filter: string[]; limit: number; fields: strin
         limit: 30,
         fields: 'number,title,headRefName,url,author,updatedAt,isDraft',
     },
+    reviewedByMe: {
+        // Open pull requests you reviewed; one you are asked to review again also comes back as reviewRequested.
+        filter: ['--search', 'reviewed-by:@me', '--state', 'open'],
+        limit: 30,
+        fields: 'number,title,headRefName,url,author,updatedAt,isDraft,latestReviews',
+    },
     recentlyMerged: {
         // The date is added per call.
         filter: ['--author', '@me', '--state', 'merged'],
@@ -64,21 +70,40 @@ export const runGh: GhRunner = args =>
     });
 
 /** Reads pull requests through the `gh` CLI, so it needs no token of its own. */
+const REVIEW_RELATIONS = new Set<Relation>(['reviewRequested', 'reviewedByMe']);
+
 export class GhCliPullRequestSource implements PullRequestSource {
     private readonly run: GhRunner;
+    private login: Promise<string> | null = null;
 
     constructor(run: GhRunner = runGh) {
         this.run = run;
     }
 
+    /** Your GitHub login, asked once: to find your own review among the latest reviews. */
+    private me(): Promise<string> {
+        this.login ??= this.run(['api', 'user', '--jq', '.login']).then(
+            out => out.trim(),
+            err => {
+                this.login = null;
+                throw err;
+            },
+        );
+        return this.login;
+    }
+
     async listForRepo(repo: string, mergedSince: Date): Promise<PullRequest[]> {
         const since = mergedSince.toISOString().slice(0, 10);
+        const me = await this.me();
         const lists = await Promise.all(
             (Object.keys(QUERIES) as Relation[]).map(async relation => {
                 const { filter, limit, fields } = QUERIES[relation];
                 const extra = relation === 'recentlyMerged' ? ['--search', `merged:>=${since}`] : [];
                 const out = await this.run(['pr', 'list', '--repo', repo, ...filter, ...extra, '--limit', String(limit), '--json', fields]);
-                return (JSON.parse(out || '[]') as GhPullRequest[]).map(pr => toPullRequest(repo, pr, relation));
+                const prs = JSON.parse(out || '[]') as GhPullRequest[];
+                // A team review request can include you on your own pull request: that one is a pet, not a shelter animal.
+                const others = REVIEW_RELATIONS.has(relation) ? prs.filter(pr => !me || pr.author?.login !== me) : prs;
+                return others.map(pr => toPullRequest(repo, pr, relation, me));
             }),
         );
         return lists.flat();
@@ -101,8 +126,9 @@ export function signalsOf(pr: GhPullRequest): ReviewSignals {
     };
 }
 
-export function toPullRequest(repo: string, pr: GhPullRequest, relation: Relation): PullRequest {
+export function toPullRequest(repo: string, pr: GhPullRequest, relation: Relation, me = ''): PullRequest {
     const login = pr.author?.login;
+    const others = relation === 'reviewRequested' || relation === 'reviewedByMe';
     return {
         repo,
         number: pr.number,
@@ -113,11 +139,19 @@ export function toPullRequest(repo: string, pr: GhPullRequest, relation: Relatio
         updatedAt: pr.updatedAt ?? null,
         createdAt: pr.createdAt ?? null,
         mergedAt: pr.mergedAt ?? null,
-        author: relation === 'reviewRequested' && login ? { login, name: pr.author?.name || login } : null,
+        author: others && login ? { login, name: pr.author?.name || login } : null,
         relation,
         health: healthOf(relation, signalsOf(pr)),
         reviewers: relation === 'mine' ? reviewersOf(pr) : [],
+        myReview: relation === 'reviewedByMe' ? myReviewOf(pr, me) : null,
     };
+}
+
+/** Your own latest review of someone else's pull request. */
+export function myReviewOf(pr: GhPullRequest, me: string): PullRequest['myReview'] {
+    const mine = (pr.latestReviews ?? []).find(r => r.author?.login === me);
+    const state = REVIEW_STATES[mine?.state ?? ''];
+    return mine && state ? { state, at: mine.submittedAt ?? null } : null;
 }
 
 const REVIEW_STATES: Record<string, Reviewer['state']> = {

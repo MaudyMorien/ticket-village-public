@@ -1,10 +1,10 @@
 // Map geometry and the background: where the villages, roads and pens are, in tiles of T pixels.
 import type { Season } from './clock.js';
 import { GROUND, TREES } from './seasons.js';
-import { type Light, mulberry32, R, tree } from './sprites.js';
+import { barn as barnSprite, type Light, mulberry32, R, tree } from './sprites.js';
 
 export interface Pen {
-    id: 'review' | 'yard';
+    id: 'shelter' | 'farm';
     name: string;
     note: string;
     vx: number;
@@ -99,6 +99,25 @@ export const roadRow = (r: number): number => 14 + r * ROW_STRIDE;
 export const roadCol = (c: number): number => 1 + c * COL_STRIDE + PLOT_W + 1;
 // Where helpers come out: the first crossing of the main roads.
 export const crossroads = (): { x: number; y: number } => ({ x: (roadCol(0) + 1) * T, y: (roadRow(0) + 1) * T });
+
+/** The tile column of a pen's gate, in the middle of its bottom fence. */
+export const penGate = (pen: Pen): number => pen.vx + Math.floor(pen.w / 2);
+
+/** The kennels in the shelter, four in a row and three rows, as the top left of each 14 by 12 pixels. */
+export function shelterKennels(): { x: number; y: number }[] {
+    const pen = PENS[0];
+    if (!pen) return [];
+    return Array.from({ length: 12 }, (_, i) => ({
+        x: (pen.vx + 1) * T + 46 + (i % 4) * 112,
+        y: (pen.vy + 1) * T + 20 + Math.floor(i / 4) * 40,
+    }));
+}
+
+/** The barn on the farm, top right: 52 by 44 pixels from here. */
+export function barnSpot(): { x: number; y: number } | null {
+    const pen = PENS[1];
+    return pen ? { x: (pen.vx + pen.w - 5) * T - 4, y: (pen.vy + 1) * T + 4 } : null;
+}
 
 /** Where the library stands: on the grass left of the square, 48 by 48 pixels from here. */
 export function librarySpot(): { x: number; y: number } | null {
@@ -216,8 +235,8 @@ export function configureMap(plotRows: number, plotCols = 3, options: MapOptions
     const review = plotPos(first);
     const yard = plotPos(first + PLOT_COLS - 1);
     PENS = [
-        { id: 'review', name: 'Review requests', note: 'for you', vx: review.vx, vy: review.vy, w: PLOT_W, h: PLOT_H },
-        { id: 'yard', name: 'Your yard', note: 'merged, or no house yet', vx: yard.vx, vy: yard.vy, w: PLOT_W, h: PLOT_H },
+        { id: 'shelter', name: 'Shelter', note: 'review requests', vx: review.vx, vy: review.vy, w: PLOT_W, h: PLOT_H },
+        { id: 'farm', name: 'Farm', note: 'merged this sprint, and strays', vx: yard.vx, vy: yard.vy, w: PLOT_W, h: PLOT_H },
     ];
     // Between the pens; a map of two columns has no room for it.
     const middle = plotPos(first + 1);
@@ -517,6 +536,8 @@ export function buildBackground(season: Season = 'summer'): Background {
         R(c, px + 1, py + 11, 14, 1, '#c9a440');
         R(c, px + 2, py + 3, 12, 1, '#efd27c');
     });
+    const barn = barnSpot();
+    if (barn) barnSprite(c, barn.x, barn.y);
     const ty0 = (py0 + 5) * T;
     const troughX = (reviewPen.vx + reviewPen.w - 4) * T;
     R(c, troughX, ty0 + 13, 26, 2, 'rgba(0,0,0,.15)');
@@ -555,7 +576,8 @@ export function buildBackground(season: Season = 'summer'): Background {
 
     const fenced = [
         ...plots.map((v, i) => ({ vx: v.vx, vy: v.vy, w: PLOT_W, h: PLOT_H, gate: gateOf(v), gateTop: false, hedge: i < HEDGED })),
-        ...PENS.map(p => ({ vx: p.vx, vy: p.vy, w: p.w, h: p.h, gate: -10, gateTop: false, hedge: false })),
+        // The shelter and the farm open at the bottom: animals leave the shelter and strays come in through it.
+        ...PENS.map(p => ({ vx: p.vx, vy: p.vy, w: p.w, h: p.h, gate: penGate(p), gateTop: false, hedge: false })),
     ];
     const leaves = TREES[season];
     // A hedge seen from above: a light top with a bumpy edge, a darker front, and the season on it.

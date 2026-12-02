@@ -48,6 +48,9 @@ export class ListPullRequests {
                 errors.push(`${repos[i]}: ${reason instanceof Error ? reason.message : String(reason)}`);
             }
         });
-        return { ok: errors.length === 0, error: errors.join(' · ') || null, configured: true, pullRequests };
+        // Asked to review again: it waits for you, whatever you said before.
+        const asked = new Set(pullRequests.filter(pr => pr.relation === 'reviewRequested').map(pr => `${pr.repo}#${pr.number}`));
+        const unique = pullRequests.filter(pr => pr.relation !== 'reviewedByMe' || !asked.has(`${pr.repo}#${pr.number}`));
+        return { ok: errors.length === 0, error: errors.join(' · ') || null, configured: true, pullRequests: unique };
     }
 }
