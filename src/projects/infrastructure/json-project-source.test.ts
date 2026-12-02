@@ -34,8 +34,29 @@ describe('JsonProjectSource', () => {
                 building: 'workshop',
                 pet: 'cat',
                 with: ['Robin'],
+                site: null,
             },
         ]);
+    });
+
+    it('reads a live site with the server address and deploy workflow, leaving out what it cannot use', () => {
+        const file = write({
+            projects: [
+                { name: 'A', path: '/a', site: 'https://a.example', ip: '1.2.3.4', deploy: 'deploy.yml' },
+                { name: 'B', path: '/b', site: 'https://b.example/app', ip: 'not an ip', deploy: 'rm -rf' },
+                { name: 'C', path: '/c', site: 'ftp://c.example' },
+                { name: 'D', path: '/d', site: 'not a url' },
+            ],
+        });
+        assert.deepEqual(
+            new JsonProjectSource(file, '/Users/me').list().map(p => p.site),
+            [
+                { url: 'https://a.example/', ip: '1.2.3.4', deployWorkflow: 'deploy.yml' },
+                { url: 'https://b.example/app', ip: null, deployWorkflow: null },
+                null,
+                null,
+            ],
+        );
     });
 
     it('fills in a building and leaves out what it cannot use', () => {

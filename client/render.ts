@@ -6,6 +6,7 @@ import * as M from './map.js';
 import { context2d } from './map.js';
 import { nightByClock, type Season, SEASONS, seasonOf } from './clock.js';
 import * as S from './sprites.js';
+import { liveSigns, type LiveSigns } from './live.js';
 import { allPrs, generatorShown, lampState, prefs, rectOf, reduceMotion, selected, st, towerRinging, unreadMail } from './state.js';
 
 const { R } = S;
@@ -295,6 +296,18 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         onScreen(sctx);
         sctx.clearRect(0, 0, PW, PH);
         onMap(sctx, cam);
+        // Beside a private project's building: how its live site is doing (ADR 0025).
+        const drawLive = (hx: number, hy: number, signs: LiveSigns): void => {
+            if (signs.flag) S.deployFlag(sctx, hx - 7, hy + 14, signs.flag, t);
+            if (signs.lock) S.lockSign(sctx, hx - 12, hy + 30, signs.lock);
+            if (signs.crates) S.crates(sctx, hx + 2, hy + 36, signs.crates);
+            if (signs.fallenSign) S.fallenSignpost(sctx, hx + 28, hy + 46);
+            if (signs.snail) S.snail(sctx, hx + 12, hy + 45, t);
+            if (signs.smoke) {
+                S.smoke(sctx, hx + 26, hy + 4, t);
+                S.warningSign(sctx, hx + 38, hy + 24);
+            }
+        };
         const lay = st.lay;
         if (lay) {
             const mail = unreadCounts();
@@ -365,6 +378,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 if (!seen(project.hx, project.hy)) continue;
                 S.drawProjectBuilding(sctx, project.hx, project.hy, project.building, t, lights);
                 S.lamp(sctx, project.hx + 49, project.hy + 10, lay.people.me.color, lampState(project), t, lights);
+                if (project.live) drawLive(project.hx, project.hy, liveSigns(project.live, Date.now()));
             }
             // The shelter's kennels, also the empty ones.
             const occupied = new Set(lay.shelter.filter(pr => pr.place === 'shelter').map(pr => `${pr.kennel?.x},${pr.kennel?.y}`));

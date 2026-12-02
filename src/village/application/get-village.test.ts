@@ -9,7 +9,8 @@ import type { IssueKey } from '../../shared-kernel/issue-key.js';
 import type { ProjectId } from '../../shared-kernel/project-id.js';
 import type { SprintResult } from '../../work/application/list-sprint-work-items.js';
 import type { WorkItem } from '../../work/domain/work-item.js';
-import { GetVillage } from './get-village.js';
+import { type SiteCheck, type SiteTarget, UNCHECKED } from '../../hosting/application/check-sites.js';
+import { GetVillage, type VillageSources } from './get-village.js';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const item = (key: string, accountId: string | null): WorkItem => ({
@@ -67,9 +68,17 @@ const oracle: Project = {
     building: 'workshop',
     pet: 'cat',
     with: ['Robin'],
+    site: null,
 };
 
-function village(clockAt = { now: NOW }, sprintResult = sprint, projects: Project[] = [], prResult = prs, acc: AccResult | null = null) {
+function village(
+    clockAt = { now: NOW },
+    sprintResult = sprint,
+    projects: Project[] = [],
+    prResult = prs,
+    acc: AccResult | null = null,
+    sites?: VillageSources['sites'],
+) {
     const calls = { sprint: 0 };
     const getVillage = new GetVillage(
         {
@@ -81,6 +90,7 @@ function village(clockAt = { now: NOW }, sprintResult = sprint, projects: Projec
             },
             pullRequests: { execute: async () => prResult },
             projects: { execute: () => projects },
+            ...(sites ? { sites } : {}),
             ...(acc
                 ? {
                       acceptance: { execute: async () => acc },
@@ -205,7 +215,7 @@ describe('GetVillage', () => {
         const withProjectPr = { ...prs, pullRequests: [...prs.pullRequests, pr({ repo: 'friend/mtg-oracle', number: 7, issueKey: null })] };
         const world = await village(undefined, sprint, [oracle], withProjectPr).getVillage.execute();
         assert.deepEqual(world.projects, [
-            { id: 'mtg-oracle', name: 'MTG-Oracle', building: 'workshop', repo: 'friend/MTG-Oracle', with: ['Robin'] },
+            { id: 'mtg-oracle', name: 'MTG-Oracle', building: 'workshop', repo: 'friend/MTG-Oracle', with: ['Robin'], live: null },
         ]);
         assert.deepEqual(
             world.prs.map(p => [p.num, p.project, p.pet]),
@@ -213,6 +223,36 @@ describe('GetVillage', () => {
                 [1, null, 'rabbit'],
                 [2, null, 'rabbit'],
                 [7, 'mtg-oracle', 'cat'],
+            ],
+        );
+    });
+
+    it("watches a private project's live site, with its deploy workflow and server address", async () => {
+        const site = { url: 'https://oracle.example/', ip: '1.2.3.4', deployWorkflow: 'deploy.yml' };
+        const asked: SiteTarget[][] = [];
+        const sites = {
+            latest: (targets: SiteTarget[]): Record<string, SiteCheck> => {
+                asked.push(targets);
+                return { [site.url]: { ...UNCHECKED, health: 'up', status: 200, certDays: 40, dns: 'ok', addresses: ['1.2.3.4'], at: 5 } };
+            },
+        };
+        const world = await village(
+            undefined,
+            sprint,
+            [
+                { ...oracle, site },
+                { ...oracle, id: 'other' as ProjectId, site: null },
+            ],
+            prs,
+            null,
+            sites,
+        ).getVillage.execute();
+        assert.deepEqual(asked, [[{ url: site.url, ip: '1.2.3.4', repo: 'friend/MTG-Oracle', workflow: 'deploy.yml' }]]);
+        assert.deepEqual(
+            world.projects.map(p => [p.live?.health, p.live?.certDays, p.live?.ip, p.live?.checkedAt]),
+            [
+                ['up', 40, '1.2.3.4', 5],
+                [undefined, undefined, undefined, undefined],
             ],
         );
     });

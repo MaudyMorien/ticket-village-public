@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { projectIdFrom, parseProjectId } from '../../shared-kernel/project-id.js';
 import type { ProjectSource } from '../application/list-projects.js';
-import { type Building, BUILDINGS, type Project, PROJECT_PETS, type ProjectPet } from '../domain/project.js';
+import { type Building, BUILDINGS, type Project, PROJECT_PETS, type ProjectPet, type ProjectSite } from '../domain/project.js';
 
 interface ProjectEntry {
     id?: unknown;
@@ -12,9 +12,31 @@ interface ProjectEntry {
     building?: unknown;
     pet?: unknown;
     with?: unknown;
+    site?: unknown;
+    ip?: unknown;
+    deploy?: unknown;
 }
 
 const REPO = /^[\w.-]+\/[\w.-]+$/;
+const IPV4 = /^(\d{1,3}\.){3}\d{1,3}$/;
+const WORKFLOW = /^[\w.-]+\.ya?ml$/;
+
+/** The live site of an entry: an http(s) address, with an optional server address and deploy workflow. */
+function siteOf(entry: ProjectEntry): ProjectSite | null {
+    if (typeof entry.site !== 'string') return null;
+    let url: URL;
+    try {
+        url = new URL(entry.site.trim());
+    } catch {
+        return null;
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return {
+        url: url.href,
+        ip: typeof entry.ip === 'string' && IPV4.test(entry.ip.trim()) ? entry.ip.trim() : null,
+        deployWorkflow: typeof entry.deploy === 'string' && WORKFLOW.test(entry.deploy.trim()) ? entry.deploy.trim() : null,
+    };
+}
 
 /**
  * Your private projects from projects.json (git-ignored; projects.example.json shows the format).
@@ -58,6 +80,7 @@ export class JsonProjectSource implements ProjectSource {
                           : (BUILDINGS[index % BUILDINGS.length] ?? 'windmill'),
                     pet: PROJECT_PETS.includes(entry.pet as ProjectPet) ? (entry.pet as ProjectPet) : 'dog',
                     with: Array.isArray(entry.with) ? entry.with.filter((n): n is string => typeof n === 'string') : [],
+                    site: siteOf(entry),
                 },
             ];
         });

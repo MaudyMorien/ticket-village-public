@@ -38,7 +38,11 @@ import { SshAcceptanceHost } from '../acceptance/infrastructure/ssh-acceptance-h
 import { ListProjects } from '../projects/application/list-projects.js';
 import { JsonProjectSource } from '../projects/infrastructure/json-project-source.js';
 import { ListPullRequests } from '../review/application/list-pull-requests.js';
-import { GhCliPullRequestSource } from '../review/infrastructure/gh-cli-pull-request-source.js';
+import { GhCliPullRequestSource, runGh } from '../review/infrastructure/gh-cli-pull-request-source.js';
+import { CheckSites } from '../hosting/application/check-sites.js';
+import { DnsNameResolver } from '../hosting/infrastructure/dns-name-resolver.js';
+import { GhDeployRuns } from '../hosting/infrastructure/gh-deploy-runs.js';
+import { HttpsSiteProbe } from '../hosting/infrastructure/https-site-probe.js';
 import { systemClock } from '../shared-kernel/clock.js';
 import { GetStandup } from '../village/application/get-standup.js';
 import { GetVillage } from '../village/application/get-village.js';
@@ -93,6 +97,8 @@ export function compose(cfg: Config) {
     const acceptance = cfg.acc ? new ReadAcceptance(new SshAcceptanceHost(cfg.acc), clock) : null;
     const environments = cfg.acc ? new CheckEnvironments(new HttpEnvironmentProbe(), clock) : null;
     const vpn = cfg.acc ? new CheckVpn(new RouteVpnProbe(cfg.acc.target.split('@').pop() ?? '')) : null;
+    // Hosting: the live sites of your private projects, for the ones with a `site` in projects.json.
+    const sites = new CheckSites(new HttpsSiteProbe(), new DnsNameResolver(), new GhDeployRuns(runGh), clock);
 
     const village = new GetVillage(
         {
@@ -100,6 +106,7 @@ export function compose(cfg: Config) {
             pullRequests,
             projects,
             decorations: new FileDecorationStore(STATE_DIR),
+            sites,
             ...(acceptance && environments && vpn ? { acceptance, environments, vpn } : {}),
         },
         {

@@ -7,6 +7,7 @@ import type {
     Mood,
     Pet,
     Project as ProjectView,
+    ProjectLive,
     PullRequest as PullRequestView,
     World,
 } from '../../../contract/index.js';
@@ -14,13 +15,15 @@ import type { EnvCheck } from '../../acceptance/application/check-environments.j
 import type { VpnState } from '../../acceptance/domain/vpn.js';
 import type { AccResult } from '../../acceptance/application/read-acceptance.js';
 import { isStormy } from '../../acceptance/domain/acceptance.js';
-import type { Project } from '../../projects/domain/project.js';
+import type { Project, ProjectSite } from '../../projects/domain/project.js';
 import type { PullRequestsResult } from '../../review/application/list-pull-requests.js';
 import type { Health } from '../../review/domain/health-policy.js';
 import type { PullRequest } from '../../review/domain/pull-request.js';
 import type { Clock } from '../../shared-kernel/clock.js';
 import type { SprintResult } from '../../work/application/list-sprint-work-items.js';
 import type { WorkItem } from '../../work/domain/work-item.js';
+import { type SiteCheck, type SiteTarget, UNCHECKED } from '../../hosting/application/check-sites.js';
+import { CERT_WARN_DAYS } from '../../hosting/domain/site.js';
 import type { DecorationStore } from './decoration-store.js';
 import { lettersFor } from './mail.js';
 
@@ -37,6 +40,8 @@ export interface VillageSources {
     environments?: { latest(urls: string[]): Record<string, EnvCheck> };
     /** Where your merged pull requests are remembered; without one, only the recent ones show. */
     decorations?: DecorationStore;
+    /** How your private projects' live sites are doing; checked in the background, so it never waits. */
+    sites?: { latest(targets: SiteTarget[]): Record<string, SiteCheck> };
 }
 
 export interface VillageSettings {
@@ -109,6 +114,8 @@ export class GetVillage {
             this.sources.acceptance?.execute({ fresh: backOnline }) ?? Promise.resolve(null),
         ]);
         const projects = this.sources.projects.execute();
+        const sites =
+            this.sources.sites?.latest(projects.flatMap(project => (project.site ? [siteTarget(project, project.site)] : []))) ?? {};
         const now = this.clock.now();
         const period = sprint.ok ? sprint.sprint.period : null;
         const sprintStart = period ? Date.parse(period.start) : null;
@@ -122,7 +129,7 @@ export class GetVillage {
             github: { ok: github.ok, error: github.error, configured: github.configured },
             issues: sprint.ok ? sprint.sprint.items.map(item => this.house(item, sprint.sprint.me.accountId, now)) : [],
             prs: github.pullRequests.flatMap(pr => this.animal(pr, projects, now, sprintStart) ?? []),
-            projects: projects.map(project => this.building(project)),
+            projects: projects.map(project => this.building(project, sites)),
             decorations: sprint.ok ? this.decorations(sprint.sprint.items, sprint.sprint.me.accountId, sprint.sprint.site) : [],
             acc:
                 acc &&
@@ -210,8 +217,23 @@ export class GetVillage {
     }
 
     /** A private project as a building in your private village. Its folder stays on the server. */
-    private building(project: Project): ProjectView {
-        return { id: project.id, name: project.name, building: project.building, repo: project.repo, with: project.with };
+    private building(project: Project, sites: Record<string, SiteCheck>): ProjectView {
+        const check = project.site ? sites[project.site.url] : undefined;
+        return {
+            id: project.id,
+            name: project.name,
+            building: project.building,
+            repo: project.repo,
+            with: project.with,
+            live: project.site
+                ? {
+                      url: project.site.url,
+                      ip: project.site.ip,
+                      certWarnDays: CERT_WARN_DAYS,
+                      ...liveOf(check ?? UNCHECKED),
+                  }
+                : null,
+        };
     }
 
     /** A pull request as an animal of the kind its repository was given; in a private project's repository, it lives there. */
@@ -241,4 +263,24 @@ export class GetVillage {
             reviewers: pr.reviewers,
         };
     }
+}
+
+/** What the village watches of a project's site. */
+function siteTarget(project: Project, site: ProjectSite): SiteTarget {
+    return { url: site.url, ip: site.ip, repo: project.repo, workflow: site.deployWorkflow };
+}
+
+function liveOf(check: SiteCheck): Omit<ProjectLive, 'url' | 'ip' | 'certWarnDays'> {
+    return {
+        health: check.health,
+        status: check.status,
+        ms: check.ms,
+        certDays: check.certDays,
+        certError: check.certError,
+        dns: check.dns,
+        addresses: check.addresses,
+        deploy: check.deploy,
+        deployError: check.deployError,
+        checkedAt: check.at,
+    };
 }

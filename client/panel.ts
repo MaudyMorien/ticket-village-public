@@ -21,6 +21,8 @@ import type {
     World,
     HelperRoom,
     QueuedHelperInfo,
+    ProjectLive,
+    DeployRunInfo,
 } from '../contract/index.js';
 import type { Animal, Booth, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
 import { type Crystal, CRYSTAL_STEPS, crystalSize, DECORATION_NAMES, MINERALS, toNextSize } from './decorations.js';
@@ -300,6 +302,77 @@ export const BUILDING_NAMES: Record<Building, string> = {
     chapel: 'Gothic chapel',
 };
 
+const HEALTH_LABEL: Record<ProjectLive['health'], string> = {
+    up: 'Up',
+    slow: 'Slow',
+    broken: 'Broken',
+    down: 'Does not answer',
+    unknown: 'Being checked…',
+};
+const DEPLOY_LABEL: Record<DeployRunInfo['state'], string> = {
+    success: 'went live',
+    failure: 'failed',
+    running: 'is running',
+    cancelled: 'was cancelled',
+};
+
+/** How a project's live site is doing: answer, certificate, name and deploys. */
+function liveBox(live: ProjectLive): string {
+    const host = (() => {
+        try {
+            return new URL(live.url).host;
+        } catch {
+            return live.url;
+        }
+    })();
+    const answer =
+        live.health === 'unknown'
+            ? HEALTH_LABEL.unknown
+            : `${HEALTH_LABEL[live.health]}${live.status !== null ? ` (${live.status}${live.ms !== null ? `, ${live.ms} ms` : ''})` : ''}`;
+    const cert = live.certError
+        ? `Not trusted: ${esc(live.certError)}`
+        : live.certDays === null
+          ? '<span class="muted">none</span>'
+          : live.certDays < 0
+            ? 'Expired'
+            : `${live.certDays} day${live.certDays === 1 ? '' : 's'} left${live.certDays < live.certWarnDays ? ' (renew it!)' : ''}`;
+    const dns =
+        live.dns === 'ok'
+            ? `Points at ${esc(live.addresses.join(', '))}`
+            : live.dns === 'elsewhere'
+              ? `Points at ${esc(live.addresses.join(', '))}, not at ${esc(live.ip ?? '')}`
+              : live.dns === 'missing'
+                ? 'The name does not resolve'
+                : '<span class="muted">unknown</span>';
+    const latest = live.deploy?.latest ?? null;
+    const deploy = live.deployError
+        ? `<span class="muted">${esc(live.deployError)}</span>`
+        : !live.deploy
+          ? null
+          : !latest
+            ? '<span class="muted">never deployed</span>'
+            : `<a href="${esc(latest.url)}" target="_blank" rel="noopener">${esc(latest.sha.slice(0, 7))}</a> ${DEPLOY_LABEL[latest.state]} ${ago(Date.parse(latest.at))}`;
+    const behind =
+        live.deploy?.behind === null || live.deploy?.behind === undefined
+            ? null
+            : live.deploy.behind === 0
+              ? 'Everything on the branch is live'
+              : `${live.deploy.behind} commit${live.deploy.behind === 1 ? '' : 's'} on ${esc(live.deploy.live?.branch ?? 'main')} not live yet`;
+    return `
+            <div class="box">
+                <p class="section-title">Live site</p>
+                <dl class="meta">
+                    <dt>Site</dt><dd><a href="${esc(live.url)}" target="_blank" rel="noopener">${esc(host)}</a></dd>
+                    <dt>Answer</dt><dd>${answer}</dd>
+                    <dt>Certificate</dt><dd>${cert}</dd>
+                    <dt>Name</dt><dd>${dns}</dd>
+                    ${deploy !== null ? `<dt>Deploy</dt><dd>${deploy}</dd>` : ''}
+                    ${behind !== null ? `<dt>Waiting</dt><dd>${behind}</dd>` : ''}
+                </dl>
+                ${live.checkedAt ? `<p class="hint">Checked ${ago(live.checkedAt)}, every few minutes.</p>` : ''}
+            </div>`;
+}
+
 /** A private project: no issues and no stages, so you tell the helper what to do in your own words. */
 export function projectPanel(project: ProjectHouse, ctx: IssueContext): string {
     const queued = ctx.queued ?? [];
@@ -314,6 +387,7 @@ export function projectPanel(project: ProjectHouse, ctx: IssueContext): string {
                 <dt>Repository</dt><dd>${project.repo ? esc(project.repo) : '<span class="muted">none</span>'}</dd>
                 ${project.with.length ? `<dt>With</dt><dd>${esc(project.with.join(', '))}</dd>` : ''}
             </dl>
+            ${project.live ? liveBox(project.live) : ''}
             ${ctx.helpers.map(helper => sessionBox(helper, ctx.liveTerminals ?? ctx.terminals, ctx.choices)).join('')}
             ${queueBox(queued)}
             ${ctx.prs.map(pr => prCard(pr, ctx)).join('')}
@@ -321,6 +395,7 @@ export function projectPanel(project: ProjectHouse, ctx: IssueContext): string {
             <div class="actions">
                 ${ctx.terminals.length && !ctx.helpers.length ? button('open-term', 'Open terminal', true, ` data-id="${esc(ctx.terminals[0].id)}"`) : ''}
                 ${last ? button('resume-helper', 'Continue last helper', !busy, ` data-id="${esc(last.id)}"`) : ''}
+                ${link(project.live?.url ?? null, 'Open the site')}
                 ${link(repoUrl, 'Open on GitHub')}
             </div>
             <div class="box">

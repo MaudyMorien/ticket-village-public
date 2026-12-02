@@ -1,7 +1,8 @@
 // The bar above the map: counters that take you somewhere, your view choices, sound and the workday sun.
 import { byId } from './dom.js';
 import { icon, type IconName, withIcon } from './icons.js';
-import { hhmm, lineReason, STAGES } from './panel.js';
+import { liveProblems } from './live.js';
+import { esc, hhmm, lineReason, STAGES } from './panel.js';
 import { STAGE_COLOR } from './sprites.js';
 import { changed, prefs, type Selectable, st, type TimeMode, towerRinging, unreadMail, villageAsleep } from './state.js';
 import { sound } from './sound.js';
@@ -186,6 +187,17 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
         if (villageAsleep() && lay.generator) {
             const asleep = st.generator?.engine !== 'up' ? 'Docker is off' : 'The village sleeps';
             chip(asleep, null, () => deps.focus(lay.generator), 'alert', 'warning');
+        }
+        for (const project of lay.projectHouses) {
+            const problems = project.live ? liveProblems(project.live) : [];
+            if (problems.length)
+                chip(
+                    `${esc(project.name)}: ${problems[0]}${problems.length > 1 ? ` +${problems.length - 1}` : ''}`,
+                    null,
+                    () => deps.focus(project),
+                    'alert',
+                    'warning',
+                );
         }
         const withMail = lay.houses.filter(h => unreadMail(h).length);
         if (withMail.length) {

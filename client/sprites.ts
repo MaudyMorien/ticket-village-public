@@ -980,16 +980,105 @@ export function booth(c: Ctx, x: number, y: number, pennants: string[], t: numbe
     });
     if (broken) {
         // An environment answers with a server error: the booth smokes and gets a warning sign.
-        for (let i = 0; i < 4; i++) {
-            const p = (t * 0.5 + i / 4) % 1,
-                size = 3 + Math.round(p * 5);
-            R(c, x + 20 + Math.sin(t + i) * 3 - p * 4, y - 2 - p * 22, size, size, `rgba(70,70,78,${((1 - p) * 0.75).toFixed(2)})`);
-        }
-        R(c, x + 25, y + 12, 8, 8, '#d23b2b');
-        R(c, x + 26, y + 13, 6, 6, '#f4efe2');
-        R(c, x + 28, y + 14, 2, 3, '#d23b2b');
-        R(c, x + 28, y + 18, 2, 1, '#d23b2b');
+        smoke(c, x + 20, y - 2, t);
+        warningSign(c, x + 25, y + 12);
     }
+}
+
+/** Dark smoke rising from (x, y): something is broken. */
+export function smoke(c: Ctx, x: number, y: number, t: number): void {
+    for (let i = 0; i < 4; i++) {
+        const p = (t * 0.5 + i / 4) % 1,
+            size = 3 + Math.round(p * 5);
+        R(c, x + Math.sin(t + i) * 3 - p * 4, y - p * 22, size, size, `rgba(70,70,78,${((1 - p) * 0.75).toFixed(2)})`);
+    }
+}
+
+/** An 8 by 8 warning sign with an exclamation mark. */
+export function warningSign(c: Ctx, x: number, y: number): void {
+    R(c, x, y, 8, 8, '#d23b2b');
+    R(c, x + 1, y + 1, 6, 6, '#f4efe2');
+    R(c, x + 3, y + 2, 2, 3, '#d23b2b');
+    R(c, x + 3, y + 6, 2, 1, '#d23b2b');
+}
+
+// ---------- a private project's live site ----------
+
+/** A flagpole 30 pixels high from (x, y), with a waving flag: green when a deploy just went live, red when it failed, white while it runs. */
+export function deployFlag(c: Ctx, x: number, y: number, kind: 'live' | 'failed' | 'running', t: number): void {
+    R(c, x + 1, y + 29, 4, 1.5, 'rgba(0,0,0,.2)');
+    R(c, x + 2, y, 1, 30, '#5a3d26');
+    R(c, x + 1.5, y - 1, 2, 1.5, '#e2c060');
+    const color = kind === 'live' ? '#4b9a46' : kind === 'failed' ? '#d23b2b' : '#f4efe2';
+    // The flag of a running deploy goes up and down the pole.
+    const top = kind === 'running' ? y + 1 + Math.round((Math.sin(t * 2) + 1) * 6) : y + 1;
+    for (let i = 0; i < 4; i++) {
+        const wave = Math.round(Math.sin(t * 5 - i * 0.9));
+        R(c, x + 3 + i * 2, top + wave, 2, 5, color);
+    }
+    if (kind === 'failed') {
+        R(c, x + 5, top + 1, 1, 1, '#f4efe2');
+        R(c, x + 7, top + 3, 1, 1, '#f4efe2');
+        R(c, x + 6, top + 2, 1, 1, '#f4efe2');
+        R(c, x + 5, top + 3, 1, 1, '#f4efe2');
+        R(c, x + 7, top + 1, 1, 1, '#f4efe2');
+    }
+}
+
+/** Up to three crates by the door: commits that are not live yet (the panel says how many). */
+export function crates(c: Ctx, x: number, y: number, n: number): void {
+    const shown = Math.min(3, n);
+    const spots: [number, number][] = [
+        [0, 6],
+        [8, 6],
+        [4, 0],
+    ];
+    for (let i = 0; i < shown; i++) {
+        const [dx, dy] = spots[i]!;
+        R(c, x + dx, y + dy + 6, 8, 1, 'rgba(0,0,0,.2)');
+        R(c, x + dx, y + dy, 7, 6, '#b98a4e');
+        R(c, x + dx, y + dy, 7, 1, '#d4a868');
+        R(c, x + dx, y + dy + 2.5, 7, 0.5, '#8a5a3b');
+        R(c, x + dx + 6, y + dy, 1, 6, '#8a5a3b');
+        R(c, x + dx + 1, y + dy + 1, 5, 4, 'rgba(138,90,59,.25)');
+    }
+}
+
+/** A padlock sign on a post: amber when the certificate runs out soon, red when it ran out or is not trusted. */
+export function lockSign(c: Ctx, x: number, y: number, kind: 'warn' | 'bad'): void {
+    R(c, x + 4, y + 8, 1, 8, '#5a3d26');
+    R(c, x, y, 9, 9, kind === 'bad' ? '#d23b2b' : '#e8a830');
+    R(c, x + 1, y + 1, 7, 7, '#f4efe2');
+    R(c, x + 3, y + 2, 3, 1, '#3a3346');
+    R(c, x + 3, y + 2, 1, 2, '#3a3346');
+    R(c, x + 5, y + 2, 1, 2, '#3a3346');
+    R(c, x + 2, y + 4, 5, 3, kind === 'bad' ? '#d23b2b' : '#e8a830');
+    R(c, x + 4, y + 5, 1, 1, '#3a3346');
+}
+
+/** A signpost that fell over in the grass: the name no longer points at the server. */
+export function fallenSignpost(c: Ctx, x: number, y: number): void {
+    R(c, x, y + 4, 16, 1.5, 'rgba(0,0,0,.18)');
+    R(c, x, y + 2, 12, 2, '#6b4a2f');
+    R(c, x + 9, y - 1, 8, 5, '#a8754a');
+    R(c, x + 9, y - 1, 8, 1, '#c08a55');
+    R(c, x + 17, y, 1, 3, '#a8754a');
+    R(c, x + 10, y + 1, 5, 0.5, '#5a3d26');
+    R(c, x + 10, y + 2.5, 4, 0.5, '#5a3d26');
+}
+
+/** A snail crawling back and forth by the door: the site answers, but slowly. */
+export function snail(c: Ctx, x: number, y: number, t: number): void {
+    const dx = Math.round((Math.sin(t * 0.4) + 1) * 4);
+    const sx = x + dx;
+    R(c, sx, y + 4, 9, 1, 'rgba(0,0,0,.15)');
+    R(c, sx, y + 3, 9, 1.5, '#c9b48a');
+    R(c, sx + 7, y + 1, 2, 2, '#c9b48a');
+    R(c, sx + 7.5, y - 0.5, 0.5, 1.5, '#8a7a5a');
+    R(c, sx + 8.5, y - 0.5, 0.5, 1.5, '#8a7a5a');
+    R(c, sx + 1, y - 1, 5, 4, '#b06a3a');
+    R(c, sx + 2, y, 3, 2, '#d48a4e');
+    R(c, sx + 3, y + 0.5, 1, 1, '#8a4a2a');
 }
 
 /** The boat between the village and the island, bobbing on the water. */

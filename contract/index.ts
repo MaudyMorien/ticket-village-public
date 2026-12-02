@@ -87,6 +87,52 @@ export interface Project {
     repo: string | null;
     /** The people you share it with, by name. */
     with: string[];
+    /** How its live site is doing, when it has one (ADR 0025). */
+    live: ProjectLive | null;
+}
+
+/** A private project's live site: does it answer, are its certificate and name in order, and how its deploys stand. */
+export interface ProjectLive {
+    url: string;
+    /** `unknown` until the first check is done (it runs in the background). */
+    health: 'up' | 'slow' | 'broken' | 'down' | 'unknown';
+    status: number | null;
+    /** How long the front page took, in ms. */
+    ms: number | null;
+    /** Whole days left on the certificate, negative when it ran out; null for plain HTTP or no answer. */
+    certDays: number | null;
+    /** Why a browser would not trust the certificate. */
+    certError: string | null;
+    /** The village warns with fewer days left than this. */
+    certWarnDays: number;
+    /** Whether the name points at the server: elsewhere means another address than the one in projects.json. */
+    dns: 'ok' | 'elsewhere' | 'missing' | 'unknown';
+    addresses: string[];
+    /** The address in projects.json, if any. */
+    ip: string | null;
+    /** Null when no deploy workflow is set, or it could not be read. */
+    deploy: ProjectDeploy | null;
+    /** Why the deploy workflow could not be read. */
+    deployError: string | null;
+    /** When it was last checked, in ms; 0 when not yet. */
+    checkedAt: number;
+}
+
+export interface ProjectDeploy {
+    /** The latest run of the deploy workflow. */
+    latest: DeployRunInfo | null;
+    /** The run that put the live version there. */
+    live: DeployRunInfo | null;
+    /** Commits on its branch that are not live yet; null when unknown. */
+    behind: number | null;
+}
+
+export interface DeployRunInfo {
+    state: 'success' | 'failure' | 'running' | 'cancelled';
+    sha: string;
+    branch: string;
+    at: string;
+    url: string;
 }
 
 /** The active sprint. */

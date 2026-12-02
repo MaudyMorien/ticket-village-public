@@ -151,8 +151,8 @@ describe('layoutWorld', () => {
 
     it('puts your private projects in a village of their own, right after yours, with their PRs', () => {
         const projects: Project[] = [
-            { id: 'ticket-village', name: 'Ticket Village', building: 'windmill', repo: 'me/ticket-village', with: [] },
-            { id: 'mtg-oracle', name: 'MTG-Oracle', building: 'workshop', repo: 'friend/MTG-Oracle', with: ['Robin'] },
+            { id: 'ticket-village', name: 'Ticket Village', building: 'windmill', repo: 'me/ticket-village', with: [], live: null },
+            { id: 'mtg-oracle', name: 'MTG-Oracle', building: 'workshop', repo: 'friend/MTG-Oracle', with: ['Robin'], live: null },
         ];
         const lay = layoutWorld(
             world(

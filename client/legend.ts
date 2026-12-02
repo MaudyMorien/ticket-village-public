@@ -47,6 +47,23 @@ const ANIMALS: [string, S.Species, Mood | null][] = [
     ['Merged: on the farm', 'dog', 'merged'],
 ];
 
+/** The signs beside a private project's building for its live site, each drawn on its own. */
+const LIVE: [string, (x: Ctx) => void][] = [
+    ['Deploy went live', x => S.deployFlag(x, 12, 3, 'live', 0.4)],
+    ['Deploy failed', x => S.deployFlag(x, 12, 3, 'failed', 0.4)],
+    ['Not live yet', x => S.crates(x, 8, 14, 3)],
+    ['Certificate runs out', x => S.lockSign(x, 11, 8, 'warn')],
+    ['Name points elsewhere', x => S.fallenSignpost(x, 7, 18)],
+    ['Slow', x => S.snail(x, 10, 18, 0)],
+    [
+        'Broken or down',
+        x => {
+            S.smoke(x, 12, 26, 1.2);
+            S.warningSign(x, 12, 18);
+        },
+    ],
+];
+
 export function drawLegend(): void {
     const types = byId('legType');
     legendItem(types, 'Story: house', x => {
@@ -82,6 +99,18 @@ export function drawLegend(): void {
             20,
             44,
             'lamp',
+        );
+    for (const [label, drawSign] of LIVE)
+        legendItem(
+            byId('legLive'),
+            label,
+            x => {
+                grass(x, 32, 30, '#93c96a');
+                drawSign(x);
+            },
+            32,
+            30,
+            'sm',
         );
     for (const [label, species, mood] of ANIMALS)
         legendItem(

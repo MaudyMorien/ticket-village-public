@@ -28,3 +28,4 @@ Each file records one decision: the context, what we decided and what follows fr
 | [0022](0022-every-source-is-optional.md)                     | Every outside source is optional                            | Accepted                          |
 | [0023](0023-helpers-wait-in-line-for-room.md)                | Helpers wait in line for room                               | Accepted                          |
 | [0024](0024-pull-requests-live-one-life.md)                  | A pull request animal lives one life: shelter, kennel, farm | Accepted                          |
+| [0025](0025-private-projects-watch-their-live-site.md)       | Private projects watch their live site                      | Accepted                          |

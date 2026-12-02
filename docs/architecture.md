@@ -45,9 +45,13 @@ flowchart LR
     subgraph projects[Projects]
         PJ[Project]:::entity
     end
+    subgraph hosting[Hosting]
+        ST[Site check]:::entity
+    end
     subgraph village[Village read model]
         GV[GetVillage]
     end
+    hosting -->|live sites| village
     work -->|work items| village
     review -->|pull requests| village
     projects -->|projects| village
@@ -65,6 +69,7 @@ flowchart LR
 | **Helpers**    | Claude Code sessions and what they do            | Helper state machine; issue link policy (first message wins over the branch); task router; room to start (`mayStart`)                    | `SessionStore`, `HelperRuntime`, `TerminalConsole`, `DesktopApp`, `Workspace`, `Transcript`, `TaskCatalogSource`, `MemoryGauge` | files in `state/`, tmux + pty bridge, `claude --desktop`, git, session transcripts, `tasks.json`, `sysctl` / `/proc/meminfo` |
 | **Projects**   | Your private projects                            | Which folder belongs to which project                                                                                                    | `ProjectSource`                                                                                                                 | `projects.json`                                                                                                              |
 | **Acceptance** | Feature environments and the state of acceptance | Storm: when Redis on acceptance is too full                                                                                              | `AcceptanceHost`                                                                                                                | ssh to the acceptance host                                                                                                   |
+| **Hosting**    | Your private projects' live sites                | Site health, certificate days, whether the name points at the server, what is not deployed yet                                           | `SiteProbe`, `NameResolver`, `DeployRuns`                                                                                       | HTTPS, DNS, the `gh` CLI                                                                                                     |
 | **Generator**  | The docker environments of your projects         | Which containers belong to an environment; up, partly, down; one wake-up at a time, in order                                             | `DockerEngine`                                                                                                                  | `docker` CLI, Docker Desktop                                                                                                 |
 | **Library**    | Claude Code's memory notes                       | Titles from the index, kinds from the frontmatter                                                                                        | `BookSource`                                                                                                                    | `~/.claude/projects/*/memory`                                                                                                |
 | **Village**    | One view for the page                            | `placeOf`, where a pull request lives; otherwise a read model that combines Work, Review and Projects into houses, buildings and animals | uses the other contexts' application layer                                                                                      |                                                                                                                              |
@@ -130,6 +135,7 @@ flowchart TB
 | Projects   | `ListProjects`                                                              | `GetVillage`, and the helpers (through `ProjectDirectory`) |
 | Work       | `ListMyStatusMoves`                                                         | `GetStandup`                                               |
 | Acceptance | `ReadAcceptance`                                                            | `GetVillage`                                               |
+| Hosting    | `CheckSites`                                                                | `GetVillage`, in the background                            |
 | Library    | `ListShelves`, `ReadBook`                                                   | opening the library and a book                             |
 | Village    | `GetVillage`                                                                | the page, every minute and on Refresh                      |
 | Village    | `GetStandup`                                                                | opening the clock tower                                    |
@@ -176,6 +182,10 @@ The Library context reads Claude Code's memory folders on every request ([ADR 00
 ### Decorations
 
 `GetVillage` hands every issue of yours it sees in a done status to the `DecorationStore` port, which remembers them in `state/done-issues.json`, so a decoration stays after the sprint closes ([ADR 0014](adr/0014-done-issues-earn-decorations.md)). The moment it counts from is when Jira says the status moved to the done category (`statuscategorychangedate`), or its last update when Jira does not say. Done issues earn decorations rather than merged pull requests, because research issues usually have no pull request. Only the decorations of the current season stand on the square: at the change of season (midnight on the first of March, June, September and December) the square is cleared and you start earning the new season's kinds. The older ones stay in the store and become crystals in the crystal museum: one per past season, sized by how many issues went to done in it (`crystalsOf` on the page, from the same store). The page places this season's ones around the square in the order they went to done, oldest nearest, and shows the newest when they no longer fit.
+
+### Live sites of private projects
+
+A private project with a `site` in `projects.json` is watched by the Hosting context ([ADR 0025](adr/0025-private-projects-watch-their-live-site.md)). `CheckSites` works like `CheckEnvironments`: `GetVillage` gets what is known at once, and stale sites (older than three minutes) are checked in the background. Per site it asks for the front page and its certificate (`HttpsSiteProbe`), looks up the name (`DnsNameResolver`) and compares it with the `ip` from `projects.json`, and reads the runs of the `deploy` workflow and how far its branch got since the last successful run (`GhDeployRuns`, through `gh`). The page turns the result into signs beside the building (`client/live.ts`) and a chip in the bar when something is wrong.
 
 ### The acc island
 
@@ -226,6 +236,10 @@ src/
     domain/               Deploy, AccWeather, EnvHealth, storm, VpnState
     application/          ReadAcceptance, AcceptanceHost (port), CheckEnvironments, EnvironmentProbe (port)
     infrastructure/       SshAcceptanceHost, HttpEnvironmentProbe
+  hosting/
+    domain/               SiteHealth, certificate days, DNS verdict, deploy status
+    application/          CheckSites, SiteProbe, NameResolver, DeployRuns (ports)
+    infrastructure/       HttpsSiteProbe, DnsNameResolver, GhDeployRuns
   generator/
     domain/               DockerEnvironment, Container, status per environment
     application/          Generator (status and wake-up), DockerEngine (port)

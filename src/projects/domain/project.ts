@@ -19,6 +19,18 @@ export interface Project {
     pet: ProjectPet;
     /** The people you share it with, by name. */
     with: string[];
+    /** Where it runs for real, when it does; the village watches it (ADR 0025). */
+    site: ProjectSite | null;
+}
+
+/** A project's live site. */
+export interface ProjectSite {
+    /** Its address, http or https. */
+    url: string;
+    /** The server's IPv4 address, to see that the name still points there; null to only check that it resolves. */
+    ip: string | null;
+    /** The file name of the GitHub workflow that deploys it, such as `deploy.yml`; needs the project's repo. */
+    deployWorkflow: string | null;
 }
 
 const withoutSlash = (path: string): string => path.replace(/\/+$/, '');
