@@ -23,6 +23,8 @@ The browser tab tells you too: the house in its icon gets an orange lamp when a 
 
 It is a thin layer: it reads, links out and starts helpers. Merging, approving and commenting stay with you.
 
+![The village with sample data: your plots with houses in their build stage, your private village, colleagues' villages, the review pen and yard with PRs as animals, and the village square with the library, the generator house, the clock tower and the crystal museum](docs/screenshot.png)
+
 ### What a helper can do
 
 The buttons come from `tasks.json`: pick an issue up, write test cases, find the cause of a bug, and for PRs fix CI, resolve a conflict, work on review comments or prepare a review. The prompts are plain text with `{key}`, `{title}`, `{url}`, `{num}`, `{repo}` and, for a book from the library, `{path}`. Copy the file to `tasks.local.json` (git-ignored) to make them your own. Tick "New helpers get their own worktree" to start the helper with `claude -w`, so helpers do not get in each other's way in one checkout.
@@ -104,9 +106,15 @@ A small hook keeps one status file per Claude Code session in `state/sessions/`.
 - The mouse wheel scrolls through tmux's history; hold Shift to select text.
 - Type `/desktop` in the terminal to move a session to the Claude desktop app.
 
-Sessions you start in the desktop app show up too, but cannot be pulled into the village terminal while they run; "Switch to the Claude app" brings the app to the front instead.
+A session finds its house through the issue key in your first message, or else the one in the branch name (`feature/CAM-1234`). A link to a pull request in the first message ties it to that pull request instead: it stands by the animal, or at its house. Sessions without either wait at the crossroads; "Belongs to" in a helper's panel links it by hand. The hook always exits 0, so it never blocks Claude.
 
-A session finds its house through the issue key in your first message, or else the one in the branch name (`feature/CAM-1234`). Sessions without a key wait at the crossroads. The hook always exits 0, so it never blocks Claude.
+#### What the village cannot do with sessions it did not start
+
+Every Claude Code session shows up as a helper, wherever it runs. But a session you started yourself, in the Claude desktop app or in a terminal of your own, stays there while it runs:
+
+- **It cannot be pulled into a village terminal.** Claude Code has no way to attach to a running session from outside, and the desktop app has no link to open one session. "Switch to the Claude app" brings the app to the front and the panel names the session by its first message, so you can find it.
+- **The village cannot type into it.** A task for such a helper is copied for you to paste; only helpers in village terminals get their instructions typed in.
+- **Once it has ended, it can.** "Continue last helper" resumes an ended session in a village terminal, where it left off.
 
 ## How it is built
 
