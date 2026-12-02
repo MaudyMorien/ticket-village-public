@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Issue, Project, PullRequest, World } from '../contract/index.js';
 import { DECORATION_LOOKS } from './decorations.js';
-import { BOOTH_LOOKS, boothLooks, layoutWorld } from './layout.js';
+import { BOOTH_LOOKS, boothLooks, KENNEL_X, layoutWorld } from './layout.js';
+import { HOUSES_PER_ROW, PLOT_W, T } from './map.js';
 
 const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
     key,
@@ -124,6 +125,21 @@ describe('layoutWorld', () => {
             [2, 1],
         );
         assert.equal(lay.farm[0].kennel, null);
+    });
+
+    it('keeps the kennel of the last house in a row inside the plot, clear of the hedge', () => {
+        const keys = Array.from({ length: HOUSES_PER_ROW }, (_, i) => `CAM-${i + 1}`);
+        const lay = layoutWorld(
+            world(
+                keys.map(key => issue(key)),
+                [pr(1, { key: keys.at(-1)! })],
+            ),
+        );
+        const village = lay.villages[0]!;
+        const kennel = lay.housePrs[0]!.kennel!;
+        const hedge = (village.vx + PLOT_W) * T - 6;
+        assert.ok(kennel.x + 14 <= hedge, `kennel ends at ${kennel.x + 14}, hedge starts at ${hedge}`);
+        assert.equal(kennel.x, lay.housePrs[0]!.house!.hx + KENNEL_X);
     });
 
     it('gives a PR at its house a kennel of its own', () => {

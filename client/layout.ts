@@ -188,6 +188,8 @@ const SLOTS_PER_VILLAGE = HOUSES_PER_ROW * 2;
 const VILLAGES_PER_ROW = 3;
 // The pens are as big as a village: three rows of animals.
 const FARM_SLOTS = 18;
+/** Where a pet's kennel stands, right of its house's left edge: 14 wide, it ends before the hedge at 74. */
+export const KENNEL_X = 59;
 
 // CAM-9017 before CAM-9786: project key first, then the number as a number.
 const byNumber = (a: { key: string }, b: { key: string }): number => {
@@ -340,9 +342,10 @@ export function layoutWorld(world: World): Layout {
         if (house && (perHouse.get(house) ?? 0) < 2) {
             const n = (perHouse.get(house) ?? 0) + 1;
             perHouse.set(house, n);
-            // In front of its own kennel, beside the house.
-            place(pr, house.hx + 56, house.hy + 37 - (n - 1) * 12);
-            pr.kennel = { x: house.hx + 64, y: house.hy + 31 - (n - 1) * 12 };
+            // In front of its own kennel, between the lamp post and the next house; the kennel stays clear of the
+            // hedge beside the last house of a row (the plot ends 74 pixels right of it, the hedge starts there).
+            place(pr, house.hx + 52, house.hy + 37 - (n - 1) * 12);
+            pr.kennel = { x: house.hx + KENNEL_X, y: house.hy + 31 - (n - 1) * 12 };
             pr.house = house;
             housePrs.push(pr);
         } else if (pr.place === 'shelter' || pr.place === 'leaving') {
