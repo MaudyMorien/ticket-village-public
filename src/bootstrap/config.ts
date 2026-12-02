@@ -38,6 +38,8 @@ export interface Config {
     github: {
         repos: RepoConfig[];
         mergedDays: number;
+        /** Authors whose pull requests stay out of the village, such as dependabot. */
+        ignoreAuthors: string[];
     };
     /** The docker environments the generator house wakes up, in this order; empty when DOCKER_ENVS is not set. */
     docker: { name: string; path: string }[];
@@ -148,6 +150,7 @@ export function config(env: NodeJS.ProcessEnv = process.env): Config {
         github: {
             repos: parseRepos(env.GITHUB_REPOS || ''),
             mergedDays: Number(env.MERGED_DAYS || 14),
+            ignoreAuthors: list(env.GITHUB_IGNORE_AUTHORS ?? 'dependabot'),
         },
         docker: parseDockerEnvs(env.DOCKER_ENVS || '', env.HOME || process.cwd()),
         acc: env.ACC_SSH

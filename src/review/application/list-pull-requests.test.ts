@@ -71,6 +71,24 @@ describe('ListPullRequests', () => {
         );
     });
 
+    it('leaves out the pull requests of ignored authors, such as dependabot', async () => {
+        const bot = {
+            ...pr('o/a'),
+            number: 9,
+            relation: 'reviewRequested' as const,
+            author: { login: 'app/dependabot', name: 'dependabot' },
+        };
+        const renovate = { ...bot, number: 10, author: { login: 'renovate[bot]', name: 'renovate' } };
+        const colleague = { ...bot, number: 11, author: { login: 'colleague', name: 'Colleague' } };
+        const source: PullRequestSource = { listForRepo: async () => [bot, renovate, colleague, pr('o/a')] };
+        const settings = { repos: ['o/a'], mergedDays: 14, ignoreAuthors: ['dependabot', 'Renovate'] };
+        const result = await new ListPullRequests(source, settings, clock).execute();
+        assert.deepEqual(
+            result.pullRequests.map(p => p.number),
+            [11, 1],
+        );
+    });
+
     it('says what to fill in without repositories', async () => {
         const source: PullRequestSource = { listForRepo: async () => [] };
         const result = await new ListPullRequests(source, { repos: [], mergedDays: 14 }, clock).execute();

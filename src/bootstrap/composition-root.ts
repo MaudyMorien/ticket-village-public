@@ -82,6 +82,7 @@ export function compose(cfg: Config) {
                 return [...repos, ...extra];
             },
             mergedDays: cfg.github.mergedDays,
+            ignoreAuthors: cfg.github.ignoreAuthors,
         },
         clock,
     );

@@ -22,6 +22,11 @@ describe('config', () => {
         assert.deepEqual(cfg.jira.projects, []);
         assert.equal(cfg.github.mergedDays, 14);
     });
+    it('leaves out dependabot unless told otherwise; empty means nobody', () => {
+        assert.deepEqual(config({}).github.ignoreAuthors, ['dependabot']);
+        assert.deepEqual(config({ GITHUB_IGNORE_AUTHORS: 'dependabot, renovate' }).github.ignoreAuthors, ['dependabot', 'renovate']);
+        assert.deepEqual(config({ GITHUB_IGNORE_AUTHORS: '' }).github.ignoreAuthors, []);
+    });
     it('lets three helpers work at once and waits below 15% free memory, unless told otherwise', () => {
         assert.equal(config({}).helpers.maxWorking, 3);
         assert.equal(config({}).helpers.minMemoryFree, 15);
