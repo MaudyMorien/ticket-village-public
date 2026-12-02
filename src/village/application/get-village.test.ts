@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { Decoration } from '../../../contract/index.js';
+import type { AccResult } from '../../acceptance/application/read-acceptance.js';
+import type { Project } from '../../projects/domain/project.js';
+import type { PullRequestsResult } from '../../review/application/list-pull-requests.js';
+import type { PullRequest } from '../../review/domain/pull-request.js';
+import type { IssueKey } from '../../shared-kernel/issue-key.js';
+import type { ProjectId } from '../../shared-kernel/project-id.js';
+import type { SprintResult } from '../../work/application/list-sprint-work-items.js';
+import type { WorkItem } from '../../work/domain/work-item.js';
+import { GetVillage } from './get-village.js';
+
+const NOW = Date.parse('2026-12-01T12:00:00Z');
+const item = (key: string, accountId: string | null): WorkItem => ({
+    key: key as IssueKey,
+    title: key,
+    type: 'story',
+    stage: 'review',
+    statusName: 'Beoordelen',
+    assignee: accountId ? { accountId, name: accountId === 'a1' ? 'Me' : 'Colleague' } : null,
+    epic: null,
+    updatedAt: '2026-11-30',
+    comments: [],
+});
+const pr = (fields: Partial<PullRequest>): PullRequest => ({
+    repo: 'o/admin',
+    number: 1,
+    title: 'A change',
+    url: 'https://github.com/o/admin/pull/1',
+    issueKey: 'CAM-1' as IssueKey,
+    draft: false,
+    updatedAt: '2026-11-28T12:00:00Z',
+    createdAt: null,
+    mergedAt: null,
+    author: null,
+    relation: 'mine',
+    health: 'ciFailing',
+    reviewers: [],
+    ...fields,
+});
+const sprint: SprintResult = {
+    ok: true,
+    sprint: {
+        site: 'https://example.atlassian.net',
+        me: { accountId: 'a1', name: 'Me' },
+        items: [item('CAM-1', 'a1'), item('CAM-2', 'b2'), item('CAM-3', null)],
+    },
+};
+const prs: PullRequestsResult = {
+    ok: true,
+    error: null,
+    pullRequests: [
+        pr({}),
+        pr({ number: 2, relation: 'reviewRequested', health: 'waiting', author: { login: 'colleague', name: 'Colleague' } }),
+    ],
+};
+
+const oracle: Project = {
+    id: 'mtg-oracle' as ProjectId,
+    name: 'MTG-Oracle',
+    path: '/projects/MTG-Oracle',
+    repo: 'friend/MTG-Oracle',
+    building: 'workshop',
+    pet: 'cat',
+    with: ['Robin'],
+};
+
+function village(clockAt = { now: NOW }, sprintResult = sprint, projects: Project[] = [], prResult = prs, acc: AccResult | null = null) {
+    const calls = { sprint: 0 };
+    const getVillage = new GetVillage(
+        {
+            sprint: {
+                execute: async () => {
+                    calls.sprint++;
+                    return sprintResult;
+                },
+            },
+            pullRequests: { execute: async () => prResult },
+            projects: { execute: () => projects },
+            ...(acc
+                ? {
+                      acceptance: { execute: async () => acc },
+                      vpn: { execute: async () => ({ up: true, via: 'utun5' }) },
+                      environments: {
+                          latest: (urls: string[]) =>
+                              Object.fromEntries(urls.map(url => [url, { health: 'broken' as const, status: 500, at: 1 }])),
+                      },
+                  }
+                : {}),
+        },
+        {
+            repos: [{ repo: 'o/admin', pet: 'rabbit', farm: 'chicken' }],
+            standupTime: '09:30',
+        },
+        { now: () => clockAt.now },
+    );
+    return { getVillage, calls, clockAt };
+}
+
+describe('GetVillage', () => {
+    it('makes houses of work items: yours, a colleague’s or up for grabs', async () => {
+        const world = await village().getVillage.execute();
+        assert.deepEqual(
+            world.issues.map(i => [i.key, i.owner, i.ownerName, i.status]),
+            [
+                ['CAM-1', 'me', 'Me', 'review'],
+                ['CAM-2', 'b2', 'Colleague', 'review'],
+                ['CAM-3', null, null, 'review'],
+            ],
+        );
+        assert.deepEqual(world.jira, { ok: true, error: null, site: 'https://example.atlassian.net', me: { accountId: 'a1', name: 'Me' } });
+    });
+
+    it('makes animals of pull requests, with the mood of their health and the place of their relation', async () => {
+        const [mine, toReview] = (await village().getVillage.execute()).prs;
+        assert.deepEqual(
+            [mine?.pet, mine?.farm, mine?.mood, mine?.place, mine?.author, mine?.idleDays],
+            ['rabbit', 'chicken', 'sick', 'house', 'me', 3],
+        );
+        assert.deepEqual(
+            [toReview?.mood, toReview?.place, toReview?.author, toReview?.authorName],
+            ['hungry', 'review', 'gh:colleague', 'Colleague'],
+        );
+    });
+
+    it('shows what went wrong with Jira, without houses', async () => {
+        const world = await village(undefined, {
+            ok: false,
+            error: 'Jira answered 401',
+            site: 'https://example.atlassian.net',
+        }).getVillage.execute();
+        assert.deepEqual(world.jira, { ok: false, error: 'Jira answered 401', site: 'https://example.atlassian.net', me: null });
+        assert.deepEqual(world.issues, []);
+        assert.equal(world.prs.length, 2);
+    });
+
+    it('keeps the village for a minute, unless you ask for a fresh one', async () => {
+        const { getVillage, calls, clockAt } = village({ now: NOW });
+        await getVillage.execute();
+        clockAt.now += 59_000;
+        await getVillage.execute();
+        assert.equal(calls.sprint, 1);
+        await getVillage.execute({ fresh: true });
+        assert.equal(calls.sprint, 2);
+        clockAt.now += 61_000;
+        await getVillage.execute();
+        assert.equal(calls.sprint, 3);
+    });
+
+    it('lets requests at the same time share one fetch', async () => {
+        const { getVillage, calls } = village();
+        await Promise.all([getVillage.execute(), getVillage.execute({ fresh: true })]);
+        assert.equal(calls.sprint, 1);
+    });
+
+    it('adds your private projects, without their folders', async () => {
+        const withProjectPr = { ...prs, pullRequests: [...prs.pullRequests, pr({ repo: 'friend/mtg-oracle', number: 7, issueKey: null })] };
+        const world = await village(undefined, sprint, [oracle], withProjectPr).getVillage.execute();
+        assert.deepEqual(world.projects, [
+            { id: 'mtg-oracle', name: 'MTG-Oracle', building: 'workshop', repo: 'friend/MTG-Oracle', with: ['Robin'] },
+        ]);
+        assert.deepEqual(
+            world.prs.map(p => [p.num, p.project, p.pet]),
+            [
+                [1, null, 'rabbit'],
+                [2, null, 'rabbit'],
+                [7, 'mtg-oracle', 'cat'],
+            ],
+        );
+    });
+
+    it('puts a booth on the acc island for each of your issues with an environment, with the weather', async () => {
+        const acc: AccResult = {
+            ok: true,
+            snapshot: {
+                deploys: [
+                    { app: 'CAT', key: 'CAM-1' as IssueKey, deployedAt: 1000, url: 'http://cam-1.cat.acc.test/' },
+                    { app: 'Website', key: 'CAM-1' as IssueKey, deployedAt: 3000, url: null },
+                    { app: 'CAT', key: 'CAM-2' as IssueKey, deployedAt: 5000, url: 'http://cam-2.cat.acc.test/' },
+                ],
+                weather: { consumers: 0, redis: { used: 95, max: 100 } },
+            },
+        };
+        const world = await village(undefined, sprint, [], prs, acc).getVillage.execute();
+        assert.deepEqual(world.acc, {
+            ok: true,
+            error: null,
+            booths: [
+                {
+                    key: 'CAM-1',
+                    title: 'CAM-1',
+                    stage: 'review',
+                    apps: [
+                        { app: 'CAT', url: 'http://cam-1.cat.acc.test/', deployedAt: 1000, health: 'broken', status: 500 },
+                        { app: 'Website', url: null, deployedAt: 3000, health: 'unknown', status: null },
+                    ],
+                },
+            ],
+            storm: true,
+            consumers: 0,
+            redis: { used: 95, max: 100 },
+            lastDeployAt: 3000,
+            vpn: { up: true, via: 'utun5' },
+        });
+        assert.equal(world.standupTime, '09:30');
+    });
+
+    it('reads acceptance afresh when the VPN comes back, instead of from a failed cache', async () => {
+        const states = [
+            { up: false, via: null },
+            { up: false, via: null },
+            { up: true, via: 'utun5' },
+        ];
+        const fresh: boolean[] = [];
+        const clock = { now: NOW };
+        const getVillage = new GetVillage(
+            {
+                sprint: { execute: async () => sprint },
+                pullRequests: { execute: async () => prs },
+                projects: { execute: () => [] },
+                acceptance: {
+                    execute: async options => {
+                        fresh.push(options?.fresh ?? false);
+                        return { ok: false, error: 'ssh: timeout' };
+                    },
+                },
+                vpn: { execute: async () => states.shift() ?? null },
+                environments: { latest: () => ({}) },
+            },
+            { repos: [], standupTime: null },
+            { now: () => clock.now },
+        );
+        for (let i = 0; i < 3; i++) {
+            const world = await getVillage.execute({ fresh: true });
+            assert.equal(world.acc?.vpn?.up, i === 2);
+        }
+        assert.deepEqual(fresh, [false, false, true]);
+    });
+
+    it('has no island without acceptance, and says so when it cannot be read', async () => {
+        assert.equal((await village().getVillage.execute()).acc, null);
+        const down = await village(undefined, sprint, [], prs, { ok: false, error: 'ssh: timeout' }).getVillage.execute();
+        assert.equal(down.acc?.ok, false);
+        assert.equal(down.acc?.error, 'ssh: timeout');
+    });
+
+    it('decorates with your issues that went to done, not with others or with merged pull requests, remembered by the store', async () => {
+        const remembered: Decoration[] = [{ key: 'CAM-9', title: 'Old', url: 'u', doneAt: '2026-10-01T00:00:00.000Z' }];
+        const withDone: SprintResult = {
+            ok: true,
+            sprint: {
+                ...sprint.sprint,
+                items: [
+                    { ...item('CAM-4', 'a1'), stage: 'done', categoryChangedAt: '2026-11-30T10:00:00.000+0100' },
+                    { ...item('CAM-5', 'b2'), stage: 'done' },
+                    { ...item('CAM-6', 'a1'), stage: 'done', updatedAt: '2026-11-29T08:00:00Z' },
+                    item('CAM-7', 'a1'),
+                ],
+            },
+        };
+        const withMerge = {
+            ...prs,
+            pullRequests: [...prs.pullRequests, pr({ number: 5, relation: 'recentlyMerged', mergedAt: '2026-11-30T10:00:00Z' })],
+        };
+        const getVillage = new GetVillage(
+            {
+                sprint: { execute: async () => withDone },
+                pullRequests: { execute: async () => withMerge },
+                projects: { execute: () => [] },
+                decorations: { remember: done => [...remembered, ...done] },
+            },
+            { repos: [], standupTime: null },
+            { now: () => NOW },
+        );
+        const world = await getVillage.execute();
+        assert.deepEqual(
+            world.decorations.map(d => [d.key, d.doneAt, d.url]),
+            [
+                ['CAM-9', '2026-10-01T00:00:00.000Z', 'u'],
+                ['CAM-4', '2026-11-30T09:00:00.000Z', 'https://example.atlassian.net/browse/CAM-4'],
+                ['CAM-6', '2026-11-29T08:00:00.000Z', 'https://example.atlassian.net/browse/CAM-6'],
+            ],
+        );
+    });
+});

@@ -1,0 +1,292 @@
+// The village's sounds: the stand-up bell, a chime when a helper waits for you, little sounds when you
+// click, and a quiet tune. Everything is made with Web Audio, so there are no sound files to ship.
+//
+// Browsers only let a page make sound after you clicked or typed on it. Until then the context waits, and
+// a bell or chime that comes in the meantime plays at your first click instead of getting lost.
+
+/** What a sound is for. */
+export type Cue = 'waiting' | 'bell' | 'ding' | 'hum' | 'wake' | 'open' | 'click' | 'pet' | 'crystal' | 'page' | 'close';
+
+type Ctx = AudioContext;
+
+let ctx: Ctx | null = null;
+let effects: GainNode | null = null;
+let musicBus: GainNode | null = null;
+let effectsOn = true;
+let musicOn = false;
+/** Cues that matter (the bell, a waiting helper) that came before the browser let us play. */
+let pending: Cue[] = [];
+
+function context(): Ctx | null {
+    if (ctx) return ctx;
+    try {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio) return null;
+        ctx = new Audio();
+        effects = ctx.createGain();
+        effects.gain.value = 0.6;
+        effects.connect(ctx.destination);
+        musicBus = ctx.createGain();
+        musicBus.gain.value = 0;
+        musicBus.connect(ctx.destination);
+    } catch {
+        ctx = null;
+    }
+    return ctx;
+}
+
+const running = (): boolean => ctx?.state === 'running';
+
+/** Who wants to know when the page may make sound: the music button. */
+const readyListeners: (() => void)[] = [];
+
+/**
+ * Called on your clicks and keys until the page may make sound. Browsers differ in which events count
+ * (Safari wants a click or touchend, not a pointerdown), so it listens to all of them.
+ */
+function unlock(): void {
+    const c = context();
+    if (!c || running()) return;
+    c.resume()
+        .then(() => {
+            if (!running()) return;
+            const queued = pending;
+            pending = [];
+            queued.forEach(play);
+            if (musicOn) startMusic();
+            readyListeners.forEach(listener => listener());
+        })
+        .catch(() => {
+            // Not this event; the next one.
+        });
+}
+for (const type of ['pointerdown', 'pointerup', 'click', 'keydown', 'touchend'] as const)
+    window.addEventListener(type, unlock, { capture: true });
+
+// ---------- building blocks ----------
+
+/** One note: an oscillator with a quick attack and a decay, optionally gliding to another pitch. */
+function tone(
+    at: number,
+    freq: number,
+    length: number,
+    {
+        type = 'sine',
+        volume = 0.2,
+        to,
+        out,
+        attack = 0.012,
+    }: { type?: OscillatorType; volume?: number; to?: number; out?: AudioNode; attack?: number } = {},
+): void {
+    const c = ctx;
+    if (!c) return;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, at);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, at + length * 0.8);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(volume, at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    o.connect(g).connect(out ?? (effects as GainNode));
+    o.start(at);
+    o.stop(at + length + 0.05);
+}
+
+/** A bell strike: the partials of a real bell, the higher ones dying away first. */
+function strike(at: number, freq: number, volume: number): void {
+    const partials: [number, number, number][] = [
+        [0.5, 0.5, 3.2], // hum
+        [1, 1, 2.6], // fundamental
+        [1.2, 0.45, 1.8], // minor third
+        [1.5, 0.3, 1.4], // fifth
+        [2, 0.35, 1.2], // octave
+        [2.74, 0.18, 0.7],
+        [3.76, 0.1, 0.45],
+    ];
+    for (const [ratio, gain, length] of partials) tone(at, freq * ratio, length, { volume: volume * gain });
+}
+
+/** A short burst of filtered noise: a page turning, a door. */
+function swish(at: number, length: number, freq: number, volume: number): void {
+    const c = ctx;
+    if (!c) return;
+    const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * length), c.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    const filter = c.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(freq, at);
+    filter.frequency.exponentialRampToValueAtTime(freq * 2.5, at + length);
+    const g = c.createGain();
+    g.gain.value = volume;
+    src.connect(filter)
+        .connect(g)
+        .connect(effects as GainNode);
+    src.start(at);
+}
+
+// ---------- the cues ----------
+
+function play(cue: Cue): void {
+    const c = ctx;
+    if (!c) return;
+    const t = c.currentTime + 0.01;
+    switch (cue) {
+        case 'waiting':
+            // Two bright notes: a helper asks you something.
+            tone(t, 880, 0.6, { volume: 0.14 });
+            tone(t + 0.12, 1320, 0.7, { volume: 0.12 });
+            break;
+        case 'bell':
+            // The clock tower: ding, dong, ding.
+            strike(t, 659, 0.12);
+            strike(t + 0.9, 523, 0.12);
+            strike(t + 1.8, 659, 0.1);
+            break;
+        case 'ding':
+            strike(t, 659, 0.1);
+            break;
+        case 'hum':
+            // The generator: a low hum that spins up.
+            tone(t, 55, 0.7, { type: 'sawtooth', volume: 0.05, to: 110 });
+            tone(t, 110, 0.6, { type: 'triangle', volume: 0.06, to: 220 });
+            break;
+        case 'wake':
+            // The village is awake: a rising little fanfare.
+            [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.11, f, i === 3 ? 0.9 : 0.3, { type: 'triangle', volume: 0.12 }));
+            break;
+        case 'open':
+            tone(t, 520, 0.16, { type: 'triangle', volume: 0.12, to: 780 });
+            break;
+        case 'click':
+            tone(t, 1100, 0.06, { type: 'triangle', volume: 0.08 });
+            break;
+        case 'close':
+            tone(t, 700, 0.14, { type: 'triangle', volume: 0.08, to: 440 });
+            break;
+        case 'pet':
+            // A little chirp.
+            tone(t, 900, 0.09, { type: 'square', volume: 0.035, to: 1300 });
+            tone(t + 0.1, 1100, 0.12, { type: 'square', volume: 0.03, to: 1500 });
+            break;
+        case 'crystal':
+            [1568, 2093, 2637, 3136].forEach((f, i) => tone(t + i * 0.06, f, 0.9, { volume: 0.05 }));
+            break;
+        case 'page':
+            swish(t, 0.22, 1800, 0.25);
+            break;
+    }
+}
+
+// ---------- the tune ----------
+
+// A slow loop in C: four chords, a picked arpeggio, a bass note per bar and now and then a melody note
+// from the pentatonic scale, low and softly swelling in, so it never sticks out above the rest. At night
+// it starts on A minor and plays softer and duller.
+const DAY = [
+    [48, 52, 55, 60],
+    [45, 52, 57, 60],
+    [41, 53, 57, 60],
+    [43, 50, 55, 59],
+];
+const NIGHT = [
+    [45, 52, 57, 60],
+    [41, 53, 57, 60],
+    [48, 52, 55, 60],
+    [43, 50, 55, 59],
+];
+const PENTATONIC = [64, 67, 69, 72, 74, 76];
+const PICK = [0, 1, 2, 3, 2, 1, 2, 3];
+const STEP = 60 / 72 / 2; // eighth notes at 72 bpm
+
+const hz = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);
+
+let timer: ReturnType<typeof setInterval> | null = null;
+let nextAt = 0;
+let step = 0;
+let filter: BiquadFilterNode | null = null;
+let melody = 69;
+
+function scheduleMusic(): void {
+    const c = ctx;
+    if (!c || !musicBus || !filter) return;
+    const h = new Date().getHours();
+    const night = h < 8 || h >= 18;
+    filter.frequency.value = night ? 900 : 1800;
+    while (nextAt < c.currentTime + 0.3) {
+        const chord = (night ? NIGHT : DAY)[Math.floor(step / 8) % 4] ?? DAY[0]!;
+        const inBar = step % 8;
+        if (inBar === 0) tone(nextAt, hz(chord[0]! - 12), STEP * 7, { type: 'sine', volume: 0.5, out: filter });
+        tone(nextAt, hz(chord[PICK[inBar]!]!), STEP * 3, { type: 'triangle', volume: 0.12, out: filter, attack: 0.03 });
+        if ((inBar === 0 || inBar === 3 || inBar === 6) && Math.random() < 0.45) {
+            // A wandering melody: a step up or down the scale, rarely a leap.
+            const i = PENTATONIC.indexOf(melody);
+            const move = Math.random() < 0.8 ? (Math.random() < 0.5 ? -1 : 1) : Math.random() < 0.5 ? -2 : 2;
+            melody = PENTATONIC[Math.max(0, Math.min(PENTATONIC.length - 1, i + move))] ?? 69;
+            tone(nextAt, hz(melody), STEP * 5, { type: 'sine', volume: 0.07, out: filter, attack: 0.15 });
+        }
+        nextAt += STEP;
+        step++;
+    }
+}
+
+function startMusic(): void {
+    const c = ctx;
+    if (!c || !musicBus || !running() || timer) return;
+    if (!filter) {
+        filter = c.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.connect(musicBus);
+    }
+    musicBus.gain.cancelScheduledValues(c.currentTime);
+    musicBus.gain.setValueAtTime(musicBus.gain.value, c.currentTime);
+    musicBus.gain.linearRampToValueAtTime(0.22, c.currentTime + 2);
+    nextAt = c.currentTime + 0.1;
+    step = 0;
+    timer = setInterval(scheduleMusic, 100);
+    scheduleMusic();
+}
+
+function stopMusic(): void {
+    const c = ctx;
+    if (timer) clearInterval(timer);
+    timer = null;
+    if (c && musicBus) {
+        musicBus.gain.cancelScheduledValues(c.currentTime);
+        musicBus.gain.setValueAtTime(musicBus.gain.value, c.currentTime);
+        musicBus.gain.linearRampToValueAtTime(0, c.currentTime + 0.6);
+    }
+}
+
+// ---------- what the page uses ----------
+
+export const sound = {
+    /** Plays a sound when sounds are on. The bell and a waiting helper wait for your first click if they must. */
+    cue(cue: Cue): void {
+        if (!effectsOn) return;
+        context();
+        if (running()) play(cue);
+        else if (cue === 'bell' || cue === 'waiting') pending = [...pending.filter(p => p !== cue), cue];
+    },
+    effects: (): boolean => effectsOn,
+    setEffects(on: boolean): void {
+        effectsOn = on;
+        if (!on) pending = [];
+    },
+    music: (): boolean => musicOn,
+    setMusic(on: boolean): void {
+        musicOn = on;
+        context();
+        if (on) startMusic();
+        else stopMusic();
+    },
+    /** Whether the browser still waits for your first click before the page may make sound. */
+    blocked: (): boolean => !running(),
+    /** Calls back once the browser lets the page make sound. */
+    onReady(listener: () => void): void {
+        readyListeners.push(listener);
+    },
+};

@@ -1,0 +1,300 @@
+# Architecture
+
+Ticket Village shows a sprint as a pixel village: issues are houses, pull requests are animals and Claude Code sessions are helpers that walk to the house they work on. This document describes how it is built. The decisions behind it are recorded in [`docs/adr/`](adr/), and [How we got here](#how-we-got-here) tells how the prototype became this.
+
+## Ubiquitous language
+
+The words below mean the same thing in conversations, in code and in the UI.
+
+| Term                | Meaning                                                                                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Work item**       | A Jira issue in the sprint. Drawn as a **house**.                                                                                                                                                               |
+| **Stage**           | Where a work item is on the sprint board: To do, In progress, Review, Testing, Staging, Done. Drawn as the **build stage** of the house.                                                                        |
+| **Resident**        | The person a work item is assigned to. Every resident has a **village**.                                                                                                                                        |
+| **Pull request**    | A GitHub PR. Your own are **pets** next to their house, other people's waiting for your review are **farm animals** in the review pen.                                                                          |
+| **Health**          | The state of a pull request: waiting for review, CI failing, merge conflict, changes requested, approved, merged. Drawn as the animal's **mood**.                                                               |
+| **Helper**          | A Claude Code session working on a work item. Shown as a figure walking to the house and as the **lamp post** light.                                                                                            |
+| **Helper state**    | idle, working, waiting (for you), ended.                                                                                                                                                                        |
+| **Task**            | An instruction you can give a helper for a work item or pull request, such as "write test cases" or "fix CI". Defined in `tasks.json`.                                                                          |
+| **Runtime**         | Where a helper runs: a village terminal (tmux) or the Claude desktop app.                                                                                                                                       |
+| **Letter**          | A Jira comment that waits for you: someone else's, after your own last comment, of the last two weeks. Drawn in the **mailbox** in front of the house; the flag is up until you open the house.                 |
+| **Stand-up**        | What you did since the previous workday, what is on today and what blocks you. Drawn as the **clock tower** on the village square.                                                                              |
+| **Book**            | A memory note of Claude Code, on the **shelf** of its project in the **library** on the square. You can give one to a helper.                                                                                   |
+| **Visitor**         | A reviewer of one of your pull requests at your door: asked and not answered yet, or who reviewed it in the last two days.                                                                                      |
+| **Decoration**      | An issue of yours that went to done, kept for good. Drawn around the **village square** in its season.                                                                                                          |
+| **Booth**           | One of your issues with a feature environment on acceptance. Drawn on the **acc island**, where a **storm** shows that Redis on acceptance is nearly full.                                                      |
+| **Private project** | Something you work on outside the sprint, without issues: a folder and maybe a repository. Drawn as a **building** (windmill, workshop, treehouse, Victorian house, Gothic chapel) in your **private village**. |
+
+## Bounded contexts
+
+```mermaid
+flowchart LR
+    subgraph work[Work]
+        WI[Work item]:::entity
+        SP[Stage policy]:::policy
+    end
+    subgraph review[Review]
+        PR[Pull request]:::entity
+        HP[Health policy]:::policy
+    end
+    subgraph helpers[Helpers]
+        HS[Helper session]:::entity
+        IL[Issue link policy]:::policy
+        TR[Task router]:::policy
+    end
+    subgraph projects[Projects]
+        PJ[Project]:::entity
+    end
+    subgraph village[Village read model]
+        GV[GetVillage]
+    end
+    work -->|work items| village
+    review -->|pull requests| village
+    projects -->|projects| village
+    helpers -.->|project folder| projects
+    review -.->|issue key| work
+    helpers -.->|issue key| work
+    classDef entity fill:#f3e2c4,stroke:#8a5a3b
+    classDef policy fill:#d9ead3,stroke:#4f8a2a
+```
+
+| Context        | Responsibility                                   | Domain logic                                                                                  | Outbound ports                                                                                                   | Adapters                                                                                         |
+| -------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Work**       | Sprint issues and where they are                 | Stage policy: Jira status to board lane                                                       | `WorkItemSource`                                                                                                 | Jira REST API                                                                                    |
+| **Review**     | Pull requests and their health                   | Health policy: checks, reviews and mergeability to a health; issue key from branch or title   | `PullRequestSource`                                                                                              | `gh` CLI                                                                                         |
+| **Helpers**    | Claude Code sessions and what they do            | Helper state machine; issue link policy (first message wins over the branch); task router     | `SessionStore`, `HelperRuntime`, `TerminalConsole`, `DesktopApp`, `Workspace`, `Transcript`, `TaskCatalogSource` | files in `state/`, tmux + pty bridge, `claude --desktop`, git, session transcripts, `tasks.json` |
+| **Projects**   | Your private projects                            | Which folder belongs to which project                                                         | `ProjectSource`                                                                                                  | `projects.json`                                                                                  |
+| **Acceptance** | Feature environments and the state of acceptance | Storm: when Redis on acceptance is too full                                                   | `AcceptanceHost`                                                                                                 | ssh to the acceptance host                                                                       |
+| **Generator**  | The docker environments of your projects         | Which containers belong to an environment; up, partly, down; one wake-up at a time, in order  | `DockerEngine`                                                                                                   | `docker` CLI, Docker Desktop                                                                     |
+| **Library**    | Claude Code's memory notes                       | Titles from the index, kinds from the frontmatter                                             | `BookSource`                                                                                                     | `~/.claude/projects/*/memory`                                                                    |
+| **Village**    | One view for the page                            | none: a read model that combines Work, Review and Projects into houses, buildings and animals | uses the other contexts' application layer                                                                       |                                                                                                  |
+
+The contexts share only the **shared kernel**: `IssueKey`, `ProjectId` and small primitives such as a clock. They never import each other's domain; the village read model talks to their application layer. Helpers are not part of the read model: they change every few seconds while the village changes every minute, so the page polls them on their own (`GET /api/sessions`) and puts them on the map itself.
+
+Work and Review are mostly translation of external data, so their domain layer is thin on purpose. Helpers is where the behaviour lives, and where the tactical patterns (entities, policies, state machine) earn their keep.
+
+## Layers
+
+Every context follows the same hexagonal (ports and adapters) layout. Dependencies only point inwards; ESLint enforces this for `domain/`, `application/` and `interfaces/` (`no-restricted-imports` in `eslint.config.js`).
+
+```mermaid
+flowchart TB
+    subgraph drivers[Driving adapters]
+        HTTP[HTTP API + terminal stream]
+        HOOK[Claude Code hook]
+    end
+    subgraph app[Application]
+        UC[Use cases]
+        PORTS[Ports]
+    end
+    subgraph domain[Domain]
+        ENT[Entities, value objects, policies]
+    end
+    subgraph driven[Driven adapters]
+        JIRA[Jira]
+        GH[gh CLI]
+        FS[Session files]
+        TMUX[tmux runtime]
+        DESK[Claude desktop]
+    end
+    HTTP --> UC
+    HOOK --> UC
+    UC --> ENT
+    UC --> PORTS
+    driven -. implements .-> PORTS
+```
+
+| Layer             | Contains                                                                             | May depend on                             |
+| ----------------- | ------------------------------------------------------------------------------------ | ----------------------------------------- |
+| `domain/`         | Entities, value objects, policies. Pure functions and classes, no I/O, no framework. | shared kernel only                        |
+| `application/`    | Use cases and the ports (TypeScript interfaces) they need.                           | its own domain, shared kernel             |
+| `infrastructure/` | Adapters that implement the ports: Jira, `gh`, files, tmux, `claude`.                | its own application and domain, Node APIs |
+| `interfaces/`     | Driving adapters: HTTP routes, the server-sent terminal stream, the hook input.      | application layer of any context          |
+| `bootstrap/`      | Configuration and the composition root that wires adapters into use cases.           | everything                                |
+
+## Use cases
+
+| Context    | Use case                                                   | Triggered by                                               |
+| ---------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
+| Work       | `ListSprintWorkItems`                                      | `GetVillage`                                               |
+| Review     | `ListPullRequests` (own, review requests, recently merged) | `GetVillage`                                               |
+| Helpers    | `RecordHookEvent`                                          | the Claude Code hook, on every session event               |
+| Helpers    | `ListHelpers` (running and ended)                          | the page, every few seconds                                |
+| Helpers    | `LinkHelper`                                               | "Belongs to" in a helper's details                         |
+| Helpers    | `ListTasks`                                                | the page, once on load                                     |
+| Helpers    | `StartHelper`                                              | a new helper from a task button                            |
+| Helpers    | `SendTask`                                                 | task buttons: routes the task (see below)                  |
+| Helpers    | `ContinueHelper`                                           | "Continue last helper"                                     |
+| Helpers    | `EndHelper`                                                | closing a terminal tab, or tmux ending it                  |
+| Helpers    | `OpenInDesktopApp`                                         | "Switch to the Claude app"                                 |
+| Projects   | `ListProjects`                                             | `GetVillage`, and the helpers (through `ProjectDirectory`) |
+| Work       | `ListMyStatusMoves`                                        | `GetStandup`                                               |
+| Acceptance | `ReadAcceptance`                                           | `GetVillage`                                               |
+| Library    | `ListShelves`, `ReadBook`                                  | opening the library and a book                             |
+| Village    | `GetVillage`                                               | the page, every minute and on Refresh                      |
+| Village    | `GetStandup`                                               | opening the clock tower                                    |
+
+### Task routing
+
+`SendTask` asks the task router where a task for a work item should go. The router is a pure domain policy:
+
+```mermaid
+flowchart TD
+    T[Task for issue key] --> A{Helper running in a village terminal?}
+    A -- yes --> A1[Type the instruction into that terminal]
+    A -- no --> B{Helper running in the desktop app?}
+    B -- yes --> B1[Bring the app to the front, hand back the instruction to paste]
+    B -- no --> C{Ended helper for this issue?}
+    C -- yes --> C1[Resume it with the instruction]
+    C -- no --> D[Start a new helper with the instruction]
+```
+
+"Start a new helper instead" skips straight to the last step.
+
+### The mailbox
+
+Jira does not know which comments you read, so the village decides what a letter is: a comment by someone else after your own last comment on the issue, of the last two weeks (`village/application/mail.ts`). On a colleague's house only letters that mention you count. The comments come with the sprint search (one request), as plain text with the people they mention (`JiraWorkItemSource` reads the Atlassian Document Format). Which letters you opened is remembered per browser; opening the house puts the flag down.
+
+### The stand-up
+
+`GetStandup` is a second read model next to `GetVillage`. It looks back to the start of the previous workday (Friday on Monday) and combines the status changes in Jira's changelog (`ListMyStatusMoves`: your issues, and the ones you moved yourself), your merged and new pull requests and the helpers that worked on an issue. Private projects stay out: it is the work stand-up. The rules live in `village/application/standup.ts` as plain functions, and the result includes the text to paste. The bell is the page's: it rings on workdays from a quarter before `STANDUP_TIME` until you open the tower, remembered per day in the browser.
+
+### The library
+
+The Library context reads Claude Code's memory folders on every request ([ADR 0013](adr/0013-the-library-reads-claude-code-memory.md)). The list of books has no file paths; a book's text and path are only given by its id. Giving a book to a helper is a task through the task router, with the prompt `book` from `tasks.json`.
+
+### Decorations
+
+`GetVillage` hands every issue of yours it sees in a done status to the `DecorationStore` port, which remembers them in `state/done-issues.json`, so a decoration stays after the sprint closes. The moment it counts from is when Jira says the status moved to the done category (`statuscategorychangedate`), or its last update when Jira does not say. Done issues earn decorations rather than merged pull requests, because research issues usually have no pull request. Only the decorations of the current season stand on the square: at the change of season (midnight on the first of March, June, September and December) the square is cleared and you start earning the new season's kinds. The older ones stay in the store and become crystals in the crystal museum: one per past season, sized by how many issues went to done in it (`crystalsOf` on the page, from the same store). The page places this season's ones around the square in the order they went to done, oldest nearest, and shows the newest when they no longer fit.
+
+### The acc island
+
+The Acceptance context reads the acceptance host with one read-only ssh command ([ADR 0011](adr/0011-acceptance-read-over-ssh.md)): when each feature environment was last deployed, how many message consumers run and how full Redis is. `ReadAcceptance` keeps that for two minutes. `GetVillage` makes a booth of each of your issues with an environment, with the addresses from `ACC_APPS`, and adds the weather. `CheckEnvironments` asks the front page of each of your environments for its status in the background ([ADR 0012](adr/0012-broken-environments-instead-of-fog.md)): a server error makes the booth smoke. `CheckVpn` asks this computer's routing table which interface would carry traffic to the acceptance host (`route -n get` on macOS, `ip route get` on Linux): a tunnel interface (`utun`, `wg`, `ppp`, ...) means the VPN is on. Nothing is sent to acceptance, so it works with any VPN app and tells "VPN off" apart from "acceptance down". When the VPN comes back, `GetVillage` reads acceptance afresh instead of from a failed cache. Without `ACC_SSH` the map has no sea and no island.
+
+### The generator house
+
+The Generator context knows the docker environments from `DOCKER_ENVS`: folders with a compose file, in order. `Generator.status()` asks `docker ps -a` which containers belong to each folder (by the compose working-directory label) and how many run. `Generator.wake()` restarts them in the background, one at a time (`docker compose stop`, then `up -d`, which also creates missing containers), and starts Docker Desktop first when docker does not answer. The first folder goes first, as it may hold a proxy the others need. The page reads `GET /api/generator` on its own, every twenty seconds and every two during a wake-up, like the helpers; the generator is not part of the village read model.
+
+### Private projects
+
+A helper belongs to a private project when it runs in the project's folder (or a worktree inside it), or when you chose the project under "Belongs to". A project wins over an issue key, so a helper is in one place only. The Helpers context only sees projects through its `ProjectDirectory` port ("which project is this folder", "where does this project live"), which `bootstrap/project-directory.ts` fills from the Projects context. Tasks for a project go through the same task router, matched on the project instead of the key, and a new helper starts in the project's folder. The pull requests of a project's repository live next to its building. `projects.json` is read on every use, so a change shows without a restart.
+
+### The hook
+
+Claude Code runs `hooks/session-status.js` on every session event, which loads `bootstrap/hook.ts`. That wires the Helpers adapters and hands the input to `interfaces/hook/`, the driving adapter that turns it into a report for `RecordHookEvent`. The use case applies the helper state machine and the issue link policy, and stores the result through `SessionStore`; it asks the `Workspace` (git) and the `Transcript` only on the events that need them. The hook must never block Claude: it always exits 0 and stays fast, so it only loads the helpers context, not the whole server.
+
+## Source layout
+
+```
+src/
+  shared-kernel/          IssueKey, ProjectId, Clock
+  work/
+    domain/               WorkItem, Comment, Stage, StagePolicy, StatusMove
+    application/          ListSprintWorkItems, ListMyStatusMoves, WorkItemSource (port)
+    infrastructure/       JiraWorkItemSource, NotConnectedWorkItemSource
+  review/
+    domain/               PullRequest, Health, HealthPolicy
+    application/          ListPullRequests, PullRequestSource (port)
+    infrastructure/       GhCliPullRequestSource
+  helpers/
+    domain/               HelperSession with its state machine and issue link policy, task router, task catalog
+    application/          RecordHookEvent, ListHelpers, LinkHelper, StartHelper, SendTask, ContinueHelper, EndHelper, OpenInDesktopApp, ListTasks, ports
+    infrastructure/       FileSessionStore, TmuxHelperRuntime, ClaudeDesktopApp, GitWorkspace, TranscriptFile, JsonTaskCatalog
+  library/
+    domain/               Book, Shelf, notes and their index
+    application/          ListShelves, ReadBook, BookSource (port)
+    infrastructure/       ClaudeMemoryShelves
+  acceptance/
+    domain/               Deploy, AccWeather, EnvHealth, storm, VpnState
+    application/          ReadAcceptance, AcceptanceHost (port), CheckEnvironments, EnvironmentProbe (port)
+    infrastructure/       SshAcceptanceHost, HttpEnvironmentProbe
+  generator/
+    domain/               DockerEnvironment, Container, status per environment
+    application/          Generator (status and wake-up), DockerEngine (port)
+    infrastructure/       DockerCliEngine
+  projects/
+    domain/               Project, Building, which folder belongs to which project
+    application/          ListProjects, ProjectSource (port)
+    infrastructure/       JsonProjectSource (projects.json)
+  village/
+    application/          GetVillage (read model: houses, animals, cached for a minute), GetStandup (the clock tower), mail (which comments are letters)
+    infrastructure/       FileDecorationStore (your done issues, for good)
+  interfaces/
+    http/                 router, routes per context, terminal stream (SSE), static files
+    hook/                 turns the hook's input into a report for RecordHookEvent
+  bootstrap/              config from .env, composition root, server start (server.ts), hook start (hook.ts)
+client/                   the page: API client, state, layout, rendering, overlay, modal, terminal dock
+contract/                 API types shared by server and client (DTOs)
+resources/                pty-bridge.py, tmux.conf
+hooks/session-status.js   stable entry for ~/.claude/settings.json, loads the built hook
+```
+
+Folders are organised **by context first, then by layer** ([ADR 0004](adr/0004-context-first-source-layout.md)), so each context can be read, tested and if needed split off on its own.
+
+## The API contract
+
+Server and client only meet through the HTTP API. Its request and response types live in `contract/` and are imported by both sides, so a change in the shape of a work item or helper breaks the build on both ends instead of at runtime.
+
+| Endpoint                      | Purpose                                                                  | Route file           |
+| ----------------------------- | ------------------------------------------------------------------------ | -------------------- |
+| `GET /api/world`              | The village read model (cached for a minute; `?fresh=1` skips the cache) | `village-routes.ts`  |
+| `GET /api/sessions`           | Running and ended helpers, polled every few seconds                      | `helper-routes.ts`   |
+| `POST /api/sessions/:id/link` | Move a helper to a work item, or to none                                 | `helper-routes.ts`   |
+| `GET /api/tasks`              | The task catalog                                                         | `helper-routes.ts`   |
+| `POST /api/tasks/send`        | Send a task for a work item or pull request; the server routes it        | `helper-routes.ts`   |
+| `POST /api/open-session`      | Bring a helper's desktop session to the front                            | `helper-routes.ts`   |
+| `GET/POST /api/terminals/...` | Village terminals: list, start, stream, input, resize, close             | `terminal-routes.ts` |
+
+Every `POST` must come from the village page itself (Origin check) and is validated before it reaches a use case. The server only listens on `127.0.0.1`.
+
+## Client
+
+The client is a driving adapter of its own kind: a browser app that renders the village read model. It has no domain logic; decisions such as task routing happen on the server. It is plain ES modules compiled by `tsc` and loaded by the browser without a bundler, typed strictly against `contract/`. Its parts:
+
+| Module             | Role                                                                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`             | Boots the page: creates the parts below, wires them together and starts polling                                                                     |
+| `api`              | Typed calls to the HTTP API                                                                                                                         |
+| `state`            | The page state: world, sessions, selection, helper figures; notifies listeners on a change                                                          |
+| `layout`           | Read model to positions on the map (villages, plots, pens)                                                                                          |
+| `map`              | Map geometry and the background                                                                                                                     |
+| `sprites`          | Pixel drawing of houses, animals, people, lamps                                                                                                     |
+| `render`           | The canvas loop: only the part of the map in view, at the zoom times the screen's pixel density, with outline and shadow, selection, night and snow |
+| `viewport`         | Zoom, pan and hit testing                                                                                                                           |
+| `labels`           | The HTML overlay with labels and signs                                                                                                              |
+| `panel`            | HTML for the details modal                                                                                                                          |
+| `details`          | The details modal itself: renders `panel`, handles its buttons (tasks, moving a helper)                                                             |
+| `toolbar`          | The bar above the map: counters, "only my plots", time of day, sound, refresh, workday sun                                                          |
+| `sound`            | The bell, the chimes and click sounds, and a quiet tune; made with Web Audio, waiting for your first click                                          |
+| `legend`           | The legend under the map, drawn with the same sprites                                                                                               |
+| `dock`             | The terminal dock (xterm.js)                                                                                                                        |
+| `toast`            | Short messages and copying to the clipboard                                                                                                         |
+| `icons`            | Pixel icons for buttons and chips, drawn from little 9 by 9 maps as inline SVG                                                                      |
+| `clock`, `seasons` | Day and night by the clock, the season by the month, and the colours of the ground and trees per season                                             |
+
+The parts that need each other get it passed in by `main` (the renderer's redraw, the modal's open, the viewport's focus), so there are no import cycles: the screen parts import `state`, and `state` imports only `api`, `layout` and `map`.
+
+## Testing
+
+| Layer          | How                                                                           | Example                                                                                                         |
+| -------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Domain         | Pure unit tests with `node:test`, no mocks                                    | Stage policy maps "Beoordelen" to Review; issue link policy prefers the first message                           |
+| Application    | Use cases with in-memory fakes of the ports                                   | `SendTask` types into a running terminal and starts nothing new                                                 |
+| Infrastructure | Adapters against recorded responses and temporary folders                     | Jira search page to work items; `gh pr list` output to health; a silent session moves to history after 12 hours |
+| Interfaces     | HTTP routes against a real server on a free port, with fakes of the use cases | A `POST` from another origin is refused; the terminal stream ends with `exit`                                   |
+| Client         | Layout tests on plain data                                                    | Houses come out in street order; a colleague gets a village with their open work                                |
+
+The tmux runtime and the desktop app are checked by hand, because they need a real tmux server and the Claude app. CI runs lint, the format check, the type check (part of the build) and the tests on every push.
+
+## How we got here
+
+Ticket Village started as a plain JavaScript prototype. It was migrated to this design in eight steps, each of which kept the app working and ended in its own commit:
+
+1. **Tooling:** TypeScript with a build step, ESLint, Prettier, `node:test` and GitHub Actions, with the code moved to `.ts` in its old layout.
+2. **Contract:** API types in `contract/`, used by server and client.
+3. **Shared kernel and Work context:** `IssueKey`, `WorkItem`, `StagePolicy`, `ListSprintWorkItems`, `JiraWorkItemSource`.
+4. **Review context:** `PullRequest`, the health policy, `ListPullRequests`, `GhCliPullRequestSource`.
+5. **Helpers context:** the session state machine and issue link policy, the task router moved from the browser to the server, tmux, the session store and the desktop app as adapters, and the hook as a thin driving adapter.
+6. **Village read model and HTTP interface:** `GetVillage`, routes per context and one composition root.
+7. **Client:** the prototype's single `main.ts` split into the modules above, typed strictly against the contract.
+8. **Docs:** this document from "target" to "current", and a screenshot in the README.

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Ticket Village</title>
+        <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@400;600&display=swap"
+        />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" />
+        <link rel="stylesheet" href="style.css" />
+        <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js"></script>
+    </head>
+    <body>
+        <div class="app">
+            <header class="top">
+                <div class="brand">
+                    <h1>Ticket Village</h1>
+                    <div class="rhythm">
+                        <div class="daytrack" id="daytrack"><span class="sun" id="sun"></span></div>
+                        <span class="updated" id="updated">Loading…</span>
+                    </div>
+                </div>
+                <div class="stats" id="stats" aria-label="Your village at a glance"></div>
+                <div class="controls">
+                    <label class="toggle"
+                        ><input type="checkbox" id="onlyMine" /><span class="house-mark" aria-hidden="true"></span
+                        ><span>Only my plots</span></label
+                    >
+                    <button class="btn" id="dockToggle" type="button" aria-controls="dock" aria-expanded="false" hidden>Terminals</button>
+                    <button class="btn" id="refresh" type="button">Refresh</button>
+                    <button class="btn" id="dayNight" type="button">Time: follows theme</button>
+                    <button class="btn" id="sound" type="button" aria-pressed="true">Sound: on</button>
+                    <button class="btn" id="music" type="button" aria-pressed="false">Music: off</button>
+                    <div class="zoom" role="group" aria-label="Zoom">
+                        <button class="btn" id="zoomOut" type="button" aria-label="Zoom out">−</button>
+                        <button class="btn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+                    </div>
+                </div>
+            </header>
+
+            <main class="layout">
+                <section class="mapcard">
+                    <div class="viewport" id="viewport">
+                        <div class="world" id="world">
+                            <canvas id="cv" aria-label="Village map with a house per issue"></canvas>
+                            <div class="overlay" id="overlay"></div>
+                        </div>
+                    </div>
+                    <section class="dock" id="dock" hidden aria-label="Helper terminals">
+                        <div class="dock-head"><div class="tabs" id="termTabs" role="tablist"></div></div>
+                        <div class="term-host" id="termHost"></div>
+                    </section>
+                    <div class="legend">
+                        <div>
+                            <h3>Building type</h3>
+                            <div class="row" id="legType"></div>
+                        </div>
+                        <div>
+                            <h3>Build stage</h3>
+                            <div class="row" id="legStage"></div>
+                        </div>
+                        <div>
+                            <h3>Lamp post</h3>
+                            <div class="row" id="legLamp"></div>
+                        </div>
+                        <div>
+                            <h3>Pull requests</h3>
+                            <div class="row" id="legPr"></div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+        <dialog class="modal" id="modal" aria-label="Details">
+            <button class="modal-close" id="modalClose" type="button" aria-label="Close">×</button>
+            <div class="panel" id="panel" aria-live="polite"></div>
+        </dialog>
+        <div class="toast" id="toast" role="status" hidden></div>
+        <script type="module" src="js/main.js"></script>
+    </body>
+</html>

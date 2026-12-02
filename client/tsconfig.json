@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    "rootDir": ".",
+    "outDir": "../dist/client",
+    "tsBuildInfoFile": "../dist/.client.tsbuildinfo"
+  },
+  "include": ["*.ts"],
+  "exclude": ["*.test.ts"],
+  "references": [{ "path": "../contract" }]
+}

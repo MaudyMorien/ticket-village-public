@@ -1,0 +1,19 @@
+# Architecture decision records
+
+Each file records one decision: the context, what we decided and what follows from it. A decision is never edited after it is accepted; a later ADR supersedes it instead. See [ADR 0001](0001-record-architecture-decisions.md) for the format.
+
+| #                                                            | Decision                                                 | Status                            |
+| ------------------------------------------------------------ | -------------------------------------------------------- | --------------------------------- |
+| [0001](0001-record-architecture-decisions.md)                | Record architecture decisions                            | Accepted                          |
+| [0002](0002-typescript-with-a-build-step.md)                 | TypeScript with a build step                             | Accepted                          |
+| [0003](0003-hexagonal-architecture-with-bounded-contexts.md) | Hexagonal architecture with DDD bounded contexts         | Accepted                          |
+| [0004](0004-context-first-source-layout.md)                  | Source layout by context first, then by layer            | Accepted                          |
+| [0005](0005-task-routing-in-the-helpers-domain.md)           | Task routing belongs to the helpers domain on the server | Accepted                          |
+| [0006](0006-single-package-or-workspaces.md)                 | One package or npm workspaces                            | Accepted                          |
+| [0007](0007-no-runtime-dependencies.md)                      | No runtime dependencies                                  | Accepted                          |
+| [0008](0008-helpers-run-in-tmux.md)                          | Helpers run in tmux                                      | Accepted                          |
+| [0009](0009-claude-code-hook-records-session-state.md)       | A Claude Code hook records session state                 | Accepted                          |
+| [0010](0010-private-projects-as-a-context.md)                | Private projects are a context of their own              | Accepted                          |
+| [0011](0011-acceptance-read-over-ssh.md)                     | Acceptance is read over ssh                              | Accepted (fog superseded by 0012) |
+| [0012](0012-broken-environments-instead-of-fog.md)           | Broken environments instead of fog                       | Accepted                          |
+| [0013](0013-the-library-reads-claude-code-memory.md)         | The library reads Claude Code's memory                   | Accepted                          |

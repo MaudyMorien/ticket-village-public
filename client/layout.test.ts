@@ -1,0 +1,288 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { Issue, Project, PullRequest, World } from '../contract/index.js';
+import { DECORATION_LOOKS } from './decorations.js';
+import { layoutWorld } from './layout.js';
+
+const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
+    key,
+    title: `Title of ${key}`,
+    type: 'story',
+    status: 'progress',
+    statusName: 'In Progress',
+    owner: 'me',
+    ownerName: null,
+    epic: null,
+    updated: '2026-12-01T09:00:00.000Z',
+    mail: [],
+    ...over,
+});
+
+const pr = (num: number, over: Partial<PullRequest> = {}): PullRequest => ({
+    repo: 'acme/ticket-village',
+    short: 'ticket-village',
+    pet: 'dog',
+    farm: 'sheep',
+    num,
+    title: `PR ${num}`,
+    url: `https://github.com/acme/ticket-village/pull/${num}`,
+    key: null,
+    draft: false,
+    idleDays: 0,
+    author: 'me',
+    place: 'yard',
+    mood: 'hungry',
+    project: null,
+    reviewers: [],
+    ...over,
+});
+
+const world = (issues: Issue[], prs: PullRequest[] = [], projects: Project[] = []): World => ({
+    generatedAt: 0,
+    standupTime: null,
+    acc: null,
+    decorations: [],
+    jira: { ok: true, error: null, site: null, me: null },
+    github: { ok: true, error: null },
+    issues,
+    prs,
+    projects,
+});
+
+describe('layoutWorld', () => {
+    it('puts your houses in street order by issue number', () => {
+        const lay = layoutWorld(world([issue('CAM-10'), issue('CAM-9'), issue('ABC-200')]));
+        const mine = lay.houses.filter(h => h.village.owner === 'me');
+        assert.deepEqual(
+            mine.map(h => h.key),
+            ['ABC-200', 'CAM-9', 'CAM-10'],
+        );
+        assert.ok(mine[0].hx < mine[1].hx && mine[1].hx < mine[2].hx);
+    });
+
+    it('gives colleagues a village with only their open work', () => {
+        const lay = layoutWorld(
+            world([
+                issue('CAM-1', { owner: 'acc-1', ownerName: 'Sam Jansen' }),
+                issue('CAM-2', { owner: 'acc-1', ownerName: 'Sam Jansen', status: 'done' }),
+            ]),
+        );
+        const village = lay.villages.find(v => v.owner === 'acc-1');
+        assert.equal(village?.name, 'Sam Jansen');
+        assert.deepEqual(
+            village?.members.map(i => i.key),
+            ['CAM-1'],
+        );
+        assert.equal(lay.people['acc-1']?.ini, 'SJ');
+    });
+
+    it('collects unassigned work in "Up for grabs"', () => {
+        const lay = layoutWorld(world([issue('CAM-3', { owner: null })]));
+        assert.deepEqual(
+            lay.villages.find(v => v.id === 'unowned')?.members.map(i => i.key),
+            ['CAM-3'],
+        );
+    });
+
+    it('puts your PR next to its house, at most two per house', () => {
+        const prs = [1, 2, 3].map(num => pr(num, { key: 'CAM-4', place: 'house' }));
+        const lay = layoutWorld(world([issue('CAM-4')], prs));
+        assert.deepEqual(
+            lay.housePrs.map(p => p.num),
+            [1, 2],
+        );
+        assert.equal(lay.housePrs[0].house, lay.houses[0]);
+        assert.deepEqual(
+            lay.yard.map(p => p.num),
+            [3],
+        );
+    });
+
+    it('sends review requests to the review pen and shows how many did not fit', () => {
+        const prs = Array.from({ length: 14 }, (_, i) => pr(i + 1, { place: 'review', author: 'gh:someone' }));
+        const lay = layoutWorld(world([], prs));
+        assert.equal(lay.review.length, 12);
+        assert.equal(lay.hidden.review, 2);
+        assert.equal(lay.review[0].cx, lay.review[0].bx);
+    });
+
+    it('lists merged PRs after open ones in the yard', () => {
+        const lay = layoutWorld(world([], [pr(1, { mood: 'merged' }), pr(2)]));
+        assert.deepEqual(
+            lay.yard.map(p => p.num),
+            [2, 1],
+        );
+    });
+
+    it('puts your private projects in a village of their own, right after yours, with their PRs', () => {
+        const projects: Project[] = [
+            { id: 'ticket-village', name: 'Ticket Village', building: 'windmill', repo: 'me/ticket-village', with: [] },
+            { id: 'mtg-oracle', name: 'MTG-Oracle', building: 'workshop', repo: 'friend/MTG-Oracle', with: ['Robin'] },
+        ];
+        const lay = layoutWorld(
+            world(
+                [issue('CAM-1'), issue('CAM-2', { owner: 'acc-1', ownerName: 'Sam' })],
+                [pr(5, { place: 'house', project: 'mtg-oracle', key: 'CAM-1' })],
+                projects,
+            ),
+        );
+        assert.deepEqual(
+            lay.villages.slice(0, 3).map(v => v.id),
+            ['me-0', 'private', 'acc-1'],
+        );
+        assert.deepEqual(
+            lay.projectHouses.map(p => p.id),
+            ['mtg-oracle', 'ticket-village'],
+        );
+        assert.equal(lay.housePrs[0]?.house, lay.projectHouses[0]);
+    });
+
+    it('has no private village without projects', () => {
+        assert.ok(!layoutWorld(world([issue('CAM-1')])).villages.some(v => v.id === 'private'));
+    });
+
+    it('puts the clock tower in the middle of the village square', () => {
+        const lay = layoutWorld(world([issue('CAM-1')]));
+        assert.ok(lay.tower);
+        assert.ok(lay.tower.hx > 0 && lay.tower.hy > 0);
+    });
+
+    it('keeps the middle row for the pens and the square, with villages above and below', () => {
+        const colleagues = ['a', 'b', 'c', 'd', 'e'].map((owner, i) => issue(`CAM-${i + 10}`, { owner, ownerName: owner }));
+        const lay = layoutWorld(world([issue('CAM-1'), ...colleagues]));
+        // Six villages need two rows; with the hub that makes three, and the hub is the middle one.
+        assert.equal(lay.plotRows, 3);
+        assert.deepEqual([...new Set(lay.villages.map(v => v.row))].sort(), [0, 2]);
+        assert.ok(lay.tower && lay.tower.hy > lay.villages[0]!.vy * 16 && lay.tower.hy < lay.villages.at(-1)!.vy * 16);
+        assert.equal(lay.villages.length, 6);
+    });
+
+    it('puts the acc island east of the land, with a booth per issue on acceptance', () => {
+        const plain = layoutWorld(world([issue('CAM-1')]));
+        assert.deepEqual(plain.booths, []);
+        const acc = {
+            ok: true,
+            error: null,
+            booths: [
+                {
+                    key: 'CAM-1',
+                    title: 'One',
+                    stage: 'acc' as const,
+                    apps: [{ app: 'Website', url: null, deployedAt: 1, health: 'unknown' as const, status: null }],
+                },
+                {
+                    key: 'CAM-2',
+                    title: 'Two',
+                    stage: 'review' as const,
+                    apps: [{ app: 'CAT', url: null, deployedAt: 2, health: 'broken' as const, status: 500 }],
+                },
+            ],
+            storm: false,
+            consumers: 2,
+            redis: null,
+            lastDeployAt: 2,
+            vpn: { up: true, via: 'utun5' },
+        };
+        const lay = layoutWorld({ ...world([issue('CAM-1')]), acc });
+        assert.equal(lay.booths.length, 2);
+        assert.ok(lay.booths.every(b => b.hx > Math.max(...lay.villages.map(v => v.vx)) * 16));
+        assert.deepEqual(lay.accApps, ['CAT', 'Website']);
+    });
+
+    it('puts decorations around the square, off the cobbles, and shows the newest when they do not fit', () => {
+        const merged = Array.from({ length: 200 }, (_, i) => ({
+            key: `CAM-${i + 1}`,
+            title: `Issue ${i + 1}`,
+            url: 'u',
+            doneAt: new Date(Date.UTC(2026, 11, 2) + i * 3600000).toISOString(),
+        }));
+        const lay = layoutWorld({ ...world([issue('CAM-1')]), decorations: merged, generatedAt: Date.parse('2027-01-15T12:00:00Z') });
+        const tower = lay.tower!;
+        assert.ok(lay.decorations.length > 20);
+        assert.equal(lay.decorations.length + lay.hiddenDecorations, 200);
+        assert.equal(lay.decorations.at(-1)?.key, 'CAM-200');
+        const spots = new Set(lay.decorations.map(d => `${d.hx},${d.hy}`));
+        assert.equal(spots.size, lay.decorations.length);
+        // None stands on the tower.
+        assert.ok(
+            lay.decorations.every(d => d.hx + 16 <= tower.hx || d.hx >= tower.hx + 32 || d.hy + 16 <= tower.hy || d.hy >= tower.hy + 66),
+        );
+    });
+
+    it('shows only the decorations of this season, of its kinds, and stores the rest', () => {
+        const pr = (num: number, doneAt: string) => ({ key: `CAM-${num}`, title: 't', url: 'u', doneAt });
+        const lay = layoutWorld({
+            ...world([issue('CAM-1')]),
+            decorations: [
+                pr(1, '2026-10-20T10:00:00Z'),
+                pr(2, '2026-11-30T22:00:00Z'),
+                pr(3, '2026-12-01T09:00:00Z'),
+                pr(4, '2027-01-02T09:00:00Z'),
+            ],
+            generatedAt: Date.parse('2027-01-15T12:00:00Z'),
+        });
+        assert.equal(lay.season, 'winter');
+        assert.deepEqual(
+            lay.decorations.map(d => d.key),
+            ['CAM-3', 'CAM-4'],
+        );
+        assert.equal(lay.storedDecorations, 2);
+        assert.equal(lay.hiddenDecorations, 0);
+        assert.ok(lay.decorations.every(d => DECORATION_LOOKS.winter.includes(d.look)));
+    });
+
+    it('sends reviewers to your house: asked ones, and ones that reviewed in the last two days', () => {
+        const now = Date.parse('2026-12-01T12:00:00Z');
+        const lay = layoutWorld({
+            ...world(
+                [issue('CAM-4')],
+                [
+                    pr(1, {
+                        key: 'CAM-4',
+                        place: 'house',
+                        reviewers: [
+                            { login: 'alex', name: 'Alex', state: 'requested', at: null },
+                            { login: 'sam', name: 'Sam', state: 'approved', at: '2026-12-01T09:00:00Z' },
+                            { login: 'old', name: 'Old', state: 'approved', at: '2026-11-01T09:00:00Z' },
+                        ],
+                    }),
+                    pr(2, {
+                        key: 'CAM-4',
+                        place: 'house',
+                        reviewers: [{ login: 'sam', name: 'Sam', state: 'commented', at: '2026-12-01T10:00:00Z' }],
+                    }),
+                ],
+            ),
+            generatedAt: now,
+        });
+        assert.deepEqual(
+            lay.visitors.map(v => [v.login, v.state, v.pr.num]),
+            [
+                ['alex', 'requested', 1],
+                ['sam', 'commented', 2],
+            ],
+        );
+        assert.ok(lay.visitors.every(v => v.hy === lay.houses[0]!.hy + 46));
+    });
+
+    it('puts the library and the museum on the square, with no decoration on them', () => {
+        const merged = Array.from({ length: 60 }, (_, i) => ({
+            key: `CAM-${i}`,
+            title: 't',
+            url: 'u',
+            doneAt: '2026-12-02T00:00:00Z',
+        }));
+        const lay = layoutWorld({ ...world([issue('CAM-1')]), decorations: merged, generatedAt: Date.parse('2026-12-03T00:00:00Z') });
+        const lib = lay.library!;
+        assert.ok(lib);
+        assert.ok(lay.decorations.every(d => d.hx + 16 <= lib.hx || d.hx >= lib.hx + 48 || d.hy + 16 <= lib.hy || d.hy >= lib.hy + 48));
+        const museum = lay.museum!;
+        assert.ok(museum);
+        assert.ok(museum.hx > lib.hx + 48);
+        assert.ok(
+            lay.decorations.every(
+                d => d.hx + 16 <= museum.hx || d.hx >= museum.hx + 48 || d.hy + 16 <= museum.hy || d.hy >= museum.hy + 48,
+            ),
+        );
+    });
+});

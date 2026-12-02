@@ -1,0 +1,131 @@
+# Ticket Village
+
+A cozy pixel village on top of Jira, GitHub and your Claude Code sessions.
+
+- **Houses** are the Jira issues in your open sprint. The building shows the type (story house, bug with a leaky roof, spike tent), the build stage follows the lanes of your sprint board: To do, In progress, Review, Testing, Staging (wrapped like a present, waiting for the release) and Done.
+- **Villages** are people. Yours comes first (up to three plots), then one per colleague with their open work (Staging and Done stay out), and **Up for grabs** for issues without an owner. The map grows with the team; its middle row holds the review pen, the village square and your yard, and what is left of the last row grows into woods.
+- **Pets** next to a house are your open PRs for that issue (dog, cat or rabbit per repository). Their mood is the PR state: hungry for review, sick when CI fails, restless on a merge conflict, chatty when changes are requested, asleep when approved.
+- **Farm animals** in the review pen are other people's PRs waiting for your review.
+- **Your yard** holds your merged PRs and open PRs that have no house on the map.
+- **Your private village** holds your private projects (side projects without issues), each as its own building: a windmill, workshop, treehouse, Victorian house or Gothic chapel. Helpers working in a project's folder go there, and the project's PRs are pets next to it.
+- **The acc island** lies east of the village across the sea: a booth for each of your issues with a feature environment on acceptance, with a pennant per app. The boat lies at the island for ten minutes after one of your deploys, and a rainbow stays for an hour. A booth smokes when one of its environments answers with a server error (checked in the background), and a storm means Redis on acceptance is nearly full; a tester walks past your booths in Testing. The lighthouse on its rock by the village pier burns while the VPN to acceptance is on; when it is off the lamp goes dark, mist hides the island and the bar says so. See `ACC_*` in `.env.example`.
+- **Reviewers visit** your houses: someone asked to review one of your PRs waits at the door with an hourglass, and someone who reviewed it in the last two days stands there with a sign (approved, changes asked or commented). Click one to open the PR, which lists all its reviewers.
+- **The library** on the village square holds what Claude Code remembers: a shelf per project, a book per memory note (from `~/.claude/projects/*/memory`). Open a book to read it, or give it to a helper at work, who is then asked to read it (the prompt is `book` in `tasks.json`).
+- **Mailboxes** stand in front of your houses. The red flag goes up when someone commented on the issue in Jira after your own last comment (in the last two weeks) and you did not open the house since. At a colleague's house a mailbox only appears when a comment mentions you. The letters show in the house's details, linked to the comment in Jira.
+- **Decorations** around the village square: every issue of yours that goes to done earns one of the eight kinds of its season: tulips, a bunny or a beehive in spring; sunflowers, an ice cream cart or a fountain in summer; pumpkins, a scarecrow or a squirrel in autumn; a snowman, an igloo or a gingerbread house in winter, and more. Done issues count rather than merged pull requests, so research without a pull request earns one too. At the change of season the square is cleared and the season becomes a crystal in the **crystal museum** across from the library: one per season, a real mineral (rose quartz in spring, citrine in summer, imperial topaz in autumn, aquamarine in winter) that grows into a cluster the more issues you finished (sizes at 1, 15, 30, 50 and 75: about six sprints in a season). The newest three stand in its showcases; click the museum to walk in: a hall with every crystal and this season's growing one, and a crystal shows the issues that made it grow. All done issues stay remembered in `state/done-issues.json`. Click one to see which issue it stands for.
+- **The generator house** below the library, with `DOCKER_ENVS` in `.env`: one lamp per docker environment of your projects, green when every container runs. Its button "Wake up the village" restarts them one at a time in the order of `.env` (`docker compose stop` and `up -d` in each folder), and starts Docker Desktop first when it is off; each environment also has its own restart. When one is down the bar says so.
+- **The clock tower** on the village square is your stand-up: what moved on the board since the previous workday, your merged and new PRs and where helpers worked; what is on today; and which PRs are stuck. One button copies it for the team chat. With `STANDUP_TIME` in `.env` its bell rings from a quarter before the stand-up until you open it.
+- **Lamp posts** show your Claude sessions: off when no helper is there, on while a helper works, blinking orange when a helper waits for you.
+
+The village follows the clock and the calendar: day from 08:00 to 18:00 with twilight around it, and a season by the month (fresh green and blossom in spring, golden grass and orange trees in autumn, snow on the ground, the trees and the roofs in winter). Add `?season=autumn` (or `spring`, `summer`, `winter`) to the address to see another season.
+
+The browser tab tells you too: the house in its icon gets an orange lamp when a helper waits for you (and the title shows how many), a gold one when the stand-up bell rings and a red one when new mail lies in a mailbox.
+
+It is a thin layer: it reads, links out and starts helpers. Merging, approving and commenting stay with you.
+
+### What a helper can do
+
+The buttons come from `tasks.json`: pick an issue up, write test cases, find the cause of a bug, and for PRs fix CI, resolve a conflict, work on review comments or prepare a review. The prompts are plain text with `{key}`, `{title}`, `{url}`, `{num}`, `{repo}` and, for a book from the library, `{path}`. Copy the file to `tasks.local.json` (git-ignored) to make them your own. Tick "New helpers get their own worktree" to start the helper with `claude -w`, so helpers do not get in each other's way in one checkout.
+
+### Private projects
+
+Copy `projects.example.json` to `projects.json` (git-ignored) and list your side projects: a name, the folder, optionally the GitHub repository, a building (`windmill`, `workshop`, `treehouse`, `victorian`, `chapel`), a pet for its PRs and who you share it with. They get a village of their own. Click a building to tell a helper in your own words what to do; a new helper starts in the project's folder. Any Claude session running in that folder shows up there by itself, and "Belongs to" moves a helper to a project by hand. Changes to `projects.json` show on the next refresh.
+
+## Run it
+
+Requires Node 22 or newer, the GitHub CLI (`gh auth login` once), tmux (`brew install tmux`) and Python 3.
+
+```bash
+npm install            # build and lint tooling only; nothing from npm runs at runtime
+cp .env.example .env   # then fill it in, see below
+npm start              # builds, then serves http://localhost:4747
+npm run dev            # builds in watch mode and restarts the server when its code or .env changes
+```
+
+| Script                            | What it does                                                     |
+| --------------------------------- | ---------------------------------------------------------------- |
+| `npm run build`                   | Compiles `contract/`, `src/` and `client/` with `tsc` to `dist/` |
+| `npm test`                        | Builds and runs the tests with `node:test`                       |
+| `npm run lint`                    | ESLint                                                           |
+| `npm run format` / `format:check` | Prettier                                                         |
+| `npm run agent:install`           | macOS: runs the village as a LaunchAgent (see below)             |
+| `npm run agent:restart`           | Builds and restarts the LaunchAgent, after a pull or a change    |
+| `npm run agent:status`            | Whether the LaunchAgent runs, and where its log is               |
+| `npm run agent:uninstall`         | Stops the LaunchAgent and removes it                             |
+
+On macOS the village can run as a LaunchAgent (`~/Library/LaunchAgents/local.ticket-village.plist`): it starts when you log in and comes back after a crash, so the generator house can wake up Docker right after a reboot. It runs the built server with the PATH you had when you installed it (for tmux, claude, gh, docker and ssh) and logs to `state/server.log`. Stop a village you started yourself first; helpers keep running in tmux through every restart. After a pull, `npm run agent:restart`.
+| `npm run check` | Lint, format check and tests, as CI does |
+| `npm run clean` | Removes `dist/`, for example after files were moved or deleted |
+
+### Jira
+
+Create an API token at https://id.atlassian.com/manage-profile/security/api-tokens and put it in `.env` with your Jira site and e-mail address. `.env` is git-ignored.
+
+By default "your issues" are the ones assigned to you in an open sprint, the same set as your sprint board. Change `JIRA_JQL` to taste, or limit the sprint to some projects with `JIRA_PROJECTS`. Status names are matched to board lanes with `JIRA_REVIEW_STATUSES`, `JIRA_ACC_STATUSES` (Testing), `JIRA_STAGING_STATUSES` and `JIRA_DONE_STATUSES`; see `.env.example`.
+
+### GitHub
+
+List the repositories in `GITHUB_REPOS` as `owner/repo:pet/farm-animal`. Available pairs: `dog/sheep`, `cat/cow`, `rabbit/chicken`.
+
+### Claude Code helpers
+
+A small hook keeps one status file per Claude Code session in `state/sessions/`. Add it to `~/.claude/settings.json` (replace the path if the project lives elsewhere):
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node ~/Projects/ticket-village/hooks/session-status.js", "timeout": 5 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node ~/Projects/ticket-village/hooks/session-status.js", "timeout": 5 }] }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [{ "type": "command", "command": "node ~/Projects/ticket-village/hooks/session-status.js", "timeout": 5 }]
+      }
+    ],
+    "Notification": [
+      { "hooks": [{ "type": "command", "command": "node ~/Projects/ticket-village/hooks/session-status.js", "timeout": 5 }] }
+    ],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node ~/Projects/ticket-village/hooks/session-status.js", "timeout": 5 }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "node ~/Projects/ticket-village/hooks/session-status.js", "timeout": 5 }] }]
+  }
+}
+```
+
+### Helpers in the village
+
+"Pick it up" on one of your houses starts `claude "Pak CAM-1234 op"` in a terminal under the map, in `TERMINAL_CWD` (`CLAUDE_BIN` and `TMUX_BIN` point to other binaries if needed). Every helper runs in its own tmux session on the village's own tmux server (`tmux -L village`, settings in `resources/tmux.conf`), so it keeps running when you stop or restart the server; the village attaches again when it comes back. Requires tmux (`brew install tmux`). The page talks to it through a small Python pseudo-terminal bridge (`resources/pty-bridge.py`) and xterm.js.
+
+- The × on a tab ends the helper for real; "Continue last helper" picks it up again later.
+- Look at a helper from your own terminal with `tmux -L village attach -t village-cam-1234-…` (`tmux -L village ls` lists them).
+- The mouse wheel scrolls through tmux's history; hold Shift to select text.
+- Type `/desktop` in the terminal to move a session to the Claude desktop app.
+
+Sessions you start in the desktop app show up too, but cannot be pulled into the village terminal while they run; "Switch to the Claude app" brings the app to the front instead.
+
+A session finds its house through the issue key in your first message, or else the one in the branch name (`feature/CAM-1234`). Sessions without a key wait at the crossroads. The hook always exits 0, so it never blocks Claude.
+
+## How it is built
+
+Ticket Village is built hexagonally, with DDD bounded contexts for work items, pull requests and helpers. [`docs/architecture.md`](docs/architecture.md) describes how, and [`docs/adr/`](docs/adr/) records the decisions behind it. In short:
+
+```
+contract/                 API types shared by server and client
+src/shared-kernel/        IssueKey, ProjectId, Clock
+src/work/                 Jira issues as work items (domain, application, infrastructure)
+src/review/               pull requests through the gh CLI
+src/helpers/              Claude Code sessions, task routing, tmux terminals, the desktop app
+src/projects/             your private projects from projects.json
+src/acceptance/           feature environments and weather on acceptance, read over ssh
+src/library/              Claude Code's memory notes as books
+src/village/              the read model the page draws
+src/interfaces/           HTTP routes and the hook input
+src/bootstrap/            config, composition root, server and hook entry points
+client/                   the page: API client, state, layout, rendering, modal, terminal dock
+resources/                pty-bridge.py, tmux.conf
+hooks/session-status.js   stable entry for ~/.claude/settings.json, loads the built hook
+public/                   index.html and style.css
+```

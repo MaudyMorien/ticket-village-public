@@ -1,0 +1,11 @@
+.env
+state/
+.DS_Store
+node_modules/
+tasks.local.json
+.idea/
+dist/
+projects.json
+
+# Third-party art: its licence does not allow redistributing the files, so they stay out of git.
+assets/

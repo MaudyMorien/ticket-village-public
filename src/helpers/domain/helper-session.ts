@@ -1,0 +1,169 @@
+import { findIssueKey, type IssueKey } from '../../shared-kernel/issue-key.js';
+import type { ProjectId } from '../../shared-kernel/project-id.js';
+import { findPullRequest, type PullRequestRef } from '../../shared-kernel/pull-request-ref.js';
+
+export type HelperState = 'idle' | 'working' | 'waiting' | 'ended';
+
+/** Where a helper's issue key came from. `manual`: you chose the key or project in the village; it wins over everything. */
+export type KeySource = 'prompt' | 'branch' | 'manual' | null;
+
+/** A Claude Code session working on a work item or a private project. Shown as a helper walking to the house. */
+export interface HelperSession {
+    id: string;
+    state: HelperState;
+    key: IssueKey | null;
+    keySource: KeySource;
+    /** The private project it works on; when set, the helper lives there, whatever the key says. */
+    project: ProjectId | null;
+    /** The pull request it works on, from a link in its first message: the helper then stands by that animal. */
+    pr?: PullRequestRef | null;
+    /** Set when the village started this session in one of its terminals. */
+    terminalId: string | null;
+    /** Claude Code's process; when it is gone, so is the session, even without an end event. */
+    pid?: number | null;
+    cwd: string;
+    branch: string;
+    firstPrompt: string;
+    lastPrompt: string;
+    lastMessage: string;
+    waitingReason: string;
+    updatedAt: number;
+    endedAt?: number;
+}
+
+/** The Claude Code events the hook reports. */
+export type HookEvent = 'SessionStart' | 'UserPromptSubmit' | 'PostToolUse' | 'Notification' | 'Stop' | 'SessionEnd';
+
+/** What happened, with what the hook could gather for it. */
+export interface Happening {
+    event: HookEvent | string;
+    cwd: string;
+    branch: string;
+    prompt: string;
+    /** The notification text, for Notification. */
+    message: string;
+    /** Claude's last message, for Stop and Notification. */
+    lastMessage: string;
+    terminalId: string | null;
+    pid?: number | null;
+    /** The private project whose folder the session runs in. */
+    project: ProjectId | null;
+    now: number;
+}
+
+const STATE: Partial<Record<string, HelperState>> = {
+    SessionStart: 'idle',
+    UserPromptSubmit: 'working',
+    PostToolUse: 'working',
+};
+const TEXT = 160;
+
+/** Claude Code's reminder after a minute of quiet: it says nothing new, the helper waits only if it already did. */
+const IDLE_REMINDER = /waiting for your input/i;
+
+/** Whether Claude ends its turn with a question: only then does it wait for you. */
+export function asksSomething(message: string): boolean {
+    const paragraphs = message
+        .split(/\n\s*\n/)
+        .map(p => p.trim())
+        .filter(Boolean);
+    return /\?/.test(paragraphs.at(-1) ?? '');
+}
+
+/**
+ * The state after an event. A finished turn waits for you only when it ends with a question; a notification
+ * does when it asks for something (a permission), not when it is the reminder that nothing happened.
+ */
+function stateAfter(event: string, previous: HelperState | undefined, happening: Happening): HelperState {
+    if (event === 'Stop') return asksSomething(happening.lastMessage) ? 'waiting' : 'idle';
+    if (event === 'Notification') return IDLE_REMINDER.test(happening.message) ? (previous ?? 'idle') : 'waiting';
+    return STATE[event] ?? previous ?? 'idle';
+}
+
+/**
+ * Which issue a session belongs to. A link you made in the village always wins. Otherwise the key from
+ * your first message wins ("Pak CAM-1234 op"): in a shared checkout the branch can belong to another
+ * issue. A session about a pull request belongs to that pull request, not to the branch it happens to
+ * sit on. Without either, the branch name decides and may still change.
+ */
+export function linkIssue(
+    previous: Pick<HelperSession, 'key' | 'keySource' | 'firstPrompt'> | null,
+    prompt: string,
+    branch: string,
+    pr: PullRequestRef | null = null,
+): Pick<HelperSession, 'key' | 'keySource'> {
+    const key = previous?.key ?? null;
+    const keySource = previous?.keySource ?? null;
+    if (keySource === 'manual') {
+        return { key, keySource };
+    }
+    const promptKey = findIssueKey(prompt);
+    if (promptKey && !previous?.firstPrompt) {
+        return { key: promptKey, keySource: 'prompt' };
+    }
+    if (keySource === 'prompt') {
+        return { key, keySource };
+    }
+    if (pr) {
+        return { key: null, keySource: null };
+    }
+    const branchKey = findIssueKey(branch);
+    if (branchKey) {
+        return { key: branchKey, keySource: 'branch' };
+    }
+    if (!key && promptKey) {
+        return { key: promptKey, keySource: 'prompt' };
+    }
+    return { key, keySource };
+}
+
+/** The session after one hook event: the helper state machine. */
+export function nextSession(id: string, previous: Partial<HelperSession>, happening: Happening): HelperSession {
+    const { event } = happening;
+    // From the first message; a session recorded before pull requests were read gets it from there too.
+    const pr = previous.pr ?? findPullRequest(previous.firstPrompt || happening.prompt);
+    const link = linkIssue(
+        { key: previous.key ?? null, keySource: previous.keySource ?? null, firstPrompt: previous.firstPrompt ?? '' },
+        happening.prompt,
+        happening.branch,
+        pr,
+    );
+    // A project you chose stays; otherwise the folder the session runs in decides.
+    const project = link.keySource === 'manual' ? (previous.project ?? null) : happening.project;
+    const asksForYou = event === 'Stop' || event === 'Notification';
+    const state = stateAfter(event, previous.state, happening);
+    return {
+        id,
+        state,
+        ...link,
+        project,
+        pr,
+        terminalId: happening.terminalId ?? previous.terminalId ?? null,
+        pid: happening.pid ?? previous.pid ?? null,
+        cwd: happening.cwd,
+        branch: happening.branch,
+        firstPrompt: previous.firstPrompt || happening.prompt.slice(0, TEXT),
+        lastPrompt: happening.prompt ? happening.prompt.slice(0, TEXT) : (previous.lastPrompt ?? ''),
+        lastMessage: asksForYou
+            ? happening.lastMessage || previous.lastMessage || ''
+            : event === 'UserPromptSubmit'
+              ? ''
+              : (previous.lastMessage ?? ''),
+        waitingReason:
+            state !== 'waiting'
+                ? ''
+                : event === 'Notification'
+                  ? happening.message.slice(0, TEXT)
+                  : event === 'Stop'
+                    ? 'Finished its turn with a question for you.'
+                    : (previous.waitingReason ?? ''),
+        updatedAt: happening.now,
+    };
+}
+
+/** A session that ended, kept so the village can offer to continue it. */
+export const ended = (session: HelperSession, at: number): HelperSession => ({
+    ...session,
+    state: 'ended',
+    endedAt: session.endedAt || at,
+});

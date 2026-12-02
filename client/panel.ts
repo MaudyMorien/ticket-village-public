@@ -1,0 +1,628 @@
+// HTML for the details modal. All text from Jira, GitHub and sessions goes through esc().
+import type {
+    BookInfo,
+    BookResponse,
+    DockerEnvironmentStatus,
+    GeneratorStatus,
+    LibraryResponse,
+    Reviewer,
+    AccApp,
+    AccIsland,
+    Building,
+    IssueType,
+    Letter,
+    Mood,
+    Session,
+    Stage,
+    Standup,
+    StandupItem,
+    Tasks,
+    TerminalInfo,
+    World,
+} from '../contract/index.js';
+import type { Animal, Booth, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
+import { type Crystal, CRYSTAL_STEPS, crystalSize, DECORATION_NAMES, MINERALS, toNextSize } from './decorations.js';
+import { appColor, crystalImage, ENV_COLORS } from './sprites.js';
+import { STAGE_COLOR } from './sprites.js';
+import type { Helper } from './state.js';
+
+const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g, ch => ENTITIES[ch] ?? ch);
+
+// The lanes of the sprint board, in order.
+export const STAGES: [Stage, string][] = [
+    ['todo', 'To do'],
+    ['progress', 'In progress'],
+    ['review', 'Review'],
+    ['acc', 'Testing'],
+    ['staging', 'Staging'],
+    ['done', 'Done'],
+];
+export const TYPES: Record<IssueType, string> = { story: 'Story', bug: 'Bug', spike: 'Spike' };
+export const MOODS: Record<Mood, { label: string; color: string }> = {
+    hungry: { label: 'Waiting for review', color: '#d9962b' },
+    sick: { label: 'CI is failing', color: '#c2412b' },
+    restless: { label: 'Merge conflict', color: '#e08a1e' },
+    chatty: { label: 'Changes requested', color: '#8a6fd1' },
+    asleep: { label: 'Approved, ready to merge', color: '#4b9a46' },
+    merged: { label: 'Merged', color: '#3d86c6' },
+};
+
+const pip = (color: string): string => `<span class="pip" style="--mc:${color}"></span>`;
+const avatar = (person: Resident): string => `<span class="ava2" style="--c:${person.color}">${esc(person.ini)}</span>${esc(person.name)}`;
+const link = (href: string | null, label: string, primary = false): string =>
+    href ? `<a class="btn${primary ? ' primary' : ''}" href="${esc(href)}" target="_blank" rel="noopener">${label}</a>` : '';
+const button = (act: string, label: string, primary = false, data = ''): string =>
+    `<button class="btn${primary ? ' primary' : ''}" type="button" data-act="${act}"${data}>${label}</button>`;
+const ago = (ms: number): string => {
+    const minutes = Math.round((Date.now() - ms) / 60000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${minutes} min ago`;
+    if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h ago`;
+    return `${Math.round(minutes / (24 * 60))} days ago`;
+};
+
+export function prMoodLabel(pr: Pick<Animal, 'draft' | 'mood'>): string {
+    if (pr.draft && pr.mood !== 'merged') return 'Draft';
+    return MOODS[pr.mood].label;
+}
+
+/** Where you can move a helper to: your issues and your private projects. */
+export interface LinkChoices {
+    issues: { key: string; title: string }[];
+    projects: { id: string; name: string }[];
+}
+/** The value of a project in the "Belongs to" list; an issue's value is its key. */
+export const PROJECT_VALUE = 'project:';
+
+// Your issues and projects, plus the issue it is on now if that is someone else's.
+function linkChoice(s: Session, choices: LinkChoices): string {
+    const { issues, projects } = choices;
+    const options = issues.some(i => i.key === s.key) || !s.key || s.project ? issues : [{ key: s.key, title: '' }, ...issues];
+    const issueOptions = options
+        .map(
+            i =>
+                `<option value="${esc(i.key)}"${!s.project && i.key === s.key ? ' selected' : ''}>${esc(i.key)} ${esc(i.title.slice(0, 50))}</option>`,
+        )
+        .join('');
+    const projectOptions = projects
+        .map(p => `<option value="${PROJECT_VALUE}${esc(p.id)}"${p.id === s.project ? ' selected' : ''}>${esc(p.name)}</option>`)
+        .join('');
+    return `<label class="field">Belongs to
+        <select data-relink="${esc(s.id)}">
+            <option value=""${s.key || s.project ? '' : ' selected'}>Nothing</option>
+            ${projectOptions ? `<optgroup label="Private projects">${projectOptions}</optgroup>` : ''}
+            ${issueOptions ? `<optgroup label="Your issues">${issueOptions}</optgroup>` : ''}
+        </select>
+    </label>`;
+}
+
+const NO_CHOICES: LinkChoices = { issues: [], projects: [] };
+
+/**
+ * A helper at work. When it runs in one of the village's terminals, the button opens that terminal,
+ * whatever the terminal was started for; otherwise it brings the Claude app to the front.
+ */
+function sessionBox(helper: Helper, liveTerminals: TerminalInfo[] = [], choices: LinkChoices = NO_CHOICES): string {
+    const s = helper.session;
+    const waiting = s.state === 'waiting';
+    const own = s.terminalId ? liveTerminals.find(t => t.id === s.terminalId) : undefined;
+    return `<div class="session ${waiting ? 'waiting' : 'working'}">
+        <span class="pip-dot"></span>
+        <div>
+            <b>${waiting ? 'A helper is waiting for you' : 'A helper is at work'}</b>
+            ${waiting && s.waitingReason && !s.waitingReason.startsWith('Finished') ? `<p>${esc(s.waitingReason)}</p>` : ''}
+            ${waiting && s.lastMessage ? `<p class="section-title">The helper says</p><div class="say">${esc(s.lastMessage)}</div>` : ''}
+            ${s.firstPrompt ? `<p class="muted">Find it in the app as the session that started with <q>${esc(s.firstPrompt)}</q></p>` : ''}
+            <p class="muted mono">${esc(s.branch || s.cwd)} · ${ago(s.updatedAt)}</p>
+            ${linkChoice(s, choices)}
+            <div class="actions">${
+                own
+                    ? button('open-term', 'Open terminal', waiting, ` data-id="${esc(own.id)}"`)
+                    : button('open-session', 'Switch to the Claude app', waiting, ` data-id="${esc(s.id)}"`)
+            }</div>
+        </div>
+    </div>`;
+}
+
+// A PR task button: sends a helper with the prompt from tasks.json for this situation.
+const prTask = (pr: Animal, taskId: Mood | 'review', tasks: Tasks | null, primary = true): string => {
+    const task = tasks?.pr?.[taskId];
+    return task
+        ? button('pr-task', esc(task.label), primary, ` data-task="${taskId}" data-repo="${esc(pr.repo)}" data-num="${pr.num}"`)
+        : '';
+};
+
+const REVIEW_WORDS: Record<Reviewer['state'], string> = {
+    requested: 'asked, not reviewed yet',
+    approved: 'approved',
+    changesRequested: 'asked for changes',
+    commented: 'commented',
+};
+
+/** Who reviews a pull request of yours, and what they made of it. */
+const reviewerList = (pr: Animal): string =>
+    pr.reviewers.length
+        ? `<p class="muted">${pr.reviewers
+              .map(r => `<b>${esc(r.name)}</b> ${REVIEW_WORDS[r.state]}${r.at ? ` ${ago(Date.parse(r.at))}` : ''}`)
+              .join(' · ')}</p>`
+        : '';
+
+function prCard(pr: Animal, ctx: PanelContext): string {
+    const color = pr.draft ? '#8e9886' : MOODS[pr.mood].color;
+    return `<div class="box">
+        <p class="section-title">Pull request</p>
+        <div class="prhead">${pip(color)}<b>${esc(pr.short)} #${pr.num}</b><span class="muted">${esc(prMoodLabel(pr))}</span></div>
+        <p class="prtitle">${esc(pr.title)}</p>
+        ${reviewerList(pr)}
+        ${pr.idleDays >= 3 && pr.mood !== 'asleep' ? `<p class="hint">Untouched for ${pr.idleDays} days.</p>` : ''}
+        <div class="actions">
+            ${pr.draft ? '' : prTask(pr, pr.mood, ctx.tasks)}
+            ${link(pr.url, 'Open PR')}
+            ${pr.mood === 'asleep' ? '<span class="hint">Merging stays with you.</span>' : ''}
+        </div>
+    </div>`;
+}
+
+export interface PanelContext {
+    people: People;
+    site: string | null;
+    tasks: Tasks | null;
+    worktree: boolean;
+}
+
+export interface IssueContext extends PanelContext {
+    choices: LinkChoices;
+    helpers: Helper[];
+    terminals: TerminalInfo[];
+    /** Ended helpers for this issue, latest first. */
+    history: Session[];
+    prs: Animal[];
+    /** Ids of the letters that were new when you opened the house. */
+    freshMail?: string[];
+    /** All running village terminals, to find the one each helper runs in. */
+    liveTerminals?: TerminalInfo[];
+}
+
+/** The mailbox: comments by others since your own last one, linked to the comment in Jira. */
+function mailBox(it: House, site: string | null, fresh: string[]): string {
+    if (!it.mail.length) return '';
+    const letter = (l: Letter): string => {
+        const url = site ? `${site}/browse/${encodeURIComponent(it.key)}?focusedCommentId=${encodeURIComponent(l.id)}` : null;
+        const when = ago(Date.parse(l.at));
+        return `<div class="letter${fresh.includes(l.id) ? ' new' : ''}">
+            <p class="muted"><b>${esc(l.author)}</b> · ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${when}</a>` : when}${l.mentionsYou ? ' · mentions you' : ''}${fresh.includes(l.id) ? ' <span class="new-tag">new</span>' : ''}</p>
+            <div class="say">${esc(l.text)}</div>
+        </div>`;
+    };
+    return `<div class="box">
+        <p class="section-title">Mail: waiting for your answer</p>
+        ${it.mail.map(letter).join('')}
+    </div>`;
+}
+
+export function issuePanel(it: House, ctx: IssueContext): string {
+    const person = it.owner ? ctx.people[it.owner] : null;
+    const index = Math.max(
+        0,
+        STAGES.findIndex(([key]) => key === it.status),
+    );
+    const jiraUrl = ctx.site ? `${ctx.site}/browse/${encodeURIComponent(it.key)}` : null;
+    // Your house with no helper and no terminal: offer to continue the last one or send a new one.
+    const free = it.owner === 'me' && !ctx.helpers.length && !ctx.terminals.length;
+    const busy = ctx.helpers.length > 0 || ctx.terminals.length > 0;
+    const last = (ctx.history || [])[0] || null;
+    const tasks = (ctx.tasks?.issue || []).filter(task => !task.types || task.types.includes(it.type));
+    return `
+        <div class="p-head"><span>${esc(it.key)}</span><span class="type t-${it.type}">${TYPES[it.type]}</span></div>
+        <div class="p-body">
+            <h2>${esc(it.title)}</h2>
+            <dl class="meta">
+                <dt>Epic</dt><dd>${it.epic ? `${esc(it.epic.name)} <span class="muted">${esc(it.epic.key)}</span>` : '<span class="muted">none</span>'}</dd>
+                <dt>Resident</dt><dd>${person ? avatar(person) : 'Nobody yet, plot for sale'}</dd>
+                <dt>Jira status</dt><dd>${esc(it.statusName)}</dd>
+            </dl>
+            <ol class="stages" aria-label="Build stage">
+                ${STAGES.map(([_key, label], i) => `<li class="${i < index ? 'past' : i === index ? 'now' : ''}" style="--sc:${STAGE_COLOR[it.status]}"><span class="bar"></span>${label}</li>`).join('')}
+            </ol>
+            ${ctx.helpers.map(helper => sessionBox(helper, ctx.liveTerminals ?? ctx.terminals, ctx.choices)).join('')}
+            ${mailBox(it, ctx.site, ctx.freshMail ?? [])}
+            ${ctx.prs.map(pr => prCard(pr, ctx)).join('')}
+            ${free && last ? lastHelperBox(last) : ''}
+            <div class="actions">
+                ${ctx.terminals.length && !ctx.helpers.length ? button('open-term', 'Open terminal', true, ` data-id="${esc(ctx.terminals[0].id)}"`) : ''}
+                ${free && last ? button('resume-helper', 'Continue last helper', true, ` data-id="${esc(last.id)}"`) : ''}
+                ${link(jiraUrl, 'Open in Jira')}
+                ${button('copy-key', 'Copy key')}
+            </div>
+            ${
+                it.owner === 'me' && tasks.length
+                    ? `<div class="box">
+                <p class="section-title">${busy ? 'Ask the helper to' : last ? 'Continue the last helper and' : 'Send a helper to'}</p>
+                <div class="actions">${tasks.map((task, i) => button('task', esc(task.label), i === 0 && free && !last, ` data-task="${esc(task.id)}"`)).join('')}</div>
+                ${busy || last ? `<p class="hint">Goes to the helper that already knows ${esc(it.key)}. ${button('task', 'Start a new helper instead', false, ` data-task="${esc(tasks[0].id)}" data-new="1"`)}</p>` : ''}
+                <label class="check"><input type="checkbox" id="useWorktree"${ctx.worktree ? ' checked' : ''}> New helpers get their own worktree</label>
+                <p class="hint">Helpers run in a terminal under the map. Rather use the desktop app? ${button('copy-prompt', 'Copy the prompt')}</p>
+            </div>`
+                    : ''
+            }
+        </div>`;
+}
+
+/** The last ended helper, offered to continue. */
+const lastHelperBox = (last: Session): string => `<div class="box">
+                <p class="section-title">Last helper</p>
+                <p>${last.firstPrompt ? `Started with <q>${esc(last.firstPrompt)}</q>, ` : ''}ended ${ago(last.endedAt ?? last.updatedAt)}.</p>
+                ${last.lastMessage ? `<div class="say">${esc(last.lastMessage)}</div>` : ''}
+            </div>`;
+
+export const BUILDING_NAMES: Record<Building, string> = {
+    windmill: 'Windmill',
+    workshop: 'Workshop',
+    treehouse: 'Treehouse',
+    victorian: 'Victorian house',
+    chapel: 'Gothic chapel',
+};
+
+/** A private project: no issues and no stages, so you tell the helper what to do in your own words. */
+export function projectPanel(project: ProjectHouse, ctx: IssueContext): string {
+    const busy = ctx.helpers.length > 0 || ctx.terminals.length > 0;
+    const last = busy ? null : (ctx.history[0] ?? null);
+    const repoUrl = project.repo ? `https://github.com/${project.repo}` : null;
+    return `
+        <div class="p-head"><span>${esc(project.name)}</span><span class="type t-project">Private project</span></div>
+        <div class="p-body">
+            <dl class="meta">
+                <dt>Building</dt><dd>${BUILDING_NAMES[project.building]}</dd>
+                <dt>Repository</dt><dd>${project.repo ? esc(project.repo) : '<span class="muted">none</span>'}</dd>
+                ${project.with.length ? `<dt>With</dt><dd>${esc(project.with.join(', '))}</dd>` : ''}
+            </dl>
+            ${ctx.helpers.map(helper => sessionBox(helper, ctx.liveTerminals ?? ctx.terminals, ctx.choices)).join('')}
+            ${ctx.prs.map(pr => prCard(pr, ctx)).join('')}
+            ${last ? lastHelperBox(last) : ''}
+            <div class="actions">
+                ${ctx.terminals.length && !ctx.helpers.length ? button('open-term', 'Open terminal', true, ` data-id="${esc(ctx.terminals[0].id)}"`) : ''}
+                ${last ? button('resume-helper', 'Continue last helper', !busy, ` data-id="${esc(last.id)}"`) : ''}
+                ${link(repoUrl, 'Open on GitHub')}
+            </div>
+            <div class="box">
+                <p class="section-title">${busy ? 'Ask the helper to' : last ? 'Continue the last helper and' : 'Send a helper to'}</p>
+                <textarea id="projectPrompt" class="prompt" rows="3" placeholder="What should the helper do in ${esc(project.name)}?"></textarea>
+                <div class="actions">
+                    ${button('project-task', 'Send', true)}
+                    ${busy || last ? button('project-task', 'Start a new helper instead', false, ' data-new="1"') : ''}
+                </div>
+                <label class="check"><input type="checkbox" id="useWorktree"${ctx.worktree ? ' checked' : ''}> New helpers get their own worktree</label>
+                <p class="hint">Helpers start in the project's folder and run in a terminal under the map.</p>
+            </div>
+        </div>`;
+}
+
+export interface PrContext extends PanelContext {
+    /** The helpers working on this pull request. */
+    helpers: Helper[];
+    liveTerminals: TerminalInfo[];
+    choices: LinkChoices;
+}
+
+export function prPanel(pr: Animal, ctx: PrContext): string {
+    const author = ctx.people[pr.author];
+    const color = pr.draft ? '#8e9886' : MOODS[pr.mood].color;
+    const jiraUrl = ctx.site && pr.key ? `${ctx.site}/browse/${encodeURIComponent(pr.key)}` : null;
+    return `
+        <div class="p-head"><span>${esc(pr.short)} #${pr.num}</span><span class="type t-pr">Pull request</span></div>
+        <div class="p-body">
+            <p class="prtitle big">${esc(pr.title)}</p>
+            <dl class="meta">
+                <dt>Repository</dt><dd>${esc(pr.repo)}</dd>
+                <dt>Author</dt><dd>${author ? avatar(author) : ''}</dd>
+                <dt>Issue</dt><dd>${pr.key ? esc(pr.key) : '<span class="muted">none found in the branch</span>'}</dd>
+                <dt>Status</dt><dd>${pip(color)}${esc(prMoodLabel(pr))}</dd>
+            </dl>
+            ${reviewerList(pr)}
+            <div class="actions">
+                ${pr.place === 'review' ? prTask(pr, 'review', ctx.tasks) : ''}
+                ${link(pr.url, 'Open PR', pr.place !== 'review')}
+                ${pr.place === 'house' && !pr.draft ? prTask(pr, pr.mood, ctx.tasks, false) : ''}
+                ${link(jiraUrl, 'Open in Jira')}
+            </div>
+            ${pr.place === 'review' ? '<p class="hint">A helper can prepare the review. Approving and commenting stays with you.</p>' : ''}
+            ${ctx.helpers.map(helper => sessionBox(helper, ctx.liveTerminals, ctx.choices)).join('')}
+        </div>`;
+}
+
+export function helperPanel(helper: Helper, choices: LinkChoices = NO_CHOICES, liveTerminals: TerminalInfo[] = []): string {
+    const s = helper.session;
+    return `
+        <div class="p-head"><span>Helper</span><span class="type t-helper">${s.state === 'waiting' ? 'Waiting' : 'Working'}</span></div>
+        <div class="p-body">
+            ${
+                helper.pr
+                    ? `<p class="hint">This session works on pull request ${esc(helper.pr.short)} #${helper.pr.num}, from the link in its first message; it stands beside that animal. Choose an issue or project below to move it.</p>`
+                    : '<p class="hint">This session is not linked to a house. Choose the issue or project it works on below, or start a session with the issue key in your first message.</p>'
+            }
+            ${sessionBox(helper, liveTerminals, choices)}
+            ${s.lastPrompt && s.lastPrompt !== s.firstPrompt ? `<div><p class="section-title">Your last message</p><p class="prtitle">${esc(s.lastPrompt)}</p></div>` : ''}
+        </div>`;
+}
+
+export function setupPanel(world: World | null): string {
+    const problems: string[] = [];
+    if (world && !world.jira.ok) problems.push(`<li><b>Jira</b> ${esc(world.jira.error)}</li>`);
+    if (world && !world.github.ok) problems.push(`<li><b>GitHub</b> ${esc(world.github.error)}</li>`);
+    return `
+        <div class="p-head"><span>Welcome</span><span class="type t-helper">Setup</span></div>
+        <div class="p-body">
+            ${world ? '<p>The village is empty so far.</p>' : '<p>Loading the village…</p>'}
+            ${problems.length ? `<ul class="list">${problems.join('')}</ul>` : ''}
+            <p class="hint">See the README for the .env settings and the Claude Code hooks.</p>
+        </div>`;
+}
+
+const standupSection = (title: string, items: StandupItem[]): string => `
+    <p class="section-title">${title}</p>
+    <ul class="list standup">${
+        items.length
+            ? items
+                  .map(item =>
+                      item.url
+                          ? `<li><a href="${esc(item.url)}" target="_blank" rel="noopener">${esc(item.text)}</a></li>`
+                          : `<li>${esc(item.text)}</li>`,
+                  )
+                  .join('')
+            : '<li class="muted">Nothing</li>'
+    }</ul>`;
+
+/** The clock tower: what to say in the stand-up, ready to copy. */
+export function standupPanel(standup: Standup | null, error: string | null, time: string | null): string {
+    const since = standup ? new Date(standup.since).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+    return `
+        <div class="p-head"><span>Stand-up${time ? ` at ${esc(time)}` : ''}</span><span class="type t-tower">Clock tower</span></div>
+        <div class="p-body">
+            ${
+                standup
+                    ? `<p class="muted">Since ${esc(since)}.</p>
+            ${standupSection('Yesterday', standup.yesterday)}
+            ${standupSection('Today', standup.today)}
+            ${standupSection('Blockers', standup.blockers)}
+            ${standup.errors.length ? `<p class="hint">Could not read everything: ${esc(standup.errors.join(' · '))}</p>` : ''}`
+                    : error
+                      ? `<p class="hint">Could not make the stand-up: ${esc(error)}</p>`
+                      : '<p>Ringing the bell…</p>'
+            }
+            <div class="actions">
+                ${standup ? button('copy-standup', 'Copy for the team chat', true) : ''}
+                ${button('refresh-standup', 'Refresh')}
+            </div>
+            ${time ? '' : '<p class="hint">Set STANDUP_TIME in .env (such as 09:30) and the bell rings a quarter before it.</p>'}
+        </div>`;
+}
+
+const mb = (bytes: number): string => `${Math.round(bytes / 1024 / 1024)} MB`;
+
+/** How an environment answered its last check, in words. */
+function answer(app: AccApp): string {
+    if (!app.url) return 'Not checked: no address for this app in ACC_APPS.';
+    if (app.health === 'broken') return `Gives a server error (${app.status}).`;
+    if (app.health === 'slow') return 'Did not answer within 20 seconds; often a cold start after a deploy.';
+    if (app.health === 'up') return `Answers (${app.status}).`;
+    return 'Checking…';
+}
+
+/** A booth on the acc island: where the issue runs on acceptance, and how acceptance is doing. */
+export function boothPanel(b: Booth, acc: AccIsland, apps: string[]): string {
+    const stage = STAGES.find(([key]) => key === b.stage)?.[1] ?? b.stage;
+    const weather = [
+        acc.consumers === null
+            ? 'Consumers: unknown'
+            : acc.consumers === 0
+              ? 'Consumers: none run (they are off unless you start them)'
+              : `Consumers: ${acc.consumers} running`,
+        acc.redis
+            ? `Redis: ${mb(acc.redis.used)} of ${mb(acc.redis.max)}${acc.storm ? ', nearly full: writes start to fail (storm)' : ''}`
+            : 'Redis: unknown',
+    ];
+    return `
+        <div class="p-head"><span>${esc(b.key)}</span><span class="type t-acc">On acceptance</span></div>
+        <div class="p-body">
+            <h2>${esc(b.title)}</h2>
+            <dl class="meta"><dt>Jira status</dt><dd>${esc(stage)}</dd></dl>
+            <ul class="list">${b.apps
+                .map(
+                    app =>
+                        `<li>${pip(appColor(apps, app.app))}<b>${esc(app.app)}</b> · deployed ${ago(app.deployedAt)}${
+                            app.url ? ` · <a href="${esc(app.url)}" target="_blank" rel="noopener">${esc(app.url)}</a>` : ''
+                        }<br><span class="${app.health === 'broken' ? 'err' : 'muted'}">${esc(answer(app))}</span></li>`,
+                )
+                .join('')}</ul>
+            <div class="actions">${button('show-house', 'Show the house', false, ` data-key="${esc(b.key)}"`)}</div>
+            <div class="box">
+                <p class="section-title">Weather on acc</p>
+                ${weather.map(line => `<p class="muted">${esc(line)}</p>`).join('')}
+            </div>
+        </div>`;
+}
+
+/** A decoration around the square: the done issue it stands for. */
+export function decorationPanel(d: Ornament, total: number, place: number, season: string, stored: number): string {
+    const done = new Date(d.doneAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    return `
+        <div class="p-head"><span>${esc(d.key)}</span><span class="type t-tower">Decoration</span></div>
+        <div class="p-body">
+            <p class="prtitle big">${esc(d.title)}</p>
+            <p class="muted">${DECORATION_NAMES[d.look]} for ${esc(d.key)}, done on ${esc(done)}: number ${place} of ${total} this ${season}.</p>
+            ${stored ? `<p class="muted">${stored} from earlier seasons went into storage when the season changed.</p>` : ''}
+            <div class="actions">${link(d.url, 'Open in Jira', true)}</div>
+        </div>`;
+}
+
+/** A showcase in the museum hall: a glass case on a pedestal, the crystal inside and a plaque. */
+function showcase(crystal: Crystal, growing: boolean): string {
+    const img = crystalImage(crystal);
+    const tip = `${crystal.name}: ${MINERALS[crystal.season].name}, ${crystal.count} issue${crystal.count === 1 ? '' : 's'} done${growing ? ' so far' : ''}`;
+    return `<button class="case${growing ? ' growing' : ''}" type="button" data-act="open-crystal" data-start="${crystal.start}" title="${esc(tip)}">
+            <span class="glass">${crystal.count && img ? `<img src="${img}" alt="" style="--gs:${crystalSize(crystal.count)}">` : ''}</span>
+            <span class="pedestal"></span>
+            <span class="plaque">${esc(crystal.name)}<small>${growing ? 'growing' : `${crystal.count} done`}</small></span>
+        </button>`;
+}
+
+/** The crystal museum from the inside: a hall of showcases, the oldest crystal first and this season's growing one last. */
+export function museumPanel(museum: Museum): string {
+    const cases = [...museum.crystals.map(crystal => showcase(crystal, false)), showcase(museum.growing, true)].join('');
+    return `
+        <div class="p-head"><span>Crystal museum</span><span class="type t-tower">Museum</span></div>
+        <div class="p-body">
+            <p class="muted">Every season gone by is a crystal: rose quartz for spring, citrine for summer, imperial topaz for autumn and aquamarine for winter. It grows a size at ${CRYSTAL_STEPS.slice(1).join(', ')} issues done. Click one to see what made it grow.</p>
+            <div class="hall">${cases}</div>
+        </div>`;
+}
+
+/** One crystal up close: its mineral, its size and the issues that made it grow. */
+export function crystalPanel(crystal: Crystal, growing: boolean): string {
+    const mineral = MINERALS[crystal.season];
+    const next = toNextSize(crystal.count);
+    const issues = crystal.issues
+        .slice()
+        .reverse()
+        .map(
+            d => `<li><a href="${esc(d.url)}" target="_blank" rel="noopener"><b>${esc(d.key)}</b></a> ${esc(d.title)}
+                <span class="muted">${esc(new Date(d.doneAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</span></li>`,
+        )
+        .join('');
+    const img = crystalImage(crystal);
+    return `
+        <div class="p-head"><span>${esc(crystal.name)}</span><span class="type t-tower">${esc(mineral.name)}</span></div>
+        <div class="p-body">
+            <div class="crystal-close">
+                <span class="glass big">${crystal.count && img ? `<img src="${img}" alt="">` : ''}</span>
+                <div>
+                    <h2>${esc(mineral.name)}</h2>
+                    <p><b>${crystal.count}</b> issue${crystal.count === 1 ? '' : 's'} done${growing ? ' so far this season' : ''}: size ${crystalSize(crystal.count)} of ${CRYSTAL_STEPS.length}.</p>
+                    ${next !== null ? `<p class="muted">${growing ? `${next} more and it grows a size.` : `It stopped ${next} short of the next size.`}</p>` : '<p class="muted">The biggest a crystal grows.</p>'}
+                </div>
+            </div>
+            ${issues ? `<ul class="crystal-issues">${issues}</ul>` : '<p class="hint">No issues done yet this season.</p>'}
+            <div class="actions">${button('museum-back', 'Back to the hall')}</div>
+        </div>`;
+}
+
+const KIND_COLORS: Record<BookInfo['kind'], string> = {
+    user: '#7a5fb0',
+    feedback: '#c0573e',
+    project: '#3d86c6',
+    reference: '#4b9a46',
+    other: '#8e9886',
+};
+const spine = (kind: BookInfo['kind']): string => `<span class="spine" style="--bc:${KIND_COLORS[kind]}"></span>`;
+
+const shade = (text: string): number => [...text].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+
+/**
+ * A book standing on its shelf: the title on its spine, in the colour of its kind. Every book has
+ * its own height and thickness, so a shelf looks like a shelf.
+ */
+function bookSpine(book: BookInfo): string {
+    const h = shade(book.id);
+    const height = 96 + (h % 5) * 8;
+    const width = 22 + ((h >> 3) % 3) * 4;
+    const tip = book.description ? `${book.title}: ${book.description}` : book.title;
+    return `<button class="spine-book" type="button" data-act="open-book" data-id="${esc(book.id)}" title="${esc(tip)}" style="--bc:${KIND_COLORS[book.kind]};height:${height}px;width:${width}px"><span>${esc(book.title)}</span></button>`;
+}
+
+/** The library: a shelf per project, a book per memory note. */
+const ENV_WORDS: Record<DockerEnvironmentStatus['state'], string> = {
+    up: 'running',
+    partly: 'partly running',
+    down: 'asleep',
+    waiting: 'waiting for its turn',
+    restarting: 'restarting…',
+    failed: 'the restart failed',
+};
+
+/** The generator house: the docker environments of your projects, and the button that wakes them all up. */
+export function generatorPanel(status: GeneratorStatus): string {
+    const { busy } = status;
+    const off = busy ? ' disabled' : '';
+    const engine =
+        status.engine === 'starting'
+            ? '<p class="hint">Starting Docker…</p>'
+            : status.engine === 'down'
+              ? '<p class="hint">Docker is not running. Waking up the village starts it first.</p>'
+              : '';
+    const rows = status.environments
+        .map(
+            env => `<li class="env">
+                ${pip(ENV_COLORS[env.state])}
+                <div>
+                    <b>${esc(env.name)}</b>
+                    <span class="muted">${esc(ENV_WORDS[env.state])}${env.total && env.state !== 'waiting' && env.state !== 'restarting' ? `, ${env.running} of ${env.total} containers` : ''}</span>
+                    ${env.error ? `<p class="err">${esc(env.error)}</p>` : ''}
+                </div>
+                ${button('restart-env', 'Restart', false, ` data-name="${esc(env.name)}"${off}`)}
+            </li>`,
+        )
+        .join('');
+    const first = status.environments[0]?.name;
+    return `
+        <div class="p-head"><span>Generator</span><span class="type t-tower">Docker</span></div>
+        <div class="p-body">
+            ${engine}
+            <ul class="envs">${rows}</ul>
+            <div class="actions">${button('wake-village', busy ? 'Waking up…' : 'Wake up the village', true, off)}</div>
+            <p class="hint">Restarts every environment, one at a time${first ? `, ${esc(first)} first` : ''}. The order and the folders come from DOCKER_ENVS in .env.</p>
+        </div>`;
+}
+
+export function libraryPanel(shelves: LibraryResponse['shelves'] | null, error: string | null): string {
+    const body = shelves
+        ? shelves
+              .map(
+                  (shelf, i) => `<details class="shelf"${i === 0 ? ' open' : ''}>
+            <summary><b>${esc(shelf.name)}</b> <span class="muted">${shelf.books.length} book${shelf.books.length === 1 ? '' : 's'}</span></summary>
+            <div class="bookcase">${shelf.books
+                .slice()
+                .sort((a, b) => a.title.localeCompare(b.title))
+                .map(bookSpine)
+                .join('')}</div>
+        </details>`,
+              )
+              .join('')
+        : error
+          ? `<p class="hint">Could not open the library: ${esc(error)}</p>`
+          : '<p>Dusting off the shelves…</p>';
+    return `
+        <div class="p-head"><span>Library</span><span class="type t-book">Memory</span></div>
+        <div class="p-body">
+            <p class="muted">What Claude Code remembers, per project. The colour of a spine is its kind: ${(['feedback', 'project', 'reference', 'user'] as const).map(k => `${spine(k)}${k}`).join(' ')}.</p>
+            ${body}
+        </div>`;
+}
+
+/** A book from the library, to read or to hand to a helper at work. */
+export function bookPanel(book: BookResponse, helpers: { id: string; label: string }[]): string {
+    const updated = book.updated
+        ? new Date(book.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+        : null;
+    return `
+        <div class="p-head"><span>${esc(book.shelf)}</span><span class="type t-book">${esc(book.kind)}</span></div>
+        <div class="p-body">
+            <h2>${spine(book.kind)}${esc(book.title)}</h2>
+            ${book.description ? `<p class="muted">${esc(book.description)}</p>` : ''}
+            <div class="say book-text">${esc(book.text)}</div>
+            <p class="muted mono">${esc(book.path)}${updated ? ` · ${esc(updated)}` : ''}</p>
+            <div class="box">
+                <p class="section-title">Give it to a helper</p>
+                ${
+                    helpers.length
+                        ? `<label class="field">Helper <select id="bookHelper">${helpers.map(h => `<option value="${esc(h.id)}">${esc(h.label)}</option>`).join('')}</select></label>
+                <div class="actions">${button('give-book', 'Give it', true)}</div>`
+                        : '<p class="hint">No helper is at work at a house or project right now.</p>'
+                }
+            </div>
+            <div class="actions">
+                ${button('copy-book-path', 'Copy the path')}
+                ${button('library-back', 'Back to the shelves')}
+            </div>
+        </div>`;
+}

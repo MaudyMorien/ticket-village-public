@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, request, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import type { Standup, World } from '../../../contract/index.js';
+import { DesktopAppError, HelperRequestError, type RuntimeTerminal, type TerminalConsole } from '../../helpers/application/ports.js';
+import { helperRoutes, type HelperUseCases } from './helper-routes.js';
+import { libraryRoutes } from './library-routes.js';
+import { originGuard } from './http.js';
+import { router } from './router.js';
+import { staticFiles } from './static-files.js';
+import { terminalRoutes, type TerminalUseCases } from './terminal-routes.js';
+import { villageRoutes } from './village-routes.js';
+
+const ORIGIN = 'http://village.test';
+const book = {
+    id: 'oracle/docs.md',
+    shelf: 'MTG-Oracle',
+    title: 'Docs',
+    description: 'Docs too',
+    kind: 'feedback' as const,
+    updated: null,
+};
+const terminal: RuntimeTerminal = { id: 't1', key: null, project: null, title: 'Helper', alive: true, createdAt: 0 };
+const sent: unknown[] = [];
+const written: [string, string][] = [];
+
+const helpers: HelperUseCases & TerminalUseCases = {
+    listHelpers: { execute: () => ({ running: [], history: [] }) },
+    linkHelper: {
+        execute: id => {
+            if (id !== 'known') throw new HelperRequestError('notFound', 'That session is not known to the village.');
+        },
+    },
+    sendTask: {
+        execute: async request => {
+            sent.push(request);
+            return { outcome: 'started', terminal };
+        },
+    },
+    openInDesktopApp: {
+        execute: async () => {
+            throw new DesktopAppError('requires signing in', 'claude --desktop --resume s1');
+        },
+    },
+    listTasks: { execute: async () => ({ issue: [], pr: {} }) },
+    startHelper: { execute: () => terminal },
+    continueHelper: { execute: () => terminal },
+    endHelper: { close: () => {} },
+};
+const terminals: TerminalConsole = {
+    list: () => [terminal],
+    has: id => id === 't1',
+    watch: (_id, listener) => {
+        listener.output(new TextEncoder().encode('hello'));
+        listener.exit();
+        return () => {};
+    },
+    write: (id, data) => written.push([id, data]),
+    resize: () => {},
+};
+
+let server: Server;
+let base = '';
+const dir = mkdtempSync(join(tmpdir(), 'village-http-'));
+
+before(async () => {
+    writeFileSync(join(dir, 'index.html'), '<h1>village</h1>');
+    const guard = originGuard([ORIGIN]);
+    const handle = router([
+        villageRoutes(
+            { execute: async ({ fresh }) => ({ generatedAt: fresh ? 2 : 1 }) as World },
+            { execute: async () => ({ text: 'Yesterday' }) as Standup },
+        ),
+        helperRoutes(helpers, guard),
+        libraryRoutes({
+            listShelves: {
+                execute: () => [{ name: 'MTG-Oracle', books: [{ ...book, path: '/secret/docs.md' }] }],
+            },
+            readBook: { execute: id => (id === book.id ? { ...book, path: '/m/docs.md', text: 'Ship docs.' } : null) },
+        }),
+        terminalRoutes(helpers, terminals, guard),
+        staticFiles({ publicDir: dir, clientDir: join(dir, 'client') }),
+    ]);
+    server = createServer((req, res) => void handle(req, res));
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+after(() => {
+    server.closeAllConnections();
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+});
+
+const post = (path: string, body: unknown, origin: string | null = ORIGIN) =>
+    fetch(base + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(origin ? { Origin: origin } : {}) },
+        body: JSON.stringify(body),
+    });
+
+describe('HTTP interface', () => {
+    it('serves the village, fresh on request', async () => {
+        assert.equal(((await (await fetch(`${base}/api/world`)).json()) as World).generatedAt, 1);
+        assert.equal(((await (await fetch(`${base}/api/world?fresh=1`)).json()) as World).generatedAt, 2);
+    });
+
+    it('sends a task with the key and size from the request', async () => {
+        const res = await post('/api/tasks/send', { key: 'cam-1', prompt: 'Pak CAM-1 op', cols: 90 });
+        assert.equal(res.status, 200);
+        assert.deepEqual(await res.json(), { outcome: 'started', terminal });
+        assert.deepEqual(sent.at(-1), {
+            key: 'CAM-1',
+            project: null,
+            title: null,
+            prompt: 'Pak CAM-1 op',
+            forceNew: false,
+            pr: null,
+            worktree: false,
+            size: { cols: 90, rows: 32 },
+        });
+    });
+
+    it('sends a task about a pull request and refuses one that is not', async () => {
+        await post('/api/tasks/send', { key: null, pr: { repo: 'acme/shop', num: 12 }, prompt: 'Review it' });
+        assert.deepEqual((sent.at(-1) as { pr: object }).pr, { repo: 'acme/shop', num: 12 });
+        assert.equal((await post('/api/tasks/send', { pr: { repo: 'not a repo', num: 1 }, prompt: 'x' })).status, 400);
+    });
+
+    it('sends a task for a private project and refuses a project id that is not one', async () => {
+        assert.equal((await post('/api/tasks/send', { key: null, project: 'mtg-oracle', prompt: 'x' })).status, 200);
+        assert.deepEqual((sent.at(-1) as { project: string }).project, 'mtg-oracle');
+        assert.equal((await post('/api/tasks/send', { project: '../MTG', prompt: 'x' })).status, 400);
+    });
+
+    it('lists the library without file paths and gives a book only by its id', async () => {
+        const shelves = (await (await fetch(`${base}/api/library`)).json()) as { shelves: { books: object[] }[] };
+        assert.deepEqual(shelves.shelves[0]?.books[0], book);
+        const found = await fetch(`${base}/api/library/book?id=${encodeURIComponent(book.id)}`);
+        assert.equal(((await found.json()) as { text: string }).text, 'Ship docs.');
+        assert.equal((await fetch(`${base}/api/library/book?id=..%2F..%2Fetc%2Fpasswd`)).status, 404);
+    });
+
+    it('serves the stand-up', async () => {
+        const res = await fetch(`${base}/api/standup`);
+        assert.deepEqual(await res.json(), { text: 'Yesterday' });
+    });
+
+    it('refuses anything that does not come from the village page', async () => {
+        assert.equal((await post('/api/tasks/send', { key: 'CAM-1', prompt: 'x' }, null)).status, 403);
+        assert.equal((await post('/api/tasks/send', { key: 'CAM-1', prompt: 'x' }, 'https://evil.test')).status, 403);
+        assert.equal((await post('/api/terminals/t1/input', { data: 'rm -rf /' }, null)).status, 403);
+        assert.deepEqual(written, []);
+    });
+
+    it('refuses what is not an issue key, and answers 404 for what is unknown', async () => {
+        assert.equal((await post('/api/tasks/send', { key: 'CAM-1; rm', prompt: 'x' })).status, 400);
+        assert.equal((await post('/api/sessions/unknown/link', { key: null })).status, 404);
+        assert.equal((await post('/api/sessions/known/link', { key: 'CAM-2' })).status, 200);
+        assert.equal((await post('/api/terminals/gone/input', { data: 'x' })).status, 404);
+    });
+
+    it('hands back the command when the desktop app does not open', async () => {
+        const res = await post('/api/open-session', { id: 's1' });
+        assert.equal(res.status, 500);
+        assert.deepEqual(await res.json(), { error: 'requires signing in', command: 'claude --desktop --resume s1' });
+    });
+
+    it('streams a terminal as server-sent events', async () => {
+        const abort = new AbortController();
+        const reader = (await fetch(`${base}/api/terminals/t1/stream`, { signal: abort.signal })).body?.getReader();
+        let text = '';
+        while (!text.includes('event: exit')) {
+            const chunk = await reader?.read();
+            if (!chunk || chunk.done) break;
+            text += new TextDecoder().decode(chunk.value);
+        }
+        abort.abort();
+        assert.match(text, /: connected/);
+        assert.match(text, new RegExp(`data: ${Buffer.from('hello').toString('base64')}`));
+        assert.match(text, /event: exit/);
+    });
+
+    it('types into a terminal from the village', async () => {
+        assert.equal((await post('/api/terminals/t1/input', { data: 'ja' })).status, 200);
+        assert.deepEqual(written, [['t1', 'ja']]);
+    });
+
+    it('serves the page, but nothing outside its folders', async () => {
+        assert.equal(await (await fetch(`${base}/`)).text(), '<h1>village</h1>');
+        assert.equal((await fetch(`${base}/missing.css`)).status, 404);
+        for (const path of ['/..%2F..%2Fetc%2Fpasswd', '/js/..%2F..%2F..%2Fetc%2Fpasswd']) {
+            const res = await fetch(base + path);
+            assert.equal(res.status, 404);
+            assert.doesNotMatch(await res.text(), /root:/);
+        }
+        // A raw request: fetch would already resolve the dots itself.
+        const raw = await new Promise<number>(resolve =>
+            request(`${base}/../../etc/passwd`, { path: '/../../etc/passwd' }, res => {
+                res.resume();
+                resolve(res.statusCode ?? 0);
+            }).end(),
+        );
+        assert.notEqual(raw, 200);
+    });
+});

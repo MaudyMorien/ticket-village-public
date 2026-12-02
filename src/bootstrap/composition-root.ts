@@ -1,0 +1,168 @@
+// The one place that knows every adapter: it wires them into the use cases of each context and hands
+// those to the HTTP interface. Nothing else creates adapters (the hook has its own small wiring in hook.ts).
+import { join } from 'node:path';
+import {
+    ContinueHelper,
+    EndHelper,
+    LinkHelper,
+    ListHelpers,
+    ListTasks,
+    OpenInDesktopApp,
+    SendTask,
+    StartHelper,
+} from '../helpers/application/helpers.js';
+import { ClaudeDesktopApp } from '../helpers/infrastructure/claude-desktop-app.js';
+import { FileSessionStore } from '../helpers/infrastructure/file-session-store.js';
+import { JsonTaskCatalog } from '../helpers/infrastructure/json-task-catalog.js';
+import { TmuxHelperRuntime } from '../helpers/infrastructure/tmux-helper-runtime.js';
+import { Generator } from '../generator/application/generator.js';
+import { DockerCliEngine } from '../generator/infrastructure/docker-cli-engine.js';
+import { generatorRoutes } from '../interfaces/http/generator-routes.js';
+import { helperRoutes } from '../interfaces/http/helper-routes.js';
+import { libraryRoutes } from '../interfaces/http/library-routes.js';
+import { ListShelves, ReadBook } from '../library/application/library.js';
+import { ClaudeMemoryShelves } from '../library/infrastructure/claude-memory-shelves.js';
+import { originGuard } from '../interfaces/http/http.js';
+import { router } from '../interfaces/http/router.js';
+import { staticFiles } from '../interfaces/http/static-files.js';
+import { terminalRoutes } from '../interfaces/http/terminal-routes.js';
+import { villageRoutes } from '../interfaces/http/village-routes.js';
+import { CheckEnvironments } from '../acceptance/application/check-environments.js';
+import { CheckVpn } from '../acceptance/application/check-vpn.js';
+import { ReadAcceptance } from '../acceptance/application/read-acceptance.js';
+import { HttpEnvironmentProbe } from '../acceptance/infrastructure/http-environment-probe.js';
+import { RouteVpnProbe } from '../acceptance/infrastructure/route-vpn-probe.js';
+import { SshAcceptanceHost } from '../acceptance/infrastructure/ssh-acceptance-host.js';
+import { ListProjects } from '../projects/application/list-projects.js';
+import { JsonProjectSource } from '../projects/infrastructure/json-project-source.js';
+import { ListPullRequests } from '../review/application/list-pull-requests.js';
+import { GhCliPullRequestSource } from '../review/infrastructure/gh-cli-pull-request-source.js';
+import { systemClock } from '../shared-kernel/clock.js';
+import { GetStandup } from '../village/application/get-standup.js';
+import { GetVillage } from '../village/application/get-village.js';
+import { FileDecorationStore } from '../village/infrastructure/file-decoration-store.js';
+import { ListMyStatusMoves } from '../work/application/list-my-status-moves.js';
+import { ListSprintWorkItems } from '../work/application/list-sprint-work-items.js';
+import { StagePolicy } from '../work/domain/stage-policy.js';
+import { JiraWorkItemSource } from '../work/infrastructure/jira-work-item-source.js';
+import { NotConnectedWorkItemSource } from '../work/infrastructure/not-connected-work-item-source.js';
+import type { Config } from './config.js';
+import { PROJECTS_FILE, ROOT, STATE_DIR } from './paths.js';
+import { projectDirectory } from './project-directory.js';
+
+export function compose(cfg: Config) {
+    const clock = systemClock;
+
+    // Work
+    const { site, email, token, jql, projects: jiraProjects } = cfg.jira;
+    const stages = new StagePolicy({
+        review: cfg.jira.reviewWords,
+        acc: cfg.jira.accWords,
+        staging: cfg.jira.stagingWords,
+        done: cfg.jira.doneWords,
+    });
+    const workItems =
+        site && email && token
+            ? new JiraWorkItemSource({ site, email, token, jql, projects: jiraProjects }, stages)
+            : new NotConnectedWorkItemSource();
+
+    // Projects: read again on every use, so a change in projects.json shows without a restart.
+    const projects = new ListProjects(new JsonProjectSource(PROJECTS_FILE, cfg.home));
+
+    // Review: the repositories in .env, and those of your private projects.
+    const pullRequests = new ListPullRequests(
+        new GhCliPullRequestSource(),
+        {
+            get repos() {
+                const repos = cfg.github.repos.map(repo => repo.repo);
+                const known = new Set(repos.map(repo => repo.toLowerCase()));
+                const extra = projects.execute().flatMap(p => (p.repo && !known.has(p.repo.toLowerCase()) ? [p.repo] : []));
+                return [...repos, ...extra];
+            },
+            mergedDays: cfg.github.mergedDays,
+        },
+        clock,
+    );
+
+    // Village
+    const sprint = new ListSprintWorkItems(workItems);
+    // Acceptance, when it is set up
+    const acceptance = cfg.acc ? new ReadAcceptance(new SshAcceptanceHost(cfg.acc), clock) : null;
+    const environments = cfg.acc ? new CheckEnvironments(new HttpEnvironmentProbe(), clock) : null;
+    const vpn = cfg.acc ? new CheckVpn(new RouteVpnProbe(cfg.acc.target.split('@').pop() ?? '')) : null;
+
+    const village = new GetVillage(
+        {
+            sprint,
+            pullRequests,
+            projects,
+            decorations: new FileDecorationStore(STATE_DIR),
+            ...(acceptance && environments && vpn ? { acceptance, environments, vpn } : {}),
+        },
+        {
+            repos: cfg.github.repos,
+            standupTime: cfg.standupTime,
+        },
+        clock,
+    );
+
+    // Helpers. The runtime reports a terminal that stopped; ending its session is a use case, wired right after.
+    const store = new FileSessionStore(STATE_DIR, clock);
+    let endHelper: EndHelper | null = null;
+    const runtime = new TmuxHelperRuntime({
+        tmuxBin: cfg.helpers.tmuxBin,
+        claudeBin: cfg.helpers.claudeBin,
+        onExit: id => endHelper?.terminalStopped(id),
+    });
+    endHelper = new EndHelper(store, runtime, clock);
+    const desktop = new ClaudeDesktopApp(cfg.helpers.claudeBin);
+    const settings = { cwd: cfg.helpers.cwd };
+    const directory = projectDirectory(projects);
+    const startHelper = new StartHelper(runtime, settings, directory, clock);
+    const continueHelper = new ContinueHelper(store, runtime, settings, directory);
+    const helpers = {
+        listHelpers: new ListHelpers(store),
+        linkHelper: new LinkHelper(store, directory),
+        sendTask: new SendTask(store, runtime, desktop, startHelper, continueHelper),
+        openInDesktopApp: new OpenInDesktopApp(store, desktop),
+        listTasks: new ListTasks(new JsonTaskCatalog(ROOT)),
+        startHelper,
+        continueHelper,
+        endHelper,
+    };
+
+    // The clock tower's stand-up
+    const standup = new GetStandup(
+        { sprint, moves: new ListMyStatusMoves(workItems), pullRequests, helpers: helpers.listHelpers, projects },
+        clock,
+    );
+
+    // The library: the memory notes of Claude Code
+    const books = new ClaudeMemoryShelves(join(cfg.home, '.claude', 'projects'), cfg.home);
+
+    // The generator house: the docker environments of your projects
+    const generator = new Generator(new DockerCliEngine(), {
+        environments: cfg.docker,
+        engineTimeout: 2 * 60_000,
+        engineInterval: 2000,
+    });
+
+    // HTTP
+    const guard = originGuard([`http://localhost:${cfg.port}`, `http://127.0.0.1:${cfg.port}`]);
+    const handle = router([
+        villageRoutes(village, standup),
+        libraryRoutes({ listShelves: new ListShelves(books), readBook: new ReadBook(books) }),
+        helperRoutes(helpers, guard),
+        generatorRoutes(generator, guard),
+        terminalRoutes(helpers, runtime, guard),
+        staticFiles({ publicDir: join(ROOT, 'public'), clientDir: join(ROOT, 'dist', 'client') }),
+    ]);
+
+    return {
+        handle,
+        /** After a restart: pick up the helpers that kept running in tmux. */
+        restoreHelpers: () => runtime.restore(),
+        /** On a stop: let go of the helpers, but leave them running in tmux. */
+        detachHelpers: () => runtime.detachAll(),
+    };
+}

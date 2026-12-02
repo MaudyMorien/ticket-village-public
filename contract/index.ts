@@ -1,0 +1,356 @@
+// The API contract between the server and the village page. Both sides import these types,
+// so a change in a shape breaks the build on both ends instead of at runtime.
+
+/** A lane on the sprint board. `acc` is the Testing lane. */
+export type Stage = 'todo' | 'progress' | 'review' | 'acc' | 'staging' | 'done';
+export type IssueType = 'story' | 'bug' | 'spike';
+/** The health of a pull request, drawn as the animal's mood. */
+export type Mood = 'hungry' | 'sick' | 'restless' | 'chatty' | 'asleep' | 'merged';
+/** Where a pull request lives in the village. */
+export type PrPlace = 'house' | 'review' | 'yard';
+export type Pet = 'dog' | 'cat' | 'rabbit';
+export type FarmAnimal = 'sheep' | 'cow' | 'chicken';
+/** How a private project is drawn. */
+export type Building = 'windmill' | 'workshop' | 'treehouse' | 'victorian' | 'chapel';
+
+export interface Epic {
+    key: string;
+    name: string;
+}
+
+/** A Jira comment that waits for you: someone else's, after your own last comment on the issue. */
+export interface Letter {
+    id: string;
+    author: string;
+    /** ISO date. */
+    at: string;
+    text: string;
+    mentionsYou: boolean;
+}
+
+export interface Issue {
+    key: string;
+    title: string;
+    type: IssueType;
+    status: Stage;
+    statusName: string;
+    /** `'me'`, another person's Jira account id, or null when unassigned. */
+    owner: string | null;
+    ownerName: string | null;
+    epic: Epic | null;
+    updated: string;
+    /** Letters in the mailbox, oldest first. On someone else's house only the ones that mention you. */
+    mail: Letter[];
+}
+
+export interface PullRequest {
+    repo: string;
+    short: string;
+    pet: Pet;
+    farm: FarmAnimal;
+    num: number;
+    title: string;
+    url: string;
+    key: string | null;
+    draft: boolean;
+    idleDays: number;
+    /** `'me'` or `gh:<login>`. */
+    author: string;
+    authorName?: string;
+    place: PrPlace;
+    mood: Mood;
+    /** The private project whose repository it is in; it then lives at that project instead of at an issue. */
+    project: string | null;
+    /** Who reviews it: for your own pull requests. */
+    reviewers: Reviewer[];
+}
+
+/** Someone asked to review a pull request of yours, or who did. `login` is the GitHub login. */
+export interface Reviewer {
+    login: string;
+    name: string;
+    state: 'requested' | 'approved' | 'changesRequested' | 'commented';
+    /** When the review was given, as an ISO date; null for a request that waits. */
+    at: string | null;
+}
+
+/** Something you work on outside the sprint, without issues. Drawn in your private village. */
+export interface Project {
+    id: string;
+    name: string;
+    building: Building;
+    /** `owner/repo` on GitHub, or null. */
+    repo: string | null;
+    /** The people you share it with, by name. */
+    with: string[];
+}
+
+export interface SourceStatus {
+    ok: boolean;
+    error: string | null;
+}
+
+/** An app of an issue on acceptance, and how its front page answered. */
+export interface AccApp {
+    app: string;
+    url: string | null;
+    deployedAt: number;
+    /** `broken`: a server error; `slow`: no answer in time, often a cold start; `unknown`: not checked yet. */
+    health: 'up' | 'broken' | 'slow' | 'unknown';
+    /** The HTTP status of the last check. */
+    status: number | null;
+}
+
+/** One of your issues with environments on acceptance: a booth on the acc island. */
+export interface AccBooth {
+    key: string;
+    title: string;
+    stage: Stage;
+    apps: AccApp[];
+}
+
+/** The acc island: your environments on acceptance, and the weather there. */
+export interface AccIsland {
+    ok: boolean;
+    error: string | null;
+    booths: AccBooth[];
+    /** Redis is (nearly) full. */
+    storm: boolean;
+    consumers: number | null;
+    redis: { used: number; max: number } | null;
+    /** Your latest deploy, in ms: the boat and the rainbow. */
+    lastDeployAt: number | null;
+    /** Whether the VPN to acceptance is on, and through which tunnel: the lighthouse. Null when it cannot be told. */
+    vpn: { up: boolean; via: string | null } | null;
+}
+
+/** An issue of yours that went to done: remembered for good, a decoration around the village square in its season. */
+export interface Decoration {
+    key: string;
+    title: string;
+    /** The issue in Jira. */
+    url: string;
+    /** ISO date. */
+    doneAt: string;
+}
+
+export interface World {
+    generatedAt: number;
+    /** When the stand-up is, as HH:MM, or null when no time is set: the clock tower rings before it. */
+    standupTime: string | null;
+    jira: SourceStatus & { site: string | null; me: { accountId: string; name: string } | null };
+    github: SourceStatus;
+    issues: Issue[];
+    prs: PullRequest[];
+    projects: Project[];
+    /** Null when acceptance is not set up (ACC_SSH). */
+    acc: AccIsland | null;
+    /** Every merged pull request of yours since the village first saw one, oldest first. */
+    decorations: Decoration[];
+}
+
+export type SessionState = 'idle' | 'working' | 'waiting' | 'ended';
+
+/** A Claude Code session as recorded by the hook. */
+/** A pull request by repository (`owner/name`) and number. */
+export interface PullRequestRef {
+    repo: string;
+    num: number;
+}
+
+export interface Session {
+    id: string;
+    state: SessionState;
+    key: string | null;
+    /** Where the key came from. `manual`: you chose the key or project in the village; it wins over everything else. */
+    keySource: 'prompt' | 'branch' | 'manual' | null;
+    /** The private project the session works on: from its folder, or chosen by you. Wins over the key. */
+    project: string | null;
+    /** The pull request it works on, from a link in its first message; the helper stands by that animal. */
+    pr?: PullRequestRef | null;
+    /** Set when the village started this session in one of its terminals. */
+    terminalId: string | null;
+    cwd: string;
+    branch: string;
+    firstPrompt: string;
+    lastPrompt: string;
+    lastMessage: string;
+    waitingReason: string;
+    updatedAt: number;
+    endedAt?: number;
+}
+
+export interface SessionsResponse {
+    sessions: Session[];
+    history: Session[];
+}
+
+export interface TerminalInfo {
+    id: string;
+    key: string | null;
+    project: string | null;
+    title: string;
+    alive: boolean;
+    createdAt: number;
+}
+
+export interface TerminalsResponse {
+    terminals: TerminalInfo[];
+}
+
+export interface StartTerminalRequest {
+    key?: string | null;
+    /** A private project: the helper starts in its folder. */
+    project?: string | null;
+    title?: string;
+    prompt?: string;
+    /** Id of an ended session to continue. */
+    resume?: string;
+    worktree?: boolean;
+    cols?: number;
+    rows?: number;
+}
+
+export interface IssueTask {
+    id: string;
+    label: string;
+    prompt: string;
+    /** Only offered for these issue types; all types when missing. */
+    types?: IssueType[];
+}
+
+export interface PrTask {
+    label: string;
+    prompt: string;
+}
+
+export interface Tasks {
+    issue: IssueTask[];
+    pr: Partial<Record<Mood | 'review', PrTask>>;
+    /** Handing a book from the library to a helper; {path} is the note's file. */
+    book?: PrTask;
+}
+
+export interface OpenSessionRequest {
+    /** A session id the hook recorded. */
+    id: string;
+}
+
+export interface OpenSessionResponse {
+    ok?: boolean;
+    focused?: boolean;
+    output?: string;
+    command?: string;
+    error?: string;
+}
+
+/** Where a session belongs: an issue, a private project, or neither when both are null. */
+export interface LinkSessionRequest {
+    key: string | null;
+    project?: string | null;
+}
+
+export interface TerminalInputRequest {
+    /** Keystrokes as the terminal produced them. */
+    data: string;
+}
+
+export interface TerminalResizeRequest {
+    cols: number;
+    rows: number;
+}
+
+/** The answer to a request that only does something. */
+export interface OkResponse {
+    ok: true;
+}
+
+export interface ErrorResponse {
+    error: string;
+}
+
+/** A task for a work item or pull request; the server routes it to the helper that already knows the work item. */
+export interface SendTaskRequest {
+    /** The work item, or null for a pull request without one or a private project. */
+    key: string | null;
+    /** The private project; when set, the task goes to its helpers instead. */
+    project?: string | null;
+    /** The tab title when there is no key, such as `#2668`. */
+    title?: string;
+    prompt: string;
+    /** "Start a new helper instead". */
+    forceNew?: boolean;
+    /** The pull request the task is about: a helper already on it gets the task. */
+    pr?: PullRequestRef | null;
+    /** Let Claude Code make a git worktree for a new helper. */
+    worktree?: boolean;
+    cols?: number;
+    rows?: number;
+}
+
+export type SendTaskResponse =
+    /** Typed into a running village terminal, a resumed helper or a new one: show this terminal. */
+    | { outcome: 'typed' | 'resumed' | 'started'; terminal: TerminalInfo }
+    /** The helper runs in the Claude desktop app, which was brought to the front: paste the instruction there. */
+    | { outcome: 'app'; sessionId: string; focused: boolean; error: string | null };
+
+/** One line of the stand-up, with a link to what it is about. */
+export interface StandupItem {
+    text: string;
+    url: string | null;
+}
+
+/** What you did since the previous workday, what is on today and what blocks you. */
+export interface Standup {
+    /** The start of the previous workday, as an ISO date; on Monday that is Friday. */
+    since: string;
+    yesterday: StandupItem[];
+    today: StandupItem[];
+    blockers: StandupItem[];
+    /** Sources that could not be read, so the list may miss something. */
+    errors: string[];
+    /** The whole list as plain text, to paste in the team chat. */
+    text: string;
+}
+
+/** A memory note of Claude Code, as a book in the library. */
+export interface BookInfo {
+    id: string;
+    shelf: string;
+    title: string;
+    description: string;
+    kind: 'user' | 'feedback' | 'project' | 'reference' | 'other';
+    updated: string | null;
+}
+
+export interface LibraryResponse {
+    shelves: { name: string; books: BookInfo[] }[];
+}
+
+/** A book with its text, and the file a helper can read. */
+export interface BookResponse extends BookInfo {
+    path: string;
+    text: string;
+}
+
+/** A docker environment of yours, as the generator house shows it. */
+export interface DockerEnvironmentStatus {
+    name: string;
+    running: number;
+    total: number;
+    /** `waiting` and `restarting` during a wake-up; `failed` when its last restart failed. */
+    state: 'up' | 'partly' | 'down' | 'waiting' | 'restarting' | 'failed';
+    error: string | null;
+}
+
+/** GET /api/generator. No environments: DOCKER_ENVS is not set, and there is no generator house. */
+export interface GeneratorStatus {
+    engine: 'up' | 'down' | 'starting';
+    busy: boolean;
+    environments: DockerEnvironmentStatus[];
+}
+
+/** POST /api/generator/wake: all environments, or only the one named. */
+export interface WakeRequest {
+    name?: string | null;
+}

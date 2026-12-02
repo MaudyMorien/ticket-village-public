@@ -1,0 +1,444 @@
+// Turns the world (issues and PRs) into positions on the map.
+import { type Season, seasonOf, seasonStart } from './clock.js';
+import { type Crystal, crystalsOf, type DecorationLook, growingCrystal, lookOf } from './decorations.js';
+import type { AccBooth, AccIsland, Decoration, Issue, Project, PullRequest, Reviewer, Stage, World } from '../contract/index.js';
+import {
+    boothPos,
+    configureMap,
+    decorationSlots,
+    librarySpot,
+    generatorSpot,
+    museumSpot,
+    HOUSES_PER_ROW,
+    PENS,
+    type Pen,
+    PLOT_W,
+    plotPos,
+    plotRowOf,
+    roadRow,
+    SQUARE,
+    T,
+    villageSlots,
+} from './map.js';
+
+/** Someone with a village: you, a colleague or a pull request author. */
+export interface Resident {
+    name: string;
+    ini: string;
+    color: string;
+}
+/** Residents by `'me'`, Jira account id or `gh:<login>`. */
+export type People = Record<string, Resident>;
+
+export interface Village {
+    id: string;
+    name: string;
+    owner: string | null;
+    members: Issue[];
+    /** Your private projects, in the private village. */
+    projects?: Project[];
+    /** Issues that did not fit. */
+    hidden: number;
+    vx: number;
+    vy: number;
+    row: number;
+}
+
+/** A work item on its plot. */
+export interface House extends Issue {
+    kind: 'issue';
+    village: Village;
+    hx: number;
+    hy: number;
+    /** The village path in front of the house, the gate and the road below the village: a helper's way in. */
+    pathY: number;
+    gateX: number;
+    roadY: number;
+}
+
+/** A private project on its plot in your private village. */
+export interface ProjectHouse extends Project {
+    kind: 'project';
+    village: Village;
+    hx: number;
+    hy: number;
+    pathY: number;
+    gateX: number;
+    roadY: number;
+}
+
+/** The clock tower on the village square: the stand-up. `hx, hy` is the top left of its 32 by 66 pixels. */
+export interface Tower {
+    kind: 'tower';
+    hx: number;
+    hy: number;
+}
+
+/** One of your issues with environments on acceptance, as a booth on the acc island. */
+export interface Booth extends AccBooth {
+    kind: 'booth';
+    hx: number;
+    hy: number;
+}
+
+/** An issue of yours that went to done, as a decoration around the square of the season it went to done in. */
+export interface Ornament extends Decoration {
+    kind: 'decoration';
+    look: DecorationLook;
+    hx: number;
+    hy: number;
+}
+
+/** A reviewer at the door of a house, for one of its pull requests: asked and waited for, or who just reviewed. */
+export interface Visitor extends Reviewer {
+    kind: 'visitor';
+    pr: Animal;
+    color: string;
+    hx: number;
+    hy: number;
+}
+
+/** The library on the square: the memory notes of Claude Code, as books. */
+export interface Library {
+    kind: 'library';
+    hx: number;
+    hy: number;
+}
+
+/** The generator house below the library: wakes up the docker environments of your projects. */
+export interface GeneratorHouse {
+    kind: 'generator';
+    hx: number;
+    hy: number;
+}
+
+/** The crystal museum across the square: a crystal for every season gone by, as big as what you finished in it. */
+export interface Museum {
+    kind: 'museum';
+    hx: number;
+    hy: number;
+    crystals: Crystal[];
+    /** This season's crystal, still growing. */
+    growing: Crystal;
+}
+
+/** Where a helper can work and a pet can live: a work item's house or a private project's building. */
+export type Place = House | ProjectHouse;
+
+/** A pull request as an animal. `bx, by` is its spot, `cx, cy` where it is in the current frame. */
+export interface Animal extends PullRequest {
+    kind: 'pr';
+    /** Phase, so animals don't all move in step. */
+    ph: number;
+    house: Place | null;
+    bx: number;
+    by: number;
+    cx: number;
+    cy: number;
+}
+
+export interface Layout {
+    people: People;
+    plotRows: number;
+    villages: Village[];
+    houses: House[];
+    projectHouses: ProjectHouse[];
+    housePrs: Animal[];
+    review: Animal[];
+    yard: Animal[];
+    hidden: { review: number; yard: number };
+    tower: Tower | null;
+    /** The acc island, when acceptance is set up; booths that did not fit are left out. */
+    acc: AccIsland | null;
+    booths: Booth[];
+    /** The acceptance apps on the booths, sorted: an app's place is its pennant colour. */
+    accApps: string[];
+    /** Reviewers visiting your houses. */
+    visitors: Visitor[];
+    library: Library | null;
+    museum: Museum | null;
+    generator: GeneratorHouse | null;
+    /**
+     * This season's decorations that fit around the square, oldest nearest; `hiddenDecorations` did not fit.
+     * The ones from earlier seasons went into storage at the change of season: `storedDecorations`.
+     */
+    decorations: Ornament[];
+    hiddenDecorations: number;
+    storedDecorations: number;
+    season: Season;
+}
+
+const STATUS_ORDER: Record<Stage, number> = { progress: 0, review: 1, acc: 2, staging: 3, todo: 4, done: 5 };
+const CLOSED = new Set<Stage>(['staging', 'done']);
+const MAX_MY_PLOTS = 3;
+const MAX_COLLEAGUES = 8;
+const PALETTE = ['#3f73b5', '#b8476f', '#4f8a2a', '#7a5fb0', '#2a8a7e', '#b24e37', '#5a6f8f', '#9a6a1e'];
+const SLOTS_PER_VILLAGE = HOUSES_PER_ROW * 2;
+const VILLAGES_PER_ROW = 3;
+// The pens are as big as a village: three rows of animals.
+const REVIEW_SLOTS = 12;
+const YARD_SLOTS = 21;
+
+// CAM-9017 before CAM-9786: project key first, then the number as a number.
+const byNumber = (a: { key: string }, b: { key: string }): number => {
+    const [pa = '', na] = a.key.split('-');
+    const [pb = '', nb] = b.key.split('-');
+    return pa.localeCompare(pb) || Number(na) - Number(nb);
+};
+const hash = (text: string): number => [...text].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const initials = (name: string): string =>
+    (name || '?')
+        .split(/[\s._-]+/)
+        .filter(Boolean)
+        .map(word => word[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
+
+export function resident(id: string, name?: string | null): Resident {
+    if (id === 'me') {
+        return { name: 'You', ini: 'you', color: '#c98a12' };
+    }
+    return { name: name || id, ini: initials(name || id), color: PALETTE[hash(id) % PALETTE.length] };
+}
+
+interface Group {
+    id: string;
+    name: string;
+    owner: string | null;
+    members: Issue[];
+    projects?: Project[];
+}
+
+export function layoutWorld(world: World): Layout {
+    const people: People = { me: resident('me') };
+    for (const issue of world.issues) {
+        if (issue.owner && !people[issue.owner]) {
+            people[issue.owner] = resident(issue.owner, issue.ownerName);
+        }
+    }
+    for (const pr of world.prs) {
+        if (!people[pr.author]) {
+            people[pr.author] = resident(pr.author, pr.authorName);
+        }
+    }
+
+    const sortIssues = (list: Issue[]): Issue[] => list.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
+
+    // One village per person. You come first and get as many plots as you need (up to three);
+    // colleagues get one plot each with their open work, so Staging and Done stay out of their village.
+    // Issues without an owner share an "Up for grabs" village.
+    const groups: Group[] = [];
+    // Houses stand in street order: by issue number, left to right, row by row, and on from one of
+    // your villages to the next. When there are more issues than plots, the least relevant
+    // (Done, then Staging) are left out first.
+    const myRoom = MAX_MY_PLOTS * SLOTS_PER_VILLAGE;
+    const mineAll = sortIssues(world.issues.filter(issue => issue.owner === 'me'));
+    const mine = [...mineAll.slice(0, myRoom).sort(byNumber), ...mineAll.slice(myRoom)];
+    const myPlots = Math.min(MAX_MY_PLOTS, Math.max(1, Math.ceil(mine.length / SLOTS_PER_VILLAGE)));
+    for (let n = 0; n < myPlots; n++) {
+        const last = n === myPlots - 1;
+        groups.push({
+            id: `me-${n}`,
+            name: n ? `Your village ${n + 1}` : 'Your village',
+            owner: 'me',
+            members: last ? mine.slice(n * SLOTS_PER_VILLAGE) : mine.slice(n * SLOTS_PER_VILLAGE, (n + 1) * SLOTS_PER_VILLAGE),
+        });
+    }
+    // Your private projects get a village of their own, right after yours.
+    if (world.projects.length) {
+        groups.push({
+            id: 'private',
+            name: 'Your private village',
+            owner: 'me',
+            members: [],
+            projects: [...world.projects].sort((a, b) => a.name.localeCompare(b.name)),
+        });
+    }
+    const open = (issue: Issue): boolean => !CLOSED.has(issue.status);
+    const colleagues = new Map<string, Issue[]>();
+    for (const issue of world.issues) {
+        if (issue.owner && issue.owner !== 'me' && open(issue)) {
+            const list = colleagues.get(issue.owner) ?? [];
+            list.push(issue);
+            colleagues.set(issue.owner, list);
+        }
+    }
+    [...colleagues.entries()]
+        .sort((a, b) => b[1].length - a[1].length)
+        .slice(0, MAX_COLLEAGUES)
+        .forEach(([owner, members]) => groups.push({ id: owner, name: people[owner].name, owner, members: sortIssues(members) }));
+    const unowned = sortIssues(world.issues.filter(issue => !issue.owner && open(issue)));
+    if (unowned.length) groups.push({ id: 'unowned', name: 'Up for grabs', owner: null, members: unowned });
+
+    // One row more than the villages need: the hub with the pens and the square, in the middle.
+    const plotRows = Math.max(2, Math.ceil(groups.length / VILLAGES_PER_ROW) + 1);
+    // What is left of the last row grows into woods.
+    // Your villages, the private one too, come first: they get a hedge.
+    const hedged = groups.findIndex(group => group.owner !== 'me');
+    configureMap(plotRows, VILLAGES_PER_ROW, {
+        villages: groups.length,
+        island: world.acc !== null,
+        hedged: hedged === -1 ? groups.length : hedged,
+        // Your private village stands on a hill.
+        hill: groups.findIndex(group => group.id === 'private'),
+    });
+    const slots = villageSlots();
+    const villages: Village[] = groups.map((group, n) => ({
+        ...group,
+        hidden: Math.max(0, group.members.length + (group.projects?.length ?? 0) - SLOTS_PER_VILLAGE),
+        ...plotPos(slots[n] ?? n),
+        row: plotRowOf(slots[n] ?? n),
+    }));
+    // Where the plot in a slot of a village is, and the way to it.
+    const plotAt = (village: Village, slot: number) => {
+        const i = slot % HOUSES_PER_ROW;
+        const j = Math.floor(slot / HOUSES_PER_ROW);
+        return {
+            village,
+            hx: (village.vx + 1 + i * 5) * T,
+            hy: (village.vy + 1 + j * 5) * T,
+            pathY: (village.vy + 5 + j * 5 + 0.5) * T,
+            gateX: (village.vx + Math.floor(PLOT_W / 2) + 0.5) * T,
+            roadY: (roadRow(village.row) + 1) * T,
+        };
+    };
+    const houses: House[] = [];
+    const projectHouses: ProjectHouse[] = [];
+    villages.forEach(village => {
+        // members are ordered by relevance, so the slice keeps the most relevant; then street order.
+        village.members
+            .slice(0, SLOTS_PER_VILLAGE)
+            .sort(byNumber)
+            .forEach((issue, slot) => houses.push({ ...issue, kind: 'issue', ...plotAt(village, slot) }));
+        (village.projects ?? [])
+            .slice(0, SLOTS_PER_VILLAGE)
+            .forEach((project, slot) => projectHouses.push({ ...project, kind: 'project', ...plotAt(village, slot) }));
+    });
+
+    // Your open PRs live next to the house of their issue or the building of their project; others go to the pens.
+    const houseByKey = new Map(houses.map(house => [house.key, house]));
+    const projectById = new Map(projectHouses.map(house => [house.id, house]));
+    const perHouse = new Map<Place, number>();
+    const housePrs: Animal[] = [];
+    const review: Animal[] = [];
+    const yard: Animal[] = [];
+    for (const raw of world.prs) {
+        const pr: Animal = { ...raw, kind: 'pr', ph: (raw.num % 97) / 15, house: null, bx: 0, by: 0, cx: 0, cy: 0 };
+        const house =
+            pr.place !== 'house' ? undefined : pr.project ? projectById.get(pr.project) : pr.key ? houseByKey.get(pr.key) : undefined;
+        if (house && (perHouse.get(house) ?? 0) < 2) {
+            const n = (perHouse.get(house) ?? 0) + 1;
+            perHouse.set(house, n);
+            place(pr, house.hx + 62, house.hy + 35 - (n - 1) * 12);
+            pr.house = house;
+            housePrs.push(pr);
+        } else if (pr.place === 'review') {
+            review.push(pr);
+        } else {
+            yard.push(pr);
+        }
+    }
+    // Open PRs without a house first in the yard, then the merged ones.
+    yard.sort((a, b) => (a.mood === 'merged' ? 1 : 0) - (b.mood === 'merged' ? 1 : 0));
+
+    const [reviewPen, yardPen] = PENS as [Pen, Pen];
+    const shownReview = review.slice(0, REVIEW_SLOTS);
+    shownReview.forEach((pr, i) =>
+        place(pr, (reviewPen.vx + 1) * T + 30 + (i % 4) * 112, (reviewPen.vy + 1) * T + 26 + Math.floor(i / 4) * 40),
+    );
+    const shownYard = yard.slice(0, YARD_SLOTS);
+    shownYard.forEach((pr, i) => place(pr, (yardPen.vx + 1) * T + 10 + (i % 7) * 62, (yardPen.vy + 1) * T + 24 + Math.floor(i / 7) * 40));
+
+    return {
+        people,
+        plotRows,
+        villages,
+        houses,
+        projectHouses,
+        housePrs,
+        review: shownReview,
+        yard: shownYard,
+        hidden: { review: review.length - shownReview.length, yard: yard.length - shownYard.length },
+        acc: world.acc,
+        visitors: visitorsAt(housePrs, world.generatedAt),
+        library: (() => {
+            const at = librarySpot();
+            return at ? { kind: 'library' as const, hx: at.x, hy: at.y } : null;
+        })(),
+        generator: (() => {
+            const at = generatorSpot();
+            return at ? { kind: 'generator' as const, hx: at.x, hy: at.y } : null;
+        })(),
+        museum: (() => {
+            const at = museumSpot();
+            const now = new Date(world.generatedAt || Date.now());
+            return at
+                ? {
+                      kind: 'museum' as const,
+                      hx: at.x,
+                      hy: at.y,
+                      crystals: crystalsOf(world.decorations, now),
+                      growing: growingCrystal(world.decorations, now),
+                  }
+                : null;
+        })(),
+        ...ornaments(world.decorations, new Date(world.generatedAt || Date.now())),
+        accApps: [...new Set((world.acc?.booths ?? []).flatMap(b => b.apps.map(app => app.app)))].sort(),
+        booths: (world.acc?.booths ?? []).flatMap((booth, i) => {
+            const at = boothPos(i);
+            return at ? [{ ...booth, kind: 'booth' as const, hx: at.x, hy: at.y }] : [];
+        }),
+        tower: SQUARE ? { kind: 'tower', hx: (SQUARE.vx + SQUARE.w / 2) * T - 16, hy: (SQUARE.vy + SQUARE.h) * T - 74 } : null,
+    };
+}
+
+function place(pr: Animal, x: number, y: number): void {
+    pr.bx = pr.cx = x;
+    pr.by = pr.cy = y;
+}
+
+/** This season's decorations, as many as fit around the square: the newest, in the order they went to done. */
+function ornaments(
+    decorations: Decoration[],
+    now: Date,
+): Pick<Layout, 'decorations' | 'hiddenDecorations' | 'storedDecorations' | 'season'> {
+    const from = seasonStart(now).getTime();
+    const current = decorations.filter(d => Date.parse(d.doneAt) >= from);
+    const slots = decorationSlots();
+    const shown = current.slice(Math.max(0, current.length - slots.length));
+    return {
+        decorations: shown.map((d, i) => ({
+            ...d,
+            kind: 'decoration',
+            look: lookOf(d),
+            hx: slots[i]?.x ?? 0,
+            hy: slots[i]?.y ?? 0,
+        })),
+        hiddenDecorations: current.length - shown.length,
+        storedDecorations: decorations.length - current.length,
+        season: seasonOf(now),
+    };
+}
+
+/** A review counts as a visit for two days; a request until it is answered. */
+const VISIT_FOR = 2 * 24 * 3600 * 1000;
+const MAX_VISITORS = 3;
+
+/** The reviewers at each house: one figure per person, at most three, in front of the house next to the door. */
+function visitorsAt(housePrs: Animal[], now: number): Visitor[] {
+    const byHouse = new Map<Place, Map<string, Visitor>>();
+    for (const pr of housePrs) {
+        if (!pr.house) continue;
+        const here = byHouse.get(pr.house) ?? new Map<string, Visitor>();
+        byHouse.set(pr.house, here);
+        for (const r of pr.reviewers) {
+            const visiting = r.state === 'requested' || (r.at !== null && now - Date.parse(r.at) < VISIT_FOR);
+            if (!visiting || (here.get(r.login)?.state === 'requested' && r.state !== 'requested')) continue;
+            here.set(r.login, { ...r, kind: 'visitor', pr, color: resident(`gh:${r.login}`, r.name).color, hx: 0, hy: 0 });
+        }
+    }
+    return [...byHouse.entries()].flatMap(([house, here]) =>
+        [...here.values()].slice(0, MAX_VISITORS).map((v, i) => ({ ...v, hx: house.hx + 42 + i * 8, hy: house.hy + 46 })),
+    );
+}

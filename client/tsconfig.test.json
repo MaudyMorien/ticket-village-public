@@ -1,0 +1,12 @@
+{
+  // The client's tests run in Node, so they get Node's types; the page itself does not.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    "tsBuildInfoFile": "../dist/.client-test.tsbuildinfo"
+  },
+  "include": ["*.test.ts"],
+  "exclude": [],
+  "references": [{ "path": "./" }, { "path": "../contract" }]
+}

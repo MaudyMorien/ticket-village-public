@@ -1,0 +1,237 @@
+import type {
+    AccIsland,
+    Decoration,
+    FarmAnimal,
+    Issue,
+    Mood,
+    Pet,
+    PrPlace,
+    Project as ProjectView,
+    PullRequest as PullRequestView,
+    World,
+} from '../../../contract/index.js';
+import type { EnvCheck } from '../../acceptance/application/check-environments.js';
+import type { VpnState } from '../../acceptance/domain/vpn.js';
+import type { AccResult } from '../../acceptance/application/read-acceptance.js';
+import { isStormy } from '../../acceptance/domain/acceptance.js';
+import type { Project } from '../../projects/domain/project.js';
+import type { PullRequestsResult } from '../../review/application/list-pull-requests.js';
+import type { Health } from '../../review/domain/health-policy.js';
+import type { PullRequest, Relation } from '../../review/domain/pull-request.js';
+import type { Clock } from '../../shared-kernel/clock.js';
+import type { SprintResult } from '../../work/application/list-sprint-work-items.js';
+import type { WorkItem } from '../../work/domain/work-item.js';
+import type { DecorationStore } from './decoration-store.js';
+import { lettersFor } from './mail.js';
+
+/** The use cases of the other contexts the village is made of. */
+export interface VillageSources {
+    sprint: { execute(): Promise<SprintResult> };
+    pullRequests: { execute(): Promise<PullRequestsResult> };
+    projects: { execute(): Project[] };
+    /** Missing when acceptance is not set up. */
+    acceptance?: { execute(options?: { fresh?: boolean }): Promise<AccResult> };
+    /** Whether the VPN to acceptance is on. */
+    vpn?: { execute(): Promise<VpnState | null> };
+    /** How the environments answer; checked in the background, so it never waits. */
+    environments?: { latest(urls: string[]): Record<string, EnvCheck> };
+    /** Where your merged pull requests are remembered; without one, only the recent ones show. */
+    decorations?: DecorationStore;
+}
+
+export interface VillageSettings {
+    repos: RepoAnimals[];
+    /** When the stand-up is, as HH:MM. */
+    standupTime: string | null;
+}
+
+/** The animals a repository's pull requests are drawn as: a pet when yours, a farm animal when someone else's. */
+export interface RepoAnimals {
+    repo: string;
+    pet: Pet;
+    farm: FarmAnimal;
+}
+
+const MOOD: Record<Health, Mood> = {
+    waiting: 'hungry',
+    ciFailing: 'sick',
+    conflict: 'restless',
+    changesRequested: 'chatty',
+    approved: 'asleep',
+    merged: 'merged',
+};
+const PLACE: Record<Relation, PrPlace> = { mine: 'house', reviewRequested: 'review', recentlyMerged: 'yard' };
+const DAY = 24 * 3600 * 1000;
+const TTL = 60 * 1000;
+
+/**
+ * The village read model: everything the page draws (besides the helpers, which it polls on its own),
+ * from the Work, Review and Projects contexts, in the words of the village. Jira and GitHub are slow and rate
+ * limited, so the result is kept for a minute and requests in between share one fetch.
+ */
+export class GetVillage {
+    private readonly sources: VillageSources;
+    private readonly settings: VillageSettings;
+    private readonly clock: Clock;
+    private cached: { world: World; at: number } | null = null;
+    private pending: Promise<World> | null = null;
+    /** The VPN at the last look; null before the first or when it could not be told. */
+    private vpnWasUp: boolean | null = null;
+
+    constructor(sources: VillageSources, settings: VillageSettings, clock: Clock) {
+        this.sources = sources;
+        this.settings = settings;
+        this.clock = clock;
+    }
+
+    async execute({ fresh = false } = {}): Promise<World> {
+        if (!fresh && this.cached && this.clock.now() - this.cached.at < TTL) {
+            return this.cached.world;
+        }
+        this.pending ??= this.build()
+            .then(world => {
+                this.cached = { world, at: this.clock.now() };
+                return world;
+            })
+            .finally(() => {
+                this.pending = null;
+            });
+        return this.pending;
+    }
+
+    private async build(): Promise<World> {
+        // The VPN first: when it just came back, acceptance is read again instead of from a failed cache.
+        const vpn = (await this.sources.vpn?.execute()) ?? null;
+        const backOnline = vpn?.up === true && this.vpnWasUp === false;
+        this.vpnWasUp = vpn ? vpn.up : null;
+        const [sprint, github, acc] = await Promise.all([
+            this.sources.sprint.execute(),
+            this.sources.pullRequests.execute(),
+            this.sources.acceptance?.execute({ fresh: backOnline }) ?? Promise.resolve(null),
+        ]);
+        const projects = this.sources.projects.execute();
+        const now = this.clock.now();
+        return {
+            generatedAt: now,
+            standupTime: this.settings.standupTime,
+            jira: sprint.ok
+                ? { ok: true, error: null, site: sprint.sprint.site, me: sprint.sprint.me }
+                : { ok: false, error: sprint.error, site: sprint.site, me: null },
+            github: { ok: github.ok, error: github.error },
+            issues: sprint.ok ? sprint.sprint.items.map(item => this.house(item, sprint.sprint.me.accountId, now)) : [],
+            prs: github.pullRequests.map(pr => this.animal(pr, projects, now)),
+            projects: projects.map(project => this.building(project)),
+            decorations: sprint.ok ? this.decorations(sprint.sprint.items, sprint.sprint.me.accountId, sprint.sprint.site) : [],
+            acc:
+                acc &&
+                this.island(
+                    acc,
+                    sprint.ok ? sprint.sprint.items.filter(i => i.assignee?.accountId === sprint.sprint.me.accountId) : [],
+                    vpn,
+                ),
+        };
+    }
+
+    /** A work item as a house of yours or of a colleague. */
+    private house(item: WorkItem, myAccountId: string, now: number): Issue {
+        const yours = item.assignee?.accountId === myAccountId;
+        return {
+            key: item.key,
+            title: item.title,
+            type: item.type,
+            status: item.stage,
+            statusName: item.statusName,
+            owner: item.assignee ? (item.assignee.accountId === myAccountId ? 'me' : item.assignee.accountId) : null,
+            ownerName: item.assignee?.name || null,
+            epic: item.epic,
+            updated: item.updatedAt,
+            mail: lettersFor(item.comments, myAccountId, yours, now),
+        };
+    }
+
+    /**
+     * Your issues that went to done, remembered for good: each is a decoration around the square. Done issues
+     * count, not merged pull requests, so research without a pull request earns one too.
+     */
+    private decorations(items: WorkItem[], myAccountId: string, site: string): Decoration[] {
+        const done = items.flatMap(item =>
+            item.stage === 'done' && item.assignee?.accountId === myAccountId
+                ? [
+                      {
+                          key: item.key,
+                          title: item.title,
+                          url: `${site}/browse/${item.key}`,
+                          doneAt: new Date(item.categoryChangedAt ?? item.updatedAt).toISOString(),
+                      },
+                  ]
+                : [],
+        );
+        return this.sources.decorations ? this.sources.decorations.remember(done) : done.sort((a, b) => a.doneAt.localeCompare(b.doneAt));
+    }
+
+    /** The acc island: a booth for each of your issues with an environment on acceptance. */
+
+    private island(acc: AccResult, mine: WorkItem[], vpn: VpnState | null): AccIsland {
+        if (!acc.ok) {
+            return { ok: false, error: acc.error, booths: [], storm: false, consumers: null, redis: null, lastDeployAt: null, vpn };
+        }
+        const { deploys, weather } = acc.snapshot;
+        const keys = new Set(mine.map(item => item.key));
+        const urls = deploys.flatMap(deploy => (keys.has(deploy.key) && deploy.url ? [deploy.url] : []));
+        const checks = this.sources.environments?.latest(urls) ?? {};
+        const booths = mine.flatMap(item => {
+            const apps = deploys
+                .filter(deploy => deploy.key === item.key)
+                .map(deploy => {
+                    const check = deploy.url ? checks[deploy.url] : undefined;
+                    return {
+                        app: deploy.app,
+                        url: deploy.url,
+                        deployedAt: deploy.deployedAt,
+                        health: check?.health ?? 'unknown',
+                        status: check?.status ?? null,
+                    };
+                });
+            return apps.length ? [{ key: item.key, title: item.title, stage: item.stage, apps }] : [];
+        });
+        const last = Math.max(0, ...booths.flatMap(booth => booth.apps.map(app => app.deployedAt)));
+        return {
+            ok: true,
+            error: null,
+            booths: booths.sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true })),
+            storm: isStormy(weather),
+            consumers: weather.consumers,
+            redis: weather.redis,
+            lastDeployAt: last || null,
+            vpn,
+        };
+    }
+
+    /** A private project as a building in your private village. Its folder stays on the server. */
+    private building(project: Project): ProjectView {
+        return { id: project.id, name: project.name, building: project.building, repo: project.repo, with: project.with };
+    }
+
+    /** A pull request as an animal of the kind its repository was given; in a private project's repository, it lives there. */
+    private animal(pr: PullRequest, projects: Project[], now: number): PullRequestView {
+        const repo = this.settings.repos.find(r => r.repo === pr.repo);
+        const project = projects.find(p => p.repo?.toLowerCase() === pr.repo.toLowerCase()) ?? null;
+        return {
+            repo: pr.repo,
+            short: pr.repo.split('/')[1] ?? pr.repo,
+            pet: project?.pet ?? repo?.pet ?? 'dog',
+            farm: repo?.farm ?? 'sheep',
+            num: pr.number,
+            title: pr.title,
+            url: pr.url,
+            key: pr.issueKey,
+            draft: pr.draft,
+            idleDays: pr.updatedAt ? Math.floor((now - Date.parse(pr.updatedAt)) / DAY) : 0,
+            ...(pr.author ? { author: `gh:${pr.author.login}`, authorName: pr.author.name } : { author: 'me' }),
+            place: PLACE[pr.relation],
+            mood: MOOD[pr.health],
+            project: project?.id ?? null,
+            reviewers: pr.reviewers,
+        };
+    }
+}

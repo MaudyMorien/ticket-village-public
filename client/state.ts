@@ -1,0 +1,371 @@
+// The page state: what the server told us, what you selected, and the helpers walking around.
+import type { BookResponse, GeneratorStatus, Letter, LibraryResponse, Session, Standup, Tasks, World } from '../contract/index.js';
+import { api } from './api.js';
+import {
+    type Animal,
+    type Booth,
+    type House,
+    type Layout,
+    layoutWorld,
+    type Library,
+    type GeneratorHouse,
+    type Museum,
+    type Ornament,
+    type Place,
+    type Tower,
+} from './layout.js';
+import { crossroads, roadCol, T } from './map.js';
+import type { LampState } from './sprites.js';
+
+/** A Claude Code session at work, drawn as a figure walking to the house of its work item. */
+export interface Helper {
+    kind: 'helper';
+    id: string;
+    session: Session;
+    /** The house of its work item or the building of its private project. */
+    home: Place | null;
+    /** The pull request it works on, when that animal is on the map: it stands beside it. */
+    pr: Animal | null;
+    x: number;
+    y: number;
+    /** Points still to walk to, in order. */
+    path: [number, number][];
+    tx: number | null;
+    ty: number | null;
+}
+
+/** Anything you can click on the map. */
+export type Selectable = Place | Animal | Helper | Tower | Booth | Ornament | Library | Museum | GeneratorHouse;
+type SelectionRef =
+    | { kind: 'tower' }
+    | { kind: 'library' }
+    | { kind: 'museum' }
+    | { kind: 'generator' }
+    | { kind: 'decoration'; key: string }
+    | { kind: 'booth'; key: string }
+    | { kind: 'issue'; key: string }
+    | { kind: 'project'; id: string }
+    | { kind: 'pr'; repo: string; num: number }
+    | { kind: 'helper'; id: string };
+export type TimeMode = 'auto' | 'day' | 'night';
+
+/** Your choices, remembered per browser. */
+export const prefs = {
+    get<T>(key: string, fallback: T): T {
+        try {
+            const v = localStorage.getItem(`ticket-village:${key}`);
+            return v === null ? fallback : (JSON.parse(v) as T);
+        } catch {
+            return fallback;
+        }
+    },
+    set(key: string, value: unknown): void {
+        try {
+            localStorage.setItem(`ticket-village:${key}`, JSON.stringify(value));
+        } catch {
+            /* private window */
+        }
+    },
+};
+
+export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export const st = {
+    world: null as World | null,
+    lay: null as Layout | null,
+    sessions: [] as Session[],
+    history: [] as Session[],
+    tasks: null as Tasks | null,
+    worktree: Boolean(prefs.get('worktree', false)),
+    helpers: new Map<string, Helper>(),
+    selRef: null as SelectionRef | null,
+    hover: null as Selectable | null,
+    onlyMine: Boolean(prefs.get('onlyMine', false)),
+    mode: prefs.get<TimeMode>('mode', 'auto'),
+    waitingIds: new Set<string>(),
+    /** The stand-up, once the clock tower was opened; `standupError` when it could not be read. */
+    standup: null as Standup | null,
+    standupError: null as string | null,
+    /** The library's shelves once it was opened, and the book you are reading in it. */
+    shelves: null as LibraryResponse['shelves'] | null,
+    book: null as BookResponse | null,
+    /** The crystal you look at in the museum, by the start of its season. */
+    crystal: null as number | null,
+    libraryError: null as string | null,
+    /** How the docker environments are doing; null until read or when the server could not tell. */
+    generator: null as GeneratorStatus | null,
+};
+
+/** Whether the generator house stands on the map: only with environments in DOCKER_ENVS. */
+export const generatorShown = (): boolean => !!st.lay?.generator && !!st.generator?.environments.length;
+
+/** Whether the village sleeps: docker is off, or an environment is not (fully) up, and nothing is waking it. */
+export const villageAsleep = (): boolean =>
+    !!st.generator?.environments.length &&
+    !st.generator.busy &&
+    (st.generator.engine !== 'up' || st.generator.environments.some(e => e.state !== 'up'));
+
+/** Reads the generator; resolves to true when a wake-up just finished. */
+export async function loadGenerator(): Promise<boolean> {
+    const wasBusy = st.generator?.busy ?? false;
+    st.generator = await api.generator();
+    return wasBusy && !st.generator.busy;
+}
+
+// ---------- change notifications ----------
+const listeners: (() => void)[] = [];
+export const onChange = (listener: () => void): void => {
+    listeners.push(listener);
+};
+/** Something in the state changed: redraw what depends on it. */
+export function changed(): void {
+    for (const listener of listeners) listener();
+}
+
+// ---------- selection ----------
+export const allPrs = (): Animal[] => (st.lay ? [...st.lay.housePrs, ...st.lay.review, ...st.lay.yard] : []);
+
+function resolve(ref: SelectionRef | null): Selectable | null {
+    if (!ref || !st.lay) return null;
+    if (ref.kind === 'tower') return st.lay.tower;
+    if (ref.kind === 'library') return st.lay.library;
+    if (ref.kind === 'museum') return st.lay.museum;
+    if (ref.kind === 'generator') return generatorShown() ? st.lay.generator : null;
+    if (ref.kind === 'decoration') return st.lay.decorations.find(d => d.key === ref.key) || null;
+    if (ref.kind === 'booth') return st.lay.booths.find(b => b.key === ref.key) || null;
+    if (ref.kind === 'issue') return st.lay.houses.find(h => h.key === ref.key) || null;
+    if (ref.kind === 'project') return st.lay.projectHouses.find(h => h.id === ref.id) || null;
+    if (ref.kind === 'pr') return allPrs().find(p => p.repo === ref.repo && p.num === ref.num) || null;
+    return st.helpers.get(ref.id) || null;
+}
+export const selected = (): Selectable | null => resolve(st.selRef);
+
+export function select(obj: Selectable | null): void {
+    st.selRef = !obj
+        ? null
+        : obj.kind === 'tower'
+          ? { kind: 'tower' }
+          : obj.kind === 'library'
+            ? { kind: 'library' }
+            : obj.kind === 'museum'
+              ? { kind: 'museum' }
+              : obj.kind === 'generator'
+                ? { kind: 'generator' }
+                : obj.kind === 'decoration'
+                  ? { kind: 'decoration', key: obj.key }
+                  : obj.kind === 'booth'
+                    ? { kind: 'booth', key: obj.key }
+                    : obj.kind === 'issue'
+                      ? { kind: 'issue', key: obj.key }
+                      : obj.kind === 'project'
+                        ? { kind: 'project', id: obj.id }
+                        : obj.kind === 'pr'
+                          ? { kind: 'pr', repo: obj.repo, num: obj.num }
+                          : { kind: 'helper', id: obj.id };
+    changed();
+}
+
+/** Your issues in street order, to choose from when you move a helper. */
+export const myIssues = (): { key: string; title: string }[] =>
+    (st.lay?.houses ?? [])
+        .filter(h => h.owner === 'me')
+        .map(h => ({ key: h.key, title: h.title }))
+        .sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+
+/** Your private projects, to choose from when you move a helper. */
+export const myProjects = (): { id: string; name: string }[] => (st.lay?.projectHouses ?? []).map(p => ({ id: p.id, name: p.name }));
+
+/** The box around a thing on the map, in map pixels: [left, top, right, bottom]. */
+export function rectOf(obj: Selectable): [number, number, number, number] {
+    if (obj.kind === 'issue' || obj.kind === 'project') return [obj.hx - 3, obj.hy - 1, obj.hx + 64, obj.hy + 50];
+    if (obj.kind === 'tower') return [obj.hx - 2, obj.hy - 8, obj.hx + 34, obj.hy + 66];
+    if (obj.kind === 'library' || obj.kind === 'museum') return [obj.hx, obj.hy + 2, obj.hx + 48, obj.hy + 48];
+    if (obj.kind === 'generator') return [obj.hx, obj.hy, obj.hx + 40, obj.hy + 34];
+    if (obj.kind === 'decoration') return [obj.hx, obj.hy, obj.hx + 16, obj.hy + 16];
+    if (obj.kind === 'booth') return [obj.hx - 2, obj.hy - 6, obj.hx + 34, obj.hy + 31];
+    if (obj.kind === 'pr') return [obj.cx - 4, obj.cy - 4, obj.cx + 18, obj.cy + 13];
+    return [obj.x - 6, obj.y - 12, obj.x + 6, obj.y + 4];
+}
+
+// ---------- helpers ----------
+/** Gives every active session a figure and sends it to the door of its house. */
+export function syncHelpers(): void {
+    const active = st.sessions.filter(s => s.state === 'working' || s.state === 'waiting');
+    const seen = new Set<string>();
+    const perHome: Record<string, number> = {};
+    let homeless = 0;
+    for (const session of active) {
+        seen.add(session.id);
+        // A pull request from its first message, unless you linked it by hand: it goes to that animal's
+        // house, or stands beside it in the pen. Otherwise a private project wins over a key, as on the server.
+        const pr = session.pr && session.keySource !== 'manual' ? animalOf(session.pr) : null;
+        const home: Place | null = pr
+            ? pr.house
+            : (session.project
+                  ? st.lay?.projectHouses.find(h => h.id === session.project)
+                  : st.lay?.houses.find(h => h.key === session.key)) || null;
+        let tx: number;
+        let ty: number;
+        if (pr && !home) {
+            const n = (perHome[pen(pr)] = (perHome[pen(pr)] || 0) + 1);
+            tx = pr.cx - 8 - (n - 1) * 10;
+            ty = pr.cy + 12;
+        } else if (home) {
+            // At the front door; a second and third helper stand beside the first.
+            const id = homeId(home);
+            const n = (perHome[id] = (perHome[id] || 0) + 1);
+            const side = n === 1 ? 0 : (n % 2 === 0 ? -1 : 1) * Math.ceil((n - 1) / 2);
+            tx = home.hx + 24 + side * 11;
+            ty = home.hy + 44;
+        } else {
+            tx = (roadCol(0) - 2) * T - homeless * 14;
+            ty = 15 * T;
+            homeless++;
+        }
+        let helper = st.helpers.get(session.id);
+        if (!helper) {
+            const start = crossroads();
+            helper = { kind: 'helper', id: session.id, session, home, pr, x: start.x, y: start.y, path: [], tx: null, ty: null };
+            st.helpers.set(session.id, helper);
+        }
+        helper.session = session;
+        helper.home = home;
+        helper.pr = pr;
+        if (helper.tx !== tx || helper.ty !== ty) {
+            helper.tx = tx;
+            helper.ty = ty;
+            // Down the main road to the village's road, along it to the gate, through the gate onto the
+            // village path in front of the house, and up to the front door.
+            helper.path = home
+                ? [
+                      [crossroads().x, home.roadY],
+                      [home.gateX, home.roadY],
+                      [home.gateX, home.pathY],
+                      [tx, home.pathY],
+                      [tx, ty],
+                  ]
+                : [[tx, ty]];
+            if (reduceMotion) {
+                helper.x = tx;
+                helper.y = ty;
+                helper.path = [];
+            }
+        }
+    }
+    for (const id of [...st.helpers.keys()]) {
+        if (!seen.has(id)) st.helpers.delete(id);
+    }
+}
+
+const pen = (pr: Animal): string => `pr:${pr.repo}#${pr.num}`;
+
+/** The animal of a pull request, when it is on the map. */
+function animalOf(ref: { repo: string; num: number }): Animal | null {
+    const lay = st.lay;
+    if (!lay) return null;
+    const repo = ref.repo.toLowerCase();
+    return [...lay.housePrs, ...lay.review, ...lay.yard].find(p => p.num === ref.num && p.repo.toLowerCase() === repo) ?? null;
+}
+
+/** The helpers working on a pull request. */
+export const helpersForPr = (pr: Animal): Helper[] => [...st.helpers.values()].filter(h => h.pr === pr);
+
+const homeId = (home: Place): string => (home.kind === 'project' ? `project:${home.id}` : home.key);
+
+export const helpersFor = (place: Place): Helper[] =>
+    [...st.helpers.values()].filter(h => h.home !== null && homeId(h.home) === homeId(place));
+
+export function lampState(place: Place): LampState {
+    let state: LampState = 'none';
+    for (const helper of helpersFor(place)) {
+        if (helper.session.state === 'waiting') return 'waiting';
+        state = 'working';
+    }
+    return state;
+}
+
+// ---------- mail ----------
+/** The newest letter you opened, per issue: Jira does not know what you read, your browser does. */
+const seenMail = (): Record<string, string> => prefs.get<Record<string, string>>('mailSeen', {});
+
+/** The letters at a house you did not open yet. */
+export function unreadMail(house: House): Letter[] {
+    const seen = seenMail()[house.key];
+    return house.mail.filter(letter => !seen || Date.parse(letter.at) > Date.parse(seen));
+}
+
+/** Remembers the letters at a house as read; forgets issues that left the sprint. */
+export function markMailRead(house: House): void {
+    const latest = house.mail.at(-1)?.at;
+    if (!latest) return;
+    const keys = new Set(st.lay?.houses.map(h => h.key) ?? []);
+    const seen = Object.fromEntries(Object.entries(seenMail()).filter(([key]) => keys.has(key)));
+    prefs.set('mailSeen', { ...seen, [house.key]: latest });
+}
+
+// ---------- loading ----------
+export async function loadWorld(fresh: boolean): Promise<World> {
+    const world = await api.world(fresh);
+    st.world = world;
+    st.lay = layoutWorld(world);
+    syncHelpers();
+    return world;
+}
+
+/** Reads the sessions; resolves to true when a helper started waiting for you since the last time. */
+export async function loadSessions(): Promise<boolean> {
+    const { sessions, history = [] } = await api.sessions();
+    const waitingNow = new Set(sessions.filter(s => s.state === 'waiting').map(s => s.id));
+    const someoneNew = [...waitingNow].some(id => !st.waitingIds.has(id));
+    st.history = history;
+    st.waitingIds = waitingNow;
+    st.sessions = sessions;
+    syncHelpers();
+    return someoneNew;
+}
+
+export async function loadShelves(): Promise<void> {
+    try {
+        st.shelves = (await api.library()).shelves;
+        st.libraryError = null;
+    } catch (err) {
+        st.libraryError = (err as Error).message;
+    }
+}
+
+export async function loadBook(id: string): Promise<void> {
+    try {
+        st.book = await api.book(id);
+        st.libraryError = null;
+    } catch (err) {
+        st.libraryError = (err as Error).message;
+    }
+}
+
+export async function loadStandup(fresh: boolean): Promise<void> {
+    try {
+        st.standup = await api.standup(fresh);
+        st.standupError = null;
+    } catch (err) {
+        st.standupError = (err as Error).message;
+    }
+}
+
+const today = (now: Date): string => `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+const BELL_BEFORE = 15; // minutes
+
+/** The clock tower rings on workdays from a quarter before the stand-up until you open it. */
+export function towerRinging(now = new Date()): boolean {
+    const time = st.world?.standupTime;
+    if (!time || now.getDay() === 0 || now.getDay() === 6) return false;
+    if (prefs.get<string | null>('standupOpened', null) === today(now)) return false;
+    const [h = 0, m = 0] = time.split(':').map(Number);
+    return now.getHours() * 60 + now.getMinutes() >= h * 60 + m - BELL_BEFORE;
+}
+
+/** Remembers that you opened today's stand-up, so the bell stops. */
+export const standupOpened = (now = new Date()): void => prefs.set('standupOpened', today(now));
+
+export async function loadTasks(): Promise<void> {
+    st.tasks = await api.tasks();
+}

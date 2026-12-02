@@ -1,0 +1,418 @@
+// The details modal: what you clicked on the map, and its buttons.
+import type { IssueTask, SendTaskRequest } from '../contract/index.js';
+import { api } from './api.js';
+import type { Dock } from './dock.js';
+import { byId } from './dom.js';
+import { type Cue, sound } from './sound.js';
+import type { Animal, House, ProjectHouse } from './layout.js';
+import {
+    bookPanel,
+    boothPanel,
+    decorationPanel,
+    libraryPanel,
+    generatorPanel,
+    museumPanel,
+    crystalPanel,
+    helperPanel,
+    issuePanel,
+    type LinkChoices,
+    PROJECT_VALUE,
+    prPanel,
+    projectPanel,
+    setupPanel,
+    standupPanel,
+} from './panel.js';
+import {
+    allPrs,
+    changed,
+    helpersFor,
+    helpersForPr,
+    loadSessions,
+    loadBook,
+    loadShelves,
+    loadStandup,
+    markMailRead,
+    myIssues,
+    myProjects,
+    prefs,
+    type Selectable,
+    select,
+    selected,
+    st,
+    standupOpened,
+    unreadMail,
+} from './state.js';
+import { copy, toast } from './toast.js';
+
+// The prompt you paste into a new Claude session to send a helper to a house.
+const HELPER_PROMPT = (key: string): string => `Pak ${key} op`;
+const REVIEW_PROMPT = (pr: Animal): string => `Review ${pr.url}`;
+// Actions that open a helper terminal close the modal, so the terminal under the map is in view.
+const TERMINAL_ACTIONS = ['open-term', 'task', 'pr-task', 'project-task', 'resume-helper'];
+
+export interface Details {
+    /** Selects a thing and shows its details. */
+    open(obj: Selectable): void;
+    isOpen(): boolean;
+    render(): void;
+}
+
+/** Fills {key}, {url}, ... in a prompt from tasks.json. */
+const fill = (template: string, values: Record<string, string | number>): string =>
+    template.replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match));
+
+/** The sound of opening something on the map: an animal chirps, the library rustles, the museum sparkles. */
+const OPEN_CUE: Partial<Record<Selectable['kind'], Cue>> = {
+    pr: 'pet',
+    library: 'page',
+    museum: 'crystal',
+    tower: 'ding',
+    generator: 'hum',
+};
+
+interface TaskRequest {
+    key: string | null;
+    /** A private project, with its name for the messages. */
+    project?: { id: string; name: string };
+    prompt: string;
+    /** How the toast names the task. */
+    label: string;
+    title?: string;
+    forceNew?: boolean;
+    /** The pull request it is about: a helper already on it gets the task. */
+    pr?: { repo: string; num: number };
+}
+
+/** What the details need from the page: a wake-up wants the generator read more often. */
+export interface DetailsDeps {
+    generatorBusy(): void;
+}
+
+export function createDetails(dock: Dock, deps: DetailsDeps): Details {
+    const panel = byId('panel');
+    // Closing the modal (×, Esc or a click next to it) also clears the selection.
+    const modal = byId<HTMLDialogElement>('modal');
+    modal.addEventListener('close', () => {
+        sound.cue('close');
+        select(null);
+    });
+    modal.addEventListener('click', e => {
+        if (e.target === modal) modal.close();
+    });
+    byId('modalClose').addEventListener('click', () => modal.close());
+
+    let lastHtml = '';
+    // The letters that were new when you opened a house; they stay marked while it is open.
+    let freshMail: { key: string; ids: string[] } | null = null;
+    function render(): void {
+        const sel = selected();
+        if (modal.open && !sel) modal.close();
+        const lay = st.lay;
+        const ctx = { people: lay?.people ?? {}, site: st.world?.jira.site ?? null, tasks: st.tasks, worktree: st.worktree };
+        const choices: LinkChoices = { issues: myIssues(), projects: myProjects() };
+        let html: string;
+        if (!sel) html = setupPanel(st.world);
+        else if (sel.kind === 'issue')
+            html = issuePanel(sel, {
+                ...ctx,
+                choices,
+                helpers: helpersFor(sel),
+                terminals: dock.forKey(sel.key),
+                liveTerminals: dock.live(),
+                history: st.history.filter(h => h.key === sel.key && !h.project),
+                prs: lay?.housePrs.filter(p => p.house === sel) ?? [],
+                freshMail: freshMail?.key === sel.key ? freshMail.ids : [],
+            });
+        else if (sel.kind === 'project')
+            html = projectPanel(sel, {
+                ...ctx,
+                choices,
+                helpers: helpersFor(sel),
+                terminals: dock.forProject(sel.id),
+                liveTerminals: dock.live(),
+                history: st.history.filter(h => h.project === sel.id),
+                prs: lay?.housePrs.filter(p => p.house === sel) ?? [],
+            });
+        else if (sel.kind === 'pr') html = prPanel(sel, { ...ctx, helpers: helpersForPr(sel), liveTerminals: dock.live(), choices });
+        else if (sel.kind === 'decoration') {
+            const total = (lay?.decorations.length ?? 0) + (lay?.hiddenDecorations ?? 0);
+            html = decorationPanel(
+                sel,
+                total,
+                (lay?.hiddenDecorations ?? 0) + (lay?.decorations.indexOf(sel) ?? 0) + 1,
+                lay?.season ?? 'season',
+                lay?.storedDecorations ?? 0,
+            );
+        } else if (sel.kind === 'booth' && lay?.acc) html = boothPanel(sel, lay.acc, lay.accApps);
+        else if (sel.kind === 'booth') html = setupPanel(st.world);
+        else if (sel.kind === 'library') html = st.book ? bookPanel(st.book, helperChoices()) : libraryPanel(st.shelves, st.libraryError);
+        else if (sel.kind === 'museum') {
+            const crystal = st.crystal === null ? null : [...sel.crystals, sel.growing].find(c => c.start === st.crystal);
+            html = crystal ? crystalPanel(crystal, crystal === sel.growing) : museumPanel(sel);
+        } else if (sel.kind === 'generator') html = st.generator ? generatorPanel(st.generator) : setupPanel(st.world);
+        else if (sel.kind === 'tower') html = standupPanel(st.standup, st.standupError, st.world?.standupTime ?? null);
+        else html = helperPanel(sel, choices, dock.live());
+        if (html !== lastHtml) {
+            panel.innerHTML = html;
+            lastHtml = html;
+        }
+    }
+
+    /** The server routes a task to the helper that already knows the work item (see the task router). */
+    async function routeTask({ key, project, prompt, title, label, forceNew = false, pr }: TaskRequest): Promise<void> {
+        const request: SendTaskRequest = { key, project: project?.id ?? null, pr, title, prompt, forceNew, worktree: st.worktree };
+        const result = await api.sendTask(request);
+        const at = project?.name ?? key;
+        if (result.outcome === 'app') {
+            const where =
+                result.focused || !result.error ? 'runs in the Claude app' : `runs in the Claude app, which did not open (${result.error})`;
+            try {
+                await navigator.clipboard.writeText(prompt);
+                toast(`The helper for ${at} ${where}. The instruction is copied: paste it there.`);
+            } catch {
+                toast(`The helper for ${at} ${where}. Tell it: ${prompt}`);
+            }
+            return;
+        }
+        dock.adopt(result.terminal);
+        if (result.outcome === 'typed') toast(`Sent to the helper that is already at ${at}: ${label}.`);
+        else if (result.outcome === 'resumed') toast(`The last helper for ${at} is back: ${label}.`);
+        else toast(at ? `A new helper is on the way to ${at}: ${label}.` : `A new helper is on its way: ${label}.`);
+    }
+
+    function sendTask(button: HTMLButtonElement, task: TaskRequest): void {
+        button.disabled = true;
+        routeTask(task).catch((err: Error) => {
+            button.disabled = false;
+            toast(`Could not reach a helper: ${err.message}`);
+        });
+    }
+
+    // Moves a helper to another issue or project (or to none); it wins over the branch, its messages and its folder from then on.
+    async function relinkHelper(id: string, value: string): Promise<void> {
+        const project = value.startsWith(PROJECT_VALUE) ? value.slice(PROJECT_VALUE.length) : null;
+        const key = project ? null : value || null;
+        try {
+            await api.linkSession(id, { key, project });
+            const name = project ? (myProjects().find(p => p.id === project)?.name ?? project) : key;
+            toast(name ? `The helper now belongs to ${name}.` : 'The helper no longer belongs to an issue or project.');
+            await loadSessions();
+            changed();
+        } catch (err) {
+            toast(`Could not move the helper: ${(err as Error).message}`);
+        }
+    }
+
+    async function openSession(id: string, button: HTMLButtonElement): Promise<void> {
+        button.disabled = true;
+        try {
+            const { ok, body } = await api.openSession(id);
+            if (ok && body.focused) {
+                const first = st.sessions.find(s => s.id === id)?.firstPrompt;
+                toast(
+                    first
+                        ? `The Claude app is in front. Look for the session that started with "${first.slice(0, 60)}".`
+                        : 'The Claude app is in front.',
+                );
+            } else if (ok) {
+                toast('Opening the session in the Claude app.');
+            } else if (body.command) {
+                copy(body.command, `That didn't work (${body.error}). The command`);
+            } else {
+                toast(body.error || 'Could not open the session.');
+            }
+        } catch (err) {
+            toast(`Could not open the session: ${(err as Error).message}`);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    function issueAction(b: HTMLButtonElement, house: House): void {
+        const act = b.dataset.act;
+        if (act === 'copy-key') copy(house.key, house.key);
+        if (act === 'copy-prompt')
+            copy(fill(st.tasks?.issue[0]?.prompt || HELPER_PROMPT(house.key), { key: house.key, title: house.title }), 'Helper prompt');
+        if (act === 'task') {
+            const task: IssueTask | undefined = st.tasks?.issue.find(t => t.id === b.dataset.task);
+            if (!task) return;
+            sendTask(b, {
+                key: house.key,
+                prompt: fill(task.prompt, { key: house.key, title: house.title }),
+                label: task.label.toLowerCase(),
+                forceNew: b.dataset.new === '1',
+            });
+        }
+        if (act === 'resume-helper' && b.dataset.id) {
+            b.disabled = true;
+            dock.resume(house.key, b.dataset.id)
+                .then(() => toast(`The last helper for ${house.key} is back. Continue in the terminal under the map.`))
+                .catch((err: Error) => {
+                    b.disabled = false;
+                    toast(`Could not continue the helper: ${err.message}`);
+                });
+        }
+    }
+
+    function projectAction(b: HTMLButtonElement, project: ProjectHouse): void {
+        const act = b.dataset.act;
+        if (act === 'project-task') {
+            const prompt = byId<HTMLTextAreaElement>('projectPrompt').value.trim();
+            if (!prompt) {
+                toast('Tell the helper what to do first.');
+                return;
+            }
+            sendTask(b, {
+                key: null,
+                project: { id: project.id, name: project.name },
+                prompt,
+                label: prompt.length > 50 ? `${prompt.slice(0, 50)}…` : prompt,
+                forceNew: b.dataset.new === '1',
+            });
+        }
+        if (act === 'resume-helper' && b.dataset.id) {
+            b.disabled = true;
+            dock.resume(null, b.dataset.id)
+                .then(() => toast(`The last helper for ${project.name} is back. Continue in the terminal under the map.`))
+                .catch((err: Error) => {
+                    b.disabled = false;
+                    toast(`Could not continue the helper: ${err.message}`);
+                });
+        }
+    }
+
+    /** The helpers at work at a house or project: a book can only go to a helper the router can find. */
+    function helperChoices(): { id: string; label: string }[] {
+        return [...st.helpers.values()].flatMap(helper => {
+            const home = helper.home;
+            if (!home) return [];
+            const where = home.kind === 'project' ? home.name : home.key;
+            const first = helper.session.firstPrompt ? `: ${helper.session.firstPrompt.slice(0, 40)}` : '';
+            return [{ id: helper.id, label: `${where}${first}` }];
+        });
+    }
+
+    /** Wakes up the village, or restarts one environment; the generator is then read more often. */
+    async function wake(name: string | null): Promise<void> {
+        try {
+            st.generator = await api.wake(name);
+            deps.generatorBusy();
+            toast(name ? `Restarting ${name}…` : 'Waking up the village…');
+        } catch (err) {
+            toast(`Could not wake the village: ${(err as Error).message}`);
+        }
+        changed();
+    }
+
+    function giveBook(b: HTMLButtonElement): void {
+        const book = st.book;
+        const helper = st.helpers.get(byId<HTMLSelectElement>('bookHelper').value);
+        const home = helper?.home;
+        if (!book || !home) return;
+        const prompt = fill(st.tasks?.book?.prompt ?? 'Lees {path} en houd daar rekening mee in wat je doet.', { path: book.path });
+        setTimeout(() => modal.close(), 0);
+        sendTask(b, {
+            key: home.kind === 'issue' ? home.key : null,
+            ...(home.kind === 'project' ? { project: { id: home.id, name: home.name } } : {}),
+            prompt,
+            label: `read "${book.title}"`,
+        });
+    }
+
+    function prAction(b: HTMLButtonElement): void {
+        const pr = allPrs().find(p => p.repo === b.dataset.repo && p.num === Number(b.dataset.num));
+        const task = st.tasks?.pr[b.dataset.task as keyof NonNullable<typeof st.tasks>['pr']];
+        if (!pr || !task) return;
+        sendTask(b, {
+            key: pr.key,
+            pr: { repo: pr.repo, num: pr.num },
+            title: `#${pr.num}`,
+            prompt: fill(task.prompt, { key: pr.key || '', url: pr.url, num: pr.num, repo: pr.repo, title: pr.title }),
+            label: task.label
+                .replace(/^Send a helper to /, '')
+                .replace(/ with a helper$/, '')
+                .toLowerCase(),
+        });
+    }
+
+    panel.addEventListener('change', e => {
+        const target = e.target as HTMLInputElement | HTMLSelectElement;
+        if (target.dataset.relink) {
+            void relinkHelper(target.dataset.relink, target.value);
+            return;
+        }
+        if (target instanceof HTMLInputElement && target.id === 'useWorktree') {
+            st.worktree = target.checked;
+            prefs.set('worktree', st.worktree);
+        }
+    });
+
+    panel.addEventListener('click', e => {
+        const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');
+        const sel = selected();
+        if (!b || !sel) return;
+        const act = b.dataset.act ?? '';
+        sound.cue(act === 'open-crystal' ? 'crystal' : act === 'open-book' ? 'page' : 'click');
+        if (act === 'project-task' && !byId<HTMLTextAreaElement>('projectPrompt').value.trim()) {
+            toast('Tell the helper what to do first.');
+            return;
+        }
+        if (TERMINAL_ACTIONS.includes(act)) setTimeout(() => modal.close(), 0);
+        if (act === 'pr-task') prAction(b);
+        else if (act === 'open-session' && b.dataset.id) void openSession(b.dataset.id, b);
+        else if (act === 'open-term' && b.dataset.id) dock.show(b.dataset.id);
+        else if (act === 'copy-review' && sel.kind === 'pr') copy(REVIEW_PROMPT(sel), 'Review prompt');
+        else if (act === 'copy-standup' && st.standup) copy(st.standup.text, 'Stand-up');
+        else if (act === 'open-book' && b.dataset.id) {
+            void loadBook(b.dataset.id).then(changed);
+        } else if (act === 'open-crystal') {
+            st.crystal = Number(b.dataset.start);
+            changed();
+        } else if (act === 'wake-village' || act === 'restart-env') {
+            void wake(act === 'restart-env' ? (b.dataset.name ?? null) : null);
+        } else if (act === 'museum-back') {
+            st.crystal = null;
+            changed();
+        } else if (act === 'library-back') {
+            st.book = null;
+            changed();
+        } else if (act === 'copy-book-path' && st.book) copy(st.book.path, 'The path');
+        else if (act === 'give-book') giveBook(b);
+        else if (act === 'show-house') {
+            const house = st.lay?.houses.find(h => h.key === b.dataset.key);
+            if (house) select(house);
+        } else if (act === 'refresh-standup') {
+            st.standup = null;
+            st.standupError = null;
+            render();
+            void loadStandup(true).then(changed);
+        } else if (sel.kind === 'issue') issueAction(b, sel);
+        else if (sel.kind === 'project') projectAction(b, sel);
+    });
+
+    return {
+        open(obj) {
+            sound.cue(OPEN_CUE[obj.kind] ?? 'open');
+            select(obj);
+            if (!modal.open) modal.showModal();
+            if (obj.kind === 'issue') {
+                // Opening a house reads its mail: the flag goes down.
+                freshMail = { key: obj.key, ids: unreadMail(obj).map(letter => letter.id) };
+                markMailRead(obj);
+                changed();
+            }
+            if (obj.kind === 'museum') st.crystal = null;
+            if (obj.kind === 'library') {
+                st.book = null;
+                void loadShelves().then(changed);
+            }
+            if (obj.kind === 'tower') {
+                // Opening the stand-up stops the bell for today.
+                standupOpened();
+                void loadStandup(false).then(changed);
+            }
+        },
+        isOpen: () => modal.open,
+        render,
+    };
+}

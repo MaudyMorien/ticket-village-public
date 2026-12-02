@@ -1,0 +1,176 @@
+// The HTML overlay over the map: signs for villages and pens, and a button label per house and pen animal.
+import { byId } from './dom.js';
+import type { Layout } from './layout.js';
+import { H, ISLAND, LIGHTHOUSE, PENS, SQUARE, T, W } from './map.js';
+import { esc, MOODS, prMoodLabel, STAGES } from './panel.js';
+import { appColor, STAGE_COLOR } from './sprites.js';
+import { generatorShown, type Selectable, selected, st } from './state.js';
+
+export interface Labels {
+    rebuild(lay: Layout): void;
+    /** Marks the selected label and dims labels that are not yours when "only mine" is on. */
+    sync(): void;
+}
+
+const pct = (v: number, total: number): string => `${(v / total) * 100}%`;
+const brokenNote = (n: number): string[] => (n ? [`${n} give${n === 1 ? 's' : ''} a server error`] : []);
+
+export function createLabels(deps: { open(obj: Selectable): void; dragged(): boolean }): Labels {
+    const overlay = byId('overlay');
+    let labels = new Map<Selectable, HTMLButtonElement>();
+
+    function sign(x: number, y: number, html: string): void {
+        const el = document.createElement('div');
+        el.className = 'sign';
+        el.style.left = pct(x, W);
+        el.style.top = pct(y, H);
+        el.innerHTML = html;
+        overlay.appendChild(el);
+    }
+
+    function label(obj: Selectable, x: number, y: number, html: string, aria: string): void {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'lbl';
+        b.style.left = pct(x, W);
+        b.style.top = pct(y, H);
+        b.innerHTML = html;
+        b.setAttribute('aria-label', aria);
+        b.title = aria;
+        b.addEventListener('click', () => {
+            if (!deps.dragged()) deps.open(obj);
+        });
+        overlay.appendChild(b);
+        labels.set(obj, b);
+    }
+
+    const avatar = (lay: Layout, id: string): string => {
+        const person = lay.people[id];
+        return person ? `<span class="ava" style="--c:${person.color}">${esc(person.ini)}</span>` : '';
+    };
+
+    return {
+        rebuild(lay) {
+            overlay.innerHTML = '';
+            labels = new Map();
+            for (const v of lay.villages) {
+                const extra = v.hidden ? `<small>+${v.hidden} more</small>` : '';
+                const note = v.owner && v.owner !== 'me' ? '<small>open work</small>' : '';
+                sign((v.vx + 1) * T, (v.vy - 1) * T + 1, `${esc(v.name)}${note}${extra}`);
+            }
+            for (const p of PENS) {
+                const extra = lay.hidden[p.id] ? `<small>+${lay.hidden[p.id]} more</small>` : '';
+                sign((p.vx + 1) * T, (p.vy - 1) * T + 1, `${esc(p.name)}<small>${esc(p.note)}</small>${extra}`);
+            }
+            if (SQUARE) {
+                const done = lay.decorations.length + lay.hiddenDecorations;
+                const note = done
+                    ? `<small>${done} issue${done === 1 ? '' : 's'} done this ${lay.season}</small>`
+                    : '<small>stand-up</small>';
+                sign((SQUARE.vx + 1) * T, (SQUARE.vy - 1) * T + 1, `Village square${note}`);
+            }
+            if (ISLAND && lay.acc) {
+                const acc = lay.acc;
+                const notes =
+                    acc.vpn?.up === false
+                        ? ['in the mist: the VPN is off']
+                        : !acc.ok
+                          ? ['acceptance cannot be reached']
+                          : [
+                                ...(acc.storm && acc.redis
+                                    ? [`storm: Redis ${Math.round((acc.redis.used / acc.redis.max) * 100)}% full`]
+                                    : []),
+                                ...(acc.booths.length ? [] : ['none of your issues is on acc']),
+                                ...brokenNote(acc.booths.filter(b => b.apps.some(app => app.health === 'broken')).length),
+                            ];
+                sign((ISLAND.vx + 2) * T, (ISLAND.vy - 1) * T + 1, `Acc island${notes.map(n => `<small>${esc(n)}</small>`).join('')}`);
+                if (LIGHTHOUSE && acc.vpn) {
+                    const vpn = acc.vpn.up ? `VPN on${acc.vpn.via ? ` (${esc(acc.vpn.via)})` : ''}` : 'VPN off';
+                    sign(LIGHTHOUSE.x + 4, LIGHTHOUSE.y - T + 1, `Lighthouse<small>${vpn}</small>`);
+                }
+            }
+            for (const b of lay.booths) {
+                const pennants = b.apps.map(app => `<i class="sd" style="--sc:${appColor(lay.accApps, app.app)}"></i>`).join('');
+                label(
+                    b,
+                    b.hx + 16,
+                    b.hy + 34,
+                    `${pennants}${esc(b.key.split('-').pop())}${b.apps.some(app => app.health === 'broken') ? '<b class="err">!</b>' : ''}`,
+                    `${b.key} on acceptance: ${b.apps.map(a => a.app).join(', ')}`,
+                );
+            }
+            if (lay.library) label(lay.library, lay.library.hx + 24, lay.library.hy + 50, 'Library', 'Library: the memory of Claude Code');
+            // Its text follows the generator, which is read more often than the village: see sync().
+            if (lay.generator) label(lay.generator, lay.generator.hx + 20, lay.generator.hy + 36, '', 'Generator');
+            if (lay.museum) {
+                const n = lay.museum.crystals.length;
+                label(
+                    lay.museum,
+                    lay.museum.hx + 24,
+                    lay.museum.hy + 50,
+                    'Crystal museum',
+                    `Crystal museum: ${n} crystal${n === 1 ? '' : 's'}, one for every season gone by (the newest three on show)`,
+                );
+            }
+            if (lay.tower) {
+                const time = st.world?.standupTime;
+                label(
+                    lay.tower,
+                    lay.tower.hx + 16,
+                    lay.tower.hy + 70,
+                    `Stand-up${time ? ` ${esc(time)}` : ''}`,
+                    'Clock tower: your stand-up',
+                );
+            }
+            for (const it of lay.houses) {
+                const stage = STAGES.find(([key]) => key === it.status)?.[1] ?? it.statusName;
+                label(
+                    it,
+                    it.hx + 26,
+                    it.hy + 48,
+                    `<i class="sd" style="--sc:${STAGE_COLOR[it.status]}"></i>${esc(it.key.split('-').pop())}${it.owner ? avatar(lay, it.owner) : ''}`,
+                    `${it.key}, ${stage}: ${it.title}`,
+                );
+            }
+            for (const project of lay.projectHouses) {
+                label(
+                    project,
+                    project.hx + 26,
+                    project.hy + 48,
+                    `<i class="sd" style="--sc:${lay.people.me.color}"></i>${esc(project.name)}`,
+                    `${project.name}, private project`,
+                );
+            }
+            for (const pr of [...lay.review, ...lay.yard]) {
+                label(
+                    pr,
+                    pr.bx + 7,
+                    pr.by + 13,
+                    `<i class="sd" style="--sc:${pr.draft ? '#8e9886' : MOODS[pr.mood].color}"></i>#${pr.num}${pr.author === 'me' ? '' : avatar(lay, pr.author)}`,
+                    `${pr.short} #${pr.num}: ${prMoodLabel(pr)}`,
+                );
+            }
+        },
+        sync() {
+            const sel = selected();
+            for (const [obj, el] of labels) {
+                el.classList.toggle('sel', obj === sel);
+                if (obj.kind === 'generator') {
+                    el.hidden = !generatorShown();
+                    const envs = st.generator?.environments ?? [];
+                    const up = envs.filter(e => e.state === 'up').length;
+                    const text = st.generator?.busy ? 'Generator: waking up' : `Generator ${up}/${envs.length}`;
+                    if (el.textContent !== text) {
+                        el.textContent = text;
+                        el.title = `Generator: ${up} of ${envs.length} docker environments up`;
+                        el.setAttribute('aria-label', el.title);
+                    }
+                }
+                if (obj.kind === 'issue') {
+                    el.classList.toggle('me', obj.owner === 'me');
+                    el.classList.toggle('dim', st.onlyMine && obj.owner !== 'me');
+                }
+            }
+        },
+    };
+}

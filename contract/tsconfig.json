@@ -1,0 +1,13 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2023"],
+    "types": [],
+    "rootDir": ".",
+    "outDir": "../dist/contract",
+    "tsBuildInfoFile": "../dist/.contract.tsbuildinfo"
+  },
+  "include": ["*.ts"]
+}

@@ -1,0 +1,104 @@
+// Boots the page: creates the parts, wires them together and starts polling.
+import { createDetails } from './details.js';
+import { createDock } from './dock.js';
+import { byId } from './dom.js';
+import { createLabels } from './labels.js';
+import { drawLegend } from './legend.js';
+import { createRenderer } from './render.js';
+import { changed, loadGenerator, loadSessions, loadTasks, loadWorld, onChange, st, towerRinging, unreadMail } from './state.js';
+import { toast } from './toast.js';
+import { createToolbar } from './toolbar.js';
+import { createViewport, type Viewport } from './viewport.js';
+import { showInTab } from './favicon.js';
+import { sound } from './sound.js';
+
+const WORLD_EVERY = 60 * 1000;
+const SESSIONS_EVERY = 4 * 1000;
+
+// The renderer draws what the viewport shows; the viewport is made right after it.
+let view: Viewport | null = null;
+const renderer = createRenderer(byId<HTMLCanvasElement>('cv'), () => view?.camera() ?? null);
+const dock = createDock({ toast, onChange: changed });
+const details = createDetails(dock, { generatorBusy: () => void refreshGenerator() });
+const viewport = createViewport(renderer.canvas, { open: details.open, redraw: renderer.redraw, modalOpen: details.isOpen });
+view = viewport;
+const labels = createLabels({ open: details.open, dragged: viewport.dragged });
+const toolbar = createToolbar({ focus: viewport.focus, refresh: () => void refreshWorld(true) });
+
+onChange(() => {
+    details.render();
+    toolbar.renderStats();
+    labels.sync();
+    renderer.redraw();
+    // The tab tells what waits for you: a helper first, then the stand-up, then new mail.
+    const waiting = [...st.helpers.values()].filter(h => h.session.state === 'waiting').length;
+    const mail = st.lay?.houses.some(h => unreadMail(h).length) ?? false;
+    showInTab(waiting ? 'waiting' : towerRinging() ? 'standup' : mail ? 'mail' : null, waiting);
+});
+
+async function refreshWorld(fresh: boolean): Promise<void> {
+    toolbar.updating();
+    try {
+        const world = await loadWorld(fresh);
+        if (renderer.resize()) viewport.refit();
+        if (st.lay) labels.rebuild(st.lay);
+        toolbar.updated(world.generatedAt);
+        changed();
+    } catch (err) {
+        toolbar.notUpdated();
+        toast(`Couldn't load the village: ${(err as Error).message}`);
+    }
+}
+
+async function refreshSessions(): Promise<void> {
+    try {
+        if (await loadSessions()) toolbar.chime();
+        changed();
+    } catch {
+        // The server is probably restarting; try again on the next tick.
+    }
+}
+
+drawLegend();
+changed();
+void dock.restore();
+loadTasks()
+    .then(changed)
+    .catch(() => toast('Could not load tasks.json.'));
+void refreshWorld(false);
+void refreshSessions();
+setInterval(() => void refreshWorld(false), WORLD_EVERY);
+setInterval(() => void refreshSessions(), SESSIONS_EVERY);
+renderer.start();
+
+// The generator: read every 20 seconds, and every 2 while it wakes the village up.
+let generatorTimer: ReturnType<typeof setTimeout> | null = null;
+async function refreshGenerator(): Promise<void> {
+    if (generatorTimer) clearTimeout(generatorTimer);
+    try {
+        if (await loadGenerator()) {
+            const failed = st.generator?.environments.filter(e => e.state === 'failed') ?? [];
+            sound.cue(failed.length ? 'waiting' : 'wake');
+            toast(failed.length ? `Could not restart ${failed.map(e => e.name).join(', ')}.` : 'The village is awake.');
+        }
+        changed();
+    } catch {
+        // The server is probably restarting; try again on the next tick.
+    }
+    generatorTimer = setTimeout(() => void refreshGenerator(), st.generator?.busy ? 2000 : 20_000);
+}
+void refreshGenerator();
+
+// The bell: it rings when the stand-up comes near and again every five minutes until you open it.
+const BELL_AGAIN = 5 * 60 * 1000;
+let ringing = false;
+let rangAt = 0;
+setInterval(() => {
+    const now = towerRinging();
+    if (now && (!ringing || Date.now() - rangAt >= BELL_AGAIN)) {
+        sound.cue('bell');
+        rangAt = Date.now();
+    }
+    if (now !== ringing) changed();
+    ringing = now;
+}, 15 * 1000);

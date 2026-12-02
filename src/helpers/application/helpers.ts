@@ -1,0 +1,262 @@
+import type { Clock } from '../../shared-kernel/clock.js';
+import type { IssueKey } from '../../shared-kernel/issue-key.js';
+import type { ProjectId } from '../../shared-kernel/project-id.js';
+import type { PullRequestRef } from '../../shared-kernel/pull-request-ref.js';
+import type { HelperSession } from '../domain/helper-session.js';
+import type { TaskCatalog } from '../domain/task.js';
+import { type Home, routeTask } from '../domain/task-router.js';
+import {
+    type DesktopApp,
+    HelperRequestError,
+    type HelperRuntime,
+    type ProjectDirectory,
+    type RuntimeTerminal,
+    type SessionStore,
+    type TaskCatalogSource,
+    type TerminalSize,
+} from './ports.js';
+
+export interface HelperSettings {
+    /** Where new helpers start. */
+    cwd: string;
+}
+
+export class ListHelpers {
+    private readonly store: SessionStore;
+
+    constructor(store: SessionStore) {
+        this.store = store;
+    }
+
+    execute(): { running: HelperSession[]; history: HelperSession[] } {
+        return { running: this.store.running(), history: this.store.history() };
+    }
+}
+
+/** Moves a helper to another work item or private project, or to none. */
+export class LinkHelper {
+    private readonly store: SessionStore;
+    private readonly projects: ProjectDirectory;
+
+    constructor(store: SessionStore, projects: ProjectDirectory) {
+        this.store = store;
+        this.projects = projects;
+    }
+
+    execute(sessionId: string, home: Home): void {
+        if (home.project && !this.projects.find(home.project)) {
+            throw new HelperRequestError('invalid', 'That project is not in projects.json.');
+        }
+        // A helper is at one place: a project, or else a work item.
+        if (!this.store.link(sessionId, home.project ? { key: null, project: home.project } : home)) {
+            throw new HelperRequestError('notFound', 'That session is not known to the village.');
+        }
+    }
+}
+
+export interface StartHelperRequest {
+    key: IssueKey | null;
+    /** A private project: the helper starts in its folder. */
+    project: ProjectId | null;
+    /** The tab title when there is no key, such as a pull request number. */
+    title: string | null;
+    prompt: string;
+    /** Let Claude Code make a git worktree for the helper. */
+    worktree: boolean;
+    size: TerminalSize;
+}
+
+/** "Send a helper": a new helper in a village terminal, in the project's folder for a private project. */
+export class StartHelper {
+    private readonly runtime: HelperRuntime;
+    private readonly settings: HelperSettings;
+    private readonly projects: ProjectDirectory;
+    private readonly clock: Clock;
+
+    constructor(runtime: HelperRuntime, settings: HelperSettings, projects: ProjectDirectory, clock: Clock) {
+        this.runtime = runtime;
+        this.settings = settings;
+        this.projects = projects;
+        this.clock = clock;
+    }
+
+    execute({ key, project, title, prompt, worktree, size }: StartHelperRequest): RuntimeTerminal {
+        if (!prompt.trim()) {
+            throw new HelperRequestError('invalid', 'Send a prompt for the new helper.');
+        }
+        const place = project ? this.projects.find(project) : null;
+        if (project && !place) {
+            throw new HelperRequestError('invalid', 'That project is not in projects.json.');
+        }
+        const label = place?.name || key || title || 'Helper';
+        return this.runtime.start({
+            key: project ? null : key,
+            project,
+            title: worktree ? `${label} ⎇` : label,
+            cwd: place?.path || this.settings.cwd,
+            prompt,
+            resume: null,
+            worktree: worktree ? `village-${(project || key || 'helper').toLowerCase()}-${this.clock.now().toString(36)}` : null,
+            size,
+        });
+    }
+}
+
+/** "Continue last helper": an ended helper back in a village terminal, where it left off. */
+export class ContinueHelper {
+    private readonly store: SessionStore;
+    private readonly runtime: HelperRuntime;
+    private readonly settings: HelperSettings;
+    private readonly projects: ProjectDirectory;
+
+    constructor(store: SessionStore, runtime: HelperRuntime, settings: HelperSettings, projects: ProjectDirectory) {
+        this.store = store;
+        this.runtime = runtime;
+        this.settings = settings;
+        this.projects = projects;
+    }
+
+    execute(sessionId: string, prompt: string | null, size: TerminalSize): RuntimeTerminal {
+        const session = this.store.history().find(s => s.id === sessionId);
+        if (!session) {
+            throw new HelperRequestError('notFound', 'That session is still running somewhere, or it is not known to the village.');
+        }
+        return this.resume(session, prompt, size);
+    }
+
+    resume(session: HelperSession, prompt: string | null, size: TerminalSize): RuntimeTerminal {
+        const label = (session.project && this.projects.find(session.project)?.name) || session.key || 'Helper';
+        return this.runtime.start({
+            key: session.project ? null : session.key,
+            project: session.project,
+            title: `${label} ↺`,
+            cwd: session.cwd || this.settings.cwd,
+            prompt: prompt || null,
+            resume: session.id,
+            worktree: null,
+            size,
+        });
+    }
+}
+
+export interface SendTaskRequest extends StartHelperRequest {
+    /** "Start a new helper instead". */
+    forceNew: boolean;
+    /** The pull request the task is about: a helper already on it gets the task. */
+    pr?: PullRequestRef | null;
+}
+
+export type SendTaskOutcome =
+    | { outcome: 'typed' | 'resumed' | 'started'; terminal: RuntimeTerminal }
+    /** The helper runs in the desktop app: only you can paste the instruction there. */
+    | { outcome: 'app'; sessionId: string; focused: boolean; error: string | null };
+
+/** A task goes to the helper that already knows the work item or project (see the task router). */
+export class SendTask {
+    private readonly store: SessionStore;
+    private readonly runtime: HelperRuntime;
+    private readonly desktop: DesktopApp;
+    private readonly startHelper: StartHelper;
+    private readonly continueHelper: ContinueHelper;
+
+    constructor(
+        store: SessionStore,
+        runtime: HelperRuntime,
+        desktop: DesktopApp,
+        startHelper: StartHelper,
+        continueHelper: ContinueHelper,
+    ) {
+        this.store = store;
+        this.runtime = runtime;
+        this.desktop = desktop;
+        this.startHelper = startHelper;
+        this.continueHelper = continueHelper;
+    }
+
+    async execute(request: SendTaskRequest): Promise<SendTaskOutcome> {
+        const terminals = this.runtime.list();
+        const route = routeTask({
+            home: request.project ? { key: null, project: request.project } : { key: request.key, project: null, pr: request.pr ?? null },
+            forceNew: request.forceNew,
+            terminals,
+            running: this.store.running(),
+            history: this.store.history(),
+        });
+        switch (route.kind) {
+            case 'type': {
+                await this.runtime.type(route.terminalId, request.prompt);
+                const terminal = terminals.find(t => t.id === route.terminalId);
+                if (!terminal) throw new HelperRequestError('notFound', 'That terminal is gone.');
+                return { outcome: 'typed', terminal };
+            }
+            case 'app':
+                try {
+                    const { focused } = await this.desktop.open(route.sessionId);
+                    return { outcome: 'app', sessionId: route.sessionId, focused, error: null };
+                } catch (err) {
+                    return {
+                        outcome: 'app',
+                        sessionId: route.sessionId,
+                        focused: false,
+                        error: err instanceof Error ? err.message : String(err),
+                    };
+                }
+            case 'resume':
+                return { outcome: 'resumed', terminal: this.continueHelper.resume(route.session, request.prompt, request.size) };
+            case 'start':
+                return { outcome: 'started', terminal: this.startHelper.execute(request) };
+        }
+    }
+}
+
+/** Closing a terminal tab ends its helper for real; a terminal that stops on its own does too. */
+export class EndHelper {
+    private readonly store: SessionStore;
+    private readonly runtime: HelperRuntime;
+    private readonly clock: Clock;
+
+    constructor(store: SessionStore, runtime: HelperRuntime, clock: Clock) {
+        this.store = store;
+        this.runtime = runtime;
+        this.clock = clock;
+    }
+
+    close(terminalId: string): void {
+        this.runtime.close(terminalId);
+        this.terminalStopped(terminalId);
+    }
+
+    terminalStopped(terminalId: string): void {
+        this.store.endAllOfTerminal(terminalId, this.clock.now());
+    }
+}
+
+/** "Switch to the Claude app". */
+export class OpenInDesktopApp {
+    private readonly store: SessionStore;
+    private readonly desktop: DesktopApp;
+
+    constructor(store: SessionStore, desktop: DesktopApp) {
+        this.store = store;
+        this.desktop = desktop;
+    }
+
+    async execute(sessionId: string): Promise<{ focused: boolean }> {
+        if (!this.store.running().some(session => session.id === sessionId)) {
+            throw new HelperRequestError('notFound', 'That session is not known to the village.');
+        }
+        return this.desktop.open(sessionId);
+    }
+}
+
+export class ListTasks {
+    private readonly catalog: TaskCatalogSource;
+
+    constructor(catalog: TaskCatalogSource) {
+        this.catalog = catalog;
+    }
+
+    execute(): Promise<TaskCatalog> {
+        return this.catalog.read();
+    }
+}

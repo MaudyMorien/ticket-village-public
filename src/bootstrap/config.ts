@@ -1,0 +1,147 @@
+import type { FarmAnimal, Pet } from '../../contract/index.js';
+
+export interface RepoConfig {
+    repo: string;
+    pet: Pet;
+    farm: FarmAnimal;
+}
+
+export interface Config {
+    port: number;
+    /** Your home folder, for ~ in projects.json. */
+    home: string;
+    /** When the stand-up is, as HH:MM; the clock tower rings before it. */
+    standupTime: string | null;
+    jira: {
+        site: string;
+        email: string;
+        token: string;
+        jql: string;
+        projects: string[];
+        reviewWords: string[];
+        accWords: string[];
+        stagingWords: string[];
+        doneWords: string[];
+    };
+    helpers: {
+        /** Folder where helpers started from the village run. */
+        cwd: string;
+        claudeBin: string;
+        tmuxBin: string;
+    };
+    github: {
+        repos: RepoConfig[];
+        mergedDays: number;
+    };
+    /** The docker environments the generator house wakes up, in this order; empty when DOCKER_ENVS is not set. */
+    docker: { name: string; path: string }[];
+    /** Acceptance over ssh, or null when ACC_SSH is not set. */
+    acc: {
+        target: string;
+        root: string;
+        apps: AccAppConfig[];
+        redisPort: number;
+    } | null;
+}
+
+export interface AccAppConfig {
+    name: string;
+    /** Its folder under the publisher root. */
+    folder: string;
+    /** The address of an issue's environment, with {key} in it; null when unknown. */
+    url: string | null;
+}
+
+// Same set as your sprint board: everything in the open sprint, yours and your colleagues'.
+const DEFAULT_JQL = 'sprint in openSprints() ORDER BY updated DESC';
+const PETS: readonly Pet[] = ['dog', 'cat', 'rabbit'];
+const FARM_ANIMALS: readonly FarmAnimal[] = ['sheep', 'cow', 'chicken'];
+
+const list = (value: string): string[] =>
+    value
+        .split(',')
+        .map(part => part.trim().toLowerCase())
+        .filter(Boolean);
+
+/** ACC_APPS: `Name=folder=address` per app, separated by commas; the address may hold {key}. */
+export function parseAccApps(value: string): AccAppConfig[] {
+    return value
+        .split(',')
+        .map(part => part.trim())
+        .filter(Boolean)
+        .flatMap(part => {
+            const [name = '', folder = '', ...url] = part.split('=');
+            return name.trim() && folder.trim() ? [{ name: name.trim(), folder: folder.trim(), url: url.join('=').trim() || null }] : [];
+        });
+}
+
+/** A time of day as HH:MM ("9:30" becomes "09:30"), or null when it is not one. */
+export function timeOfDay(value: string | undefined): string | null {
+    const match = (value ?? '').trim().match(/^([01]?\d|2[0-3])[:.]([0-5]\d)$/);
+    return match ? `${match[1]?.padStart(2, '0')}:${match[2]}` : null;
+}
+
+export function parseRepos(value: string): RepoConfig[] {
+    return value
+        .split(',')
+        .map(part => part.trim())
+        .filter(Boolean)
+        .map(part => {
+            const [repo = '', animals = 'dog/sheep'] = part.split(':');
+            const [pet, farm] = animals.split('/');
+            return {
+                repo,
+                pet: PETS.includes(pet as Pet) ? (pet as Pet) : 'dog',
+                farm: FARM_ANIMALS.includes(farm as FarmAnimal) ? (farm as FarmAnimal) : 'sheep',
+            };
+        });
+}
+
+/** DOCKER_ENVS: folders with a compose file, separated by commas; ~ is your home folder. Named after the folder. */
+export function parseDockerEnvs(value: string, home: string): { name: string; path: string }[] {
+    const folders = value
+        .split(',')
+        .map(folder => folder.trim())
+        .filter(Boolean);
+    return folders.map(folder => {
+        const path = (folder.startsWith('~/') ? `${home}/${folder.slice(2)}` : folder).replace(/\/+$/, '');
+        return { name: path.split('/').pop() || path, path };
+    });
+}
+
+export function config(env: NodeJS.ProcessEnv = process.env): Config {
+    return {
+        port: Number(env.PORT || 4747),
+        home: env.HOME || process.cwd(),
+        standupTime: timeOfDay(env.STANDUP_TIME),
+        jira: {
+            site: env.JIRA_SITE || '',
+            email: env.JIRA_EMAIL || '',
+            token: env.JIRA_TOKEN || '',
+            jql: env.JIRA_JQL || DEFAULT_JQL,
+            projects: list(env.JIRA_PROJECTS || '').map(key => key.toUpperCase()),
+            reviewWords: list(env.JIRA_REVIEW_STATUSES || 'review,beoordel'),
+            accWords: list(env.JIRA_ACC_STATUSES || 'acc,accept,test'),
+            stagingWords: list(env.JIRA_STAGING_STATUSES || 'staging'),
+            doneWords: list(env.JIRA_DONE_STATUSES || ''),
+        },
+        helpers: {
+            cwd: env.TERMINAL_CWD || env.HOME || process.cwd(),
+            claudeBin: env.CLAUDE_BIN || 'claude',
+            tmuxBin: env.TMUX_BIN || 'tmux',
+        },
+        github: {
+            repos: parseRepos(env.GITHUB_REPOS || ''),
+            mergedDays: Number(env.MERGED_DAYS || 14),
+        },
+        docker: parseDockerEnvs(env.DOCKER_ENVS || '', env.HOME || process.cwd()),
+        acc: env.ACC_SSH
+            ? {
+                  target: env.ACC_SSH.trim(),
+                  root: env.ACC_ROOT || '/var/www/publisher',
+                  apps: parseAccApps(env.ACC_APPS || ''),
+                  redisPort: Number(env.ACC_REDIS_PORT || 6379),
+              }
+            : null,
+    };
+}

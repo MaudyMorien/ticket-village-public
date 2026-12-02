@@ -1,0 +1,257 @@
+import { findIssueKey, type IssueKey } from '../../shared-kernel/issue-key.js';
+import { type BoardStatus, StagePolicy } from '../domain/stage-policy.js';
+import { type Comment, type Epic, type WorkItem, workItemType } from '../domain/work-item.js';
+import type { Sprint, WorkItemSource } from '../application/work-item-source.js';
+import type { StatusMove } from '../domain/status-move.js';
+
+export interface JiraSettings {
+    site: string;
+    email: string;
+    token: string;
+    jql: string;
+    /** Project keys to limit the query to; empty for all. */
+    projects: string[];
+}
+
+type Fetch = typeof globalThis.fetch;
+
+const FIELDS = ['summary', 'status', 'issuetype', 'assignee', 'parent', 'updated', 'statuscategorychangedate', 'comment'];
+const PAGE_SIZE = 100;
+// A sprint of a few hundred issues is a handful of pages; this keeps a runaway query in check.
+const MAX_ISSUES = 500;
+
+// The parts of Jira's REST responses we read.
+interface JiraStatus {
+    name?: string;
+    statusCategory?: { key?: string };
+}
+interface JiraIssueType {
+    name?: string;
+    hierarchyLevel?: number;
+}
+export interface JiraIssue {
+    key: string;
+    fields: {
+        summary: string;
+        status?: JiraStatus;
+        issuetype?: JiraIssueType;
+        assignee?: { accountId: string; displayName?: string } | null;
+        parent?: { key: string; fields?: { summary?: string; issuetype?: JiraIssueType } };
+        updated: string;
+        statuscategorychangedate?: string | null;
+        comment?: { comments?: JiraComment[] };
+    };
+}
+/** A node of the Atlassian Document Format that comment bodies are written in. */
+export interface AdfNode {
+    type?: string;
+    text?: string;
+    attrs?: { id?: string; text?: string; shortName?: string; url?: string };
+    content?: AdfNode[];
+}
+interface JiraComment {
+    id: string;
+    author?: { accountId: string; displayName?: string };
+    created: string;
+    body?: AdfNode;
+}
+interface JiraHistory {
+    created: string;
+    items?: { field?: string; fromString?: string | null; toString?: string | null }[];
+}
+interface JiraSearchPage {
+    issues?: (JiraIssue & { changelog?: { histories?: JiraHistory[] } })[];
+    isLast?: boolean;
+    nextPageToken?: string;
+}
+interface JiraMyself {
+    accountId: string;
+    displayName: string;
+}
+
+/** Reads the open sprint from Jira Cloud's REST API (v3). */
+export class JiraWorkItemSource implements WorkItemSource {
+    readonly site: string;
+    private readonly settings: JiraSettings;
+    private readonly policy: StagePolicy;
+    private readonly fetch: Fetch;
+
+    constructor(settings: JiraSettings, policy: StagePolicy, fetch: Fetch = globalThis.fetch) {
+        this.settings = settings;
+        this.policy = policy;
+        this.fetch = fetch;
+        this.site = `https://${settings.site.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+    }
+
+    async readSprint(): Promise<Sprint> {
+        const me = await this.call<JiraMyself>('/rest/api/3/myself');
+        const issues = await this.search(inProjects(this.settings.jql, this.settings.projects));
+        return {
+            site: this.site,
+            me: { accountId: me.accountId, name: me.displayName },
+            items: issues.flatMap(issue => toWorkItem(issue, this.policy) ?? []),
+        };
+    }
+
+    async readMovesSince(since: Date): Promise<StatusMove[]> {
+        const after = jqlDate(since);
+        // Yours, and the ones you moved yourself: at handover to testing an issue often gets another assignee.
+        const jql = inProjects(
+            `(assignee = currentUser() OR status CHANGED BY currentUser() AFTER "${after}") AND updated >= "${after}" ORDER BY updated DESC`,
+            this.settings.projects,
+        );
+        const page = await this.call<JiraSearchPage>('/rest/api/3/search/jql', {
+            jql,
+            fields: ['summary'],
+            expand: 'changelog',
+            maxResults: PAGE_SIZE,
+        });
+        return (page.issues ?? []).flatMap(issue => movesOf(issue, since)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    }
+
+    private async call<T>(path: string, body?: unknown): Promise<T> {
+        const { email, token } = this.settings;
+        const res = await this.fetch(this.site + path, {
+            method: body ? 'POST' : 'GET',
+            headers: {
+                Authorization: 'Basic ' + Buffer.from(`${email}:${token}`).toString('base64'),
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+            },
+            body: body ? JSON.stringify(body) : undefined,
+            signal: AbortSignal.timeout(15000),
+        });
+        if (!res.ok) {
+            throw new Error(`Jira answered ${res.status} on ${path}: ${(await res.text()).slice(0, 160)}`);
+        }
+        return (await res.json()) as T;
+    }
+
+    /** Follows nextPageToken until the last page. */
+    private async search(jql: string): Promise<JiraIssue[]> {
+        const found: JiraIssue[] = [];
+        let nextPageToken: string | undefined;
+        do {
+            const page = await this.call<JiraSearchPage>('/rest/api/3/search/jql', {
+                jql,
+                fields: FIELDS,
+                maxResults: PAGE_SIZE,
+                ...(nextPageToken ? { nextPageToken } : {}),
+            });
+            found.push(...(page.issues ?? []));
+            nextPageToken = page.isLast === false ? page.nextPageToken : undefined;
+        } while (nextPageToken && found.length < MAX_ISSUES);
+        return found;
+    }
+}
+
+/** Limits a JQL query to the given project keys, keeping its ORDER BY at the end. */
+export function inProjects(jql: string, projects: string[]): string {
+    if (!projects.length) {
+        return jql;
+    }
+    const [, where = jql, order = ''] = jql.match(/^(.*?)(\s+ORDER\s+BY\s+.*)?$/is) ?? [];
+    return `project in (${projects.join(',')}) AND (${where})${order}`;
+}
+
+const CATEGORIES: readonly BoardStatus['category'][] = ['new', 'indeterminate', 'done'];
+
+function boardStatus(status: JiraStatus | undefined): BoardStatus {
+    const category = status?.statusCategory?.key as BoardStatus['category'];
+    return { name: status?.name ?? '', category: CATEGORIES.includes(category) ? category : null };
+}
+
+function epicOf(parent: JiraIssue['fields']['parent']): Epic | null {
+    const key = parent ? findIssueKey(parent.key) : null;
+    if (!parent || !key) {
+        return null;
+    }
+    const type = parent.fields?.issuetype;
+    const isEpic = type?.hierarchyLevel === 1 || /epic/i.test(type?.name ?? '');
+    return isEpic ? { key, name: parent.fields?.summary || parent.key } : null;
+}
+
+/** Translates a Jira issue to a work item; null for the odd issue without a usable key. */
+export function toWorkItem(issue: JiraIssue, policy: StagePolicy): WorkItem | null {
+    const key: IssueKey | null = findIssueKey(issue.key);
+    if (!key) {
+        return null;
+    }
+    const f = issue.fields;
+    return {
+        key,
+        title: f.summary,
+        type: workItemType(f.issuetype?.name),
+        stage: policy.stageOf(boardStatus(f.status)),
+        statusName: f.status?.name ?? '',
+        assignee: f.assignee ? { accountId: f.assignee.accountId, name: f.assignee.displayName ?? '' } : null,
+        epic: epicOf(f.parent),
+        updatedAt: f.updated,
+        ...(f.statuscategorychangedate ? { categoryChangedAt: f.statuscategorychangedate } : {}),
+        comments: (f.comment?.comments ?? []).map(toComment),
+    };
+}
+
+function toComment(comment: JiraComment): Comment {
+    return {
+        id: comment.id,
+        author: comment.author ? { accountId: comment.author.accountId, name: comment.author.displayName ?? '' } : null,
+        createdAt: comment.created,
+        text: plainText(comment.body).trim(),
+        mentions: mentionsIn(comment.body),
+    };
+}
+
+const BLOCKS = new Set(['paragraph', 'heading', 'listItem', 'blockquote', 'codeBlock', 'rule']);
+
+/** A comment body as plain text: paragraphs on their own lines, mentions as @Name, links as their address. */
+export function plainText(node: AdfNode | undefined): string {
+    if (!node) return '';
+    switch (node.type) {
+        case 'text':
+            return node.text ?? '';
+        case 'hardBreak':
+            return '\n';
+        case 'mention':
+            return node.attrs?.text ?? '@someone';
+        case 'emoji':
+            return node.attrs?.text ?? node.attrs?.shortName ?? '';
+        case 'inlineCard':
+            return node.attrs?.url ?? '';
+    }
+    const inner = (node.content ?? []).map(plainText).join('');
+    return BLOCKS.has(node.type ?? '') ? `${inner}\n` : inner;
+}
+
+/** The account ids mentioned anywhere in a comment body. */
+export function mentionsIn(node: AdfNode | undefined): string[] {
+    if (!node) return [];
+    const own = node.type === 'mention' && node.attrs?.id ? [node.attrs.id] : [];
+    return [...own, ...(node.content ?? []).flatMap(mentionsIn)];
+}
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+/** A moment as JQL wants it, in local time: "2026/11/28 00:00". */
+export function jqlDate(at: Date): string {
+    return `${at.getFullYear()}/${pad(at.getMonth() + 1)}/${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+
+/** The status changes in an issue's changelog since a moment. */
+export function movesOf(issue: JiraIssue & { changelog?: { histories?: JiraHistory[] } }, since: Date): StatusMove[] {
+    const key = findIssueKey(issue.key);
+    if (!key) return [];
+    return (issue.changelog?.histories ?? [])
+        .filter(history => Date.parse(history.created) >= since.getTime())
+        .flatMap(history =>
+            (history.items ?? [])
+                .filter(item => item.field === 'status')
+                .map(item => ({
+                    key,
+                    title: issue.fields.summary,
+                    from: item.fromString ?? '',
+                    to: item.toString ?? '',
+                    at: history.created,
+                })),
+        );
+}

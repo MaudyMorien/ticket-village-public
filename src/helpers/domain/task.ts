@@ -1,0 +1,24 @@
+// What a helper can be sent to do. The catalog is yours to edit (tasks.json, tasks.local.json); the village only shows it.
+
+export interface WorkItemTask {
+    id: string;
+    label: string;
+    /** May hold {key} and {title}. */
+    prompt: string;
+    /** Only offered for these work item types; for all when missing. */
+    types?: ('story' | 'bug' | 'spike')[];
+}
+
+export interface PullRequestTask {
+    label: string;
+    /** May hold {key}, {title}, {url}, {num} and {repo}. */
+    prompt: string;
+}
+
+export interface TaskCatalog {
+    issue: WorkItemTask[];
+    /** Per pull request health as the page names it (sick, restless, chatty) and `review`. */
+    pr: Partial<Record<string, PullRequestTask>>;
+    /** Handing a book from the library to a helper; may hold {path}. */
+    book?: PullRequestTask;
+}

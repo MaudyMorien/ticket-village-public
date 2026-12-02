@@ -1,0 +1,100 @@
+// The legend under the map, drawn with the same sprites as the village.
+import type { Mood } from '../contract/index.js';
+import { byId } from './dom.js';
+import { context2d } from './map.js';
+import { BUILDING_NAMES, STAGES } from './panel.js';
+import * as S from './sprites.js';
+
+type Ctx = CanvasRenderingContext2D;
+
+function legendItem(parent: HTMLElement, label: string, drawFn: (x: Ctx) => void, width = 64, height = 54, cls = ''): void {
+    const figure = document.createElement('figure');
+    const c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    if (cls) c.className = cls;
+    drawFn(context2d(c));
+    figure.appendChild(c);
+    const caption = document.createElement('figcaption');
+    caption.textContent = label;
+    figure.appendChild(caption);
+    parent.appendChild(figure);
+}
+
+const grass = (x: Ctx, w: number, h: number, col = '#86bd62'): void => {
+    x.fillStyle = col;
+    x.fillRect(0, 0, w, h);
+};
+
+const LAMPS: [string, S.LampState][] = [
+    ['No helper', 'none'],
+    ['Helper at work', 'working'],
+    ['Waiting for you', 'waiting'],
+];
+
+const ANIMALS: [string, S.Species, Mood | null][] = [
+    ['Yours: dog', 'dog', null],
+    ['Yours: cat', 'cat', null],
+    ['Yours: rabbit', 'rabbit', null],
+    ['Others: sheep', 'sheep', null],
+    ['Others: cow', 'cow', null],
+    ['Others: chicken', 'chicken', null],
+    ['Needs review', 'dog', 'hungry'],
+    ['CI failing', 'dog', 'sick'],
+    ['Conflict', 'dog', 'restless'],
+    ['Changes asked', 'dog', 'chatty'],
+    ['Approved', 'dog', 'asleep'],
+    ['Merged', 'dog', 'merged'],
+];
+
+export function drawLegend(): void {
+    const types = byId('legType');
+    legendItem(types, 'Story: house', x => {
+        grass(x, 64, 54);
+        S.drawBuilding(x, 8, 3, 'story', 'done', 0.6, null);
+    });
+    legendItem(types, 'Bug: leaky roof', x => {
+        grass(x, 64, 54);
+        S.drawBuilding(x, 8, 3, 'bug', 'review', 0.6, null);
+    });
+    legendItem(types, 'Spike: scouting tent', x => {
+        grass(x, 64, 54);
+        S.drawBuilding(x, 8, 3, 'spike', 'done', 0.6, null);
+    });
+    for (const building of ['windmill', 'workshop', 'treehouse', 'victorian', 'chapel'] as const)
+        legendItem(types, `Private project: ${BUILDING_NAMES[building].toLowerCase()}`, x => {
+            grass(x, 64, 54);
+            S.drawProjectBuilding(x, 8, 3, building, 0.6, null);
+        });
+    for (const [key, label] of STAGES)
+        legendItem(byId('legStage'), label, x => {
+            grass(x, 64, 54);
+            S.drawBuilding(x, 8, 3, 'story', key, 0.6, null);
+        });
+    for (const [label, state] of LAMPS)
+        legendItem(
+            byId('legLamp'),
+            label,
+            x => {
+                grass(x, 20, 44);
+                S.lamp(x, 6, 5, '#c98a12', state, 0, null);
+            },
+            20,
+            44,
+            'lamp',
+        );
+    for (const [label, species, mood] of ANIMALS)
+        legendItem(
+            byId('legPr'),
+            label,
+            x => {
+                grass(x, 32, 30, '#93c96a');
+                S.animal(x, species, 9, 16, { lie: mood === 'asleep', graze: mood === 'merged', sick: mood === 'sick' });
+                S.moodFx(x, mood, 9, 16, 0.4);
+                if (mood === 'hungry' || mood === 'sick' || mood === 'restless' || mood === 'chatty') S.bubble(x, 12, 3, mood);
+            },
+            32,
+            30,
+            'sm',
+        );
+}

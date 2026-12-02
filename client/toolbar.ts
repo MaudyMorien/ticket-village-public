@@ -1,0 +1,177 @@
+// The bar above the map: counters that take you somewhere, your view choices, sound and the workday sun.
+import { byId } from './dom.js';
+import { icon, type IconName, withIcon } from './icons.js';
+import { STAGES } from './panel.js';
+import { STAGE_COLOR } from './sprites.js';
+import { changed, prefs, type Selectable, st, type TimeMode, towerRinging, unreadMail, villageAsleep } from './state.js';
+import { sound } from './sound.js';
+import { toast } from './toast.js';
+
+const MODE_LABEL: Record<TimeMode, string> = { auto: 'Time: follows the clock', day: 'Time: day', night: 'Time: night' };
+const NEXT_MODE: Record<TimeMode, TimeMode> = { auto: 'day', day: 'night', night: 'auto' };
+
+export interface Toolbar {
+    renderStats(): void;
+    updating(): void;
+    updated(at: number): void;
+    notUpdated(): void;
+    /** Plays a short chime when sounds are on: a helper started waiting for you. */
+    chime(): void;
+}
+
+const hhmm = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+export function createToolbar(deps: { focus(obj: Selectable | null | undefined): void; refresh(): void }): Toolbar {
+    const statsEl = byId('stats');
+    const updatedEl = byId('updated');
+
+    const onlyMineEl = byId<HTMLInputElement>('onlyMine');
+    const houseMark = document.querySelector<HTMLElement>('.house-mark');
+    if (houseMark) houseMark.innerHTML = icon('house', 16);
+    onlyMineEl.checked = st.onlyMine;
+    onlyMineEl.addEventListener('change', () => {
+        st.onlyMine = onlyMineEl.checked;
+        prefs.set('onlyMine', st.onlyMine);
+        changed();
+    });
+
+    const dayNight = byId('dayNight');
+    const MODE_ICON: Record<TimeMode, IconName> = { auto: 'clock', day: 'sun', night: 'moon' };
+    const syncMode = (): void => withIcon(dayNight, MODE_ICON[st.mode] ?? 'clock', MODE_LABEL[st.mode] ?? MODE_LABEL.auto);
+    dayNight.addEventListener('click', () => {
+        st.mode = NEXT_MODE[st.mode] ?? 'auto';
+        prefs.set('mode', st.mode);
+        syncMode();
+        changed();
+    });
+    syncMode();
+
+    // Sounds are on unless you turned them off; the tune only when you turned it on. Both are remembered.
+    const soundBtn = byId('sound');
+    const musicBtn = byId('music');
+    const syncSound = (): void => {
+        const on = sound.effects();
+        soundBtn.setAttribute('aria-pressed', String(on));
+        withIcon(soundBtn, on ? 'soundOn' : 'soundOff', on ? 'Sound: on' : 'Sound: off');
+        const music = sound.music();
+        musicBtn.setAttribute('aria-pressed', String(music));
+        // After a reload the browser waits for a click before the tune may play.
+        withIcon(musicBtn, music ? 'musicOn' : 'musicOff', music ? (sound.blocked() ? 'Music: click to play' : 'Music: on') : 'Music: off');
+    };
+    sound.setEffects(prefs.get('sound', true));
+    sound.setMusic(prefs.get('music', false));
+    soundBtn.addEventListener('click', () => {
+        sound.setEffects(!sound.effects());
+        prefs.set('sound', sound.effects());
+        syncSound();
+        sound.cue('waiting');
+    });
+    musicBtn.addEventListener('click', () => {
+        // On, but waiting for a click: this click starts it rather than turning it off.
+        if (sound.music() && sound.blocked()) return;
+        sound.setMusic(!sound.music());
+        prefs.set('music', sound.music());
+        syncSound();
+    });
+    syncSound();
+    sound.onReady(syncSound);
+    const chime = (): void => sound.cue('waiting');
+
+    byId('refresh').addEventListener('click', deps.refresh);
+    withIcon(byId('refresh'), 'refresh', 'Refresh');
+
+    // The sun walks along the workday from 08:00 to 18:00; outside it, the moon.
+    function tickSun(): void {
+        const d = new Date();
+        const h = d.getHours() + d.getMinutes() / 60;
+        const sun = byId('sun');
+        sun.style.left = `${Math.max(0, Math.min(1, (h - 8) / 10)) * 100}%`;
+        sun.classList.toggle('moon', h < 8 || h >= 18);
+        byId('daytrack').title = `Workday 08:00 to 18:00, now ${hhmm(d)}`;
+    }
+    tickSun();
+    setInterval(tickSun, 60 * 1000);
+
+    function renderStats(): void {
+        statsEl.innerHTML = '';
+        const chip = (text: string, color: string | null, onClick?: () => void, extra = '', mark?: IconName): void => {
+            const el = document.createElement(onClick ? 'button' : 'span');
+            el.className = `stat ${extra}`;
+            if (onClick) {
+                (el as HTMLButtonElement).type = 'button';
+                el.addEventListener('click', onClick);
+            }
+            el.innerHTML = `${mark ? icon(mark, 16) : color ? `<i style="--sc:${color}"></i>` : ''}${text}`;
+            statsEl.appendChild(el);
+        };
+        const world = st.world;
+        if (world && !world.jira.ok) chip('Jira not connected', null, () => toast(world.jira.error ?? ''), 'alert', 'warning');
+        if (world && !world.github.ok) chip('GitHub problem', null, () => toast(world.github.error ?? ''), 'alert', 'warning');
+        if (world?.acc?.vpn?.up === false)
+            chip(
+                'VPN is off',
+                null,
+                () => toast('Acceptance is reached through the VPN: turn it on and the mist over the acc island lifts.'),
+                'alert',
+                'warning',
+            );
+        const lay = st.lay;
+        if (!lay) return;
+        if (lay.tower && towerRinging())
+            chip(`Stand-up at ${st.world?.standupTime ?? ''}`, null, () => deps.focus(lay.tower), 'wait', 'bell');
+        const mine = lay.houses.filter(h => h.owner === 'me');
+        for (const [key, label] of STAGES) {
+            const n = mine.filter(h => h.status === key).length;
+            if (n) chip(`${label} <b>${n}</b>`, STAGE_COLOR[key]);
+        }
+        const waiting = [...st.helpers.values()].filter(h => h.session.state === 'waiting');
+        if (waiting.length)
+            chip(
+                `${waiting.length === 1 ? '1 helper is' : `${waiting.length} helpers are`} waiting for you`,
+                null,
+                () => deps.focus(waiting[0].home || waiting[0]),
+                'wait',
+                'lantern',
+            );
+        if (villageAsleep() && lay.generator) {
+            const asleep = st.generator?.engine !== 'up' ? 'Docker is off' : 'The village sleeps';
+            chip(asleep, null, () => deps.focus(lay.generator), 'alert', 'warning');
+        }
+        const withMail = lay.houses.filter(h => unreadMail(h).length);
+        if (withMail.length) {
+            const letters = withMail.reduce((n, h) => n + unreadMail(h).length, 0);
+            chip(letters === 1 ? '1 letter for you' : `${letters} letters for you`, null, () => deps.focus(withMail[0]), 'alert', 'letter');
+        }
+        const attention = lay.housePrs.filter(p => !p.draft && ['sick', 'restless', 'chatty', 'asleep'].includes(p.mood));
+        if (attention.length)
+            chip(
+                attention.length === 1 ? '1 PR needs you' : `${attention.length} PRs need you`,
+                null,
+                () => deps.focus(attention[0].house),
+                'alert',
+                'paw',
+            );
+        if (lay.review.length)
+            chip(
+                `${lay.review.length + lay.hidden.review} review request${lay.review.length === 1 ? '' : 's'}`,
+                null,
+                () => deps.focus(lay.review[0]),
+                'alert',
+                'sheep',
+            );
+    }
+
+    return {
+        renderStats,
+        updating: () => {
+            updatedEl.textContent = 'Updating…';
+        },
+        updated: at => {
+            updatedEl.textContent = `Updated ${hhmm(new Date(at))}`;
+        },
+        notUpdated: () => {
+            updatedEl.textContent = 'Not updated';
+        },
+        chime,
+    };
+}
