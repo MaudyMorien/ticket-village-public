@@ -236,7 +236,7 @@ export function configureMap(plotRows: number, plotCols = 3, options: MapOptions
     const yard = plotPos(first + PLOT_COLS - 1);
     PENS = [
         { id: 'shelter', name: 'Shelter', note: 'review requests', vx: review.vx, vy: review.vy, w: PLOT_W, h: PLOT_H },
-        { id: 'farm', name: 'Farm', note: 'merged this sprint, and strays', vx: yard.vx, vy: yard.vy, w: PLOT_W, h: PLOT_H },
+        { id: 'farm', name: 'Farm', note: 'strays, and merged ones without a house', vx: yard.vx, vy: yard.vy, w: PLOT_W, h: PLOT_H },
     ];
     // Between the pens; a map of two columns has no room for it.
     const middle = plotPos(first + 1);

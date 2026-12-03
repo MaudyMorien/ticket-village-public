@@ -44,7 +44,7 @@ const ANIMALS: [string, S.Species, Mood | null][] = [
     ['Conflict', 'dog', 'restless'],
     ['Changes asked', 'dog', 'chatty'],
     ['Ready: in its kennel', 'dog', 'asleep'],
-    ['Merged: on the farm', 'dog', 'merged'],
+    ['Merged: grazes at its house', 'dog', 'merged'],
 ];
 
 /** The signs beside a private project's building for its live site, each drawn on its own. */

@@ -11,7 +11,8 @@ export const LEAVING_FOR = 24 * 3600 * 1000;
  * - yours, open: at its house, or as a stray at the farm when it has none (the page decides that);
  * - someone else's that waits for your review, or that you reviewed without approving: in the shelter;
  * - someone else's you approved: leaving the shelter, for a day; then gone;
- * - yours, merged this sprint: on the farm. Merged before the sprint started: gone.
+ * - yours, merged this sprint: on the farm, which the page shows at its house when that is in the village
+ *   (ADR 0028). Merged before the sprint started: gone.
  * Null means: not in the village.
  */
 export function placeOf(

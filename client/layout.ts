@@ -155,7 +155,7 @@ export interface Layout {
     housePrs: Animal[];
     /** Other people's pull requests: waiting for your review, reviewed without approval, or leaving. */
     shelter: Animal[];
-    /** Yours merged this sprint, and yours without a house (strays). */
+    /** Yours without a house: strays, and the ones merged this sprint whose house is not in the village. */
     farm: Animal[];
     hidden: { shelter: number; farm: number };
     tower: Tower | null;
@@ -328,17 +328,25 @@ export function layoutWorld(world: World): Layout {
             .forEach((project, slot) => projectHouses.push({ ...project, kind: 'project', ...plotAt(village, slot) }));
     });
 
-    // Your open PRs live next to the house of their issue or the building of their project; others go to the pens.
+    // Your PRs live next to the house of their issue or the building of their project, merged ones too (ADR 0028);
+    // others go to the pens. Open ones go first, so a merged one never takes the kennel of an open one.
     const houseByKey = new Map(houses.map(house => [house.key, house]));
     const projectById = new Map(projectHouses.map(house => [house.id, house]));
     const perHouse = new Map<Place, number>();
     const housePrs: Animal[] = [];
     const shelter: Animal[] = [];
     const farm: Animal[] = [];
-    for (const raw of world.prs) {
+    const openFirst = [...world.prs].sort((a, b) => (a.place === 'farm' ? 1 : 0) - (b.place === 'farm' ? 1 : 0));
+    for (const raw of openFirst) {
         const pr: Animal = { ...raw, kind: 'pr', ph: (raw.num % 97) / 15, house: null, kennel: null, bx: 0, by: 0, cx: 0, cy: 0 };
         const house =
-            pr.place !== 'house' ? undefined : pr.project ? projectById.get(pr.project) : pr.key ? houseByKey.get(pr.key) : undefined;
+            pr.place !== 'house' && pr.place !== 'farm'
+                ? undefined
+                : pr.project
+                  ? projectById.get(pr.project)
+                  : pr.key
+                    ? houseByKey.get(pr.key)
+                    : undefined;
         if (house && (perHouse.get(house) ?? 0) < 2) {
             const n = (perHouse.get(house) ?? 0) + 1;
             perHouse.set(house, n);
@@ -354,7 +362,7 @@ export function layoutWorld(world: World): Layout {
             farm.push(pr);
         }
     }
-    // Strays (yours without a house) first, near the gate; then the merged ones around the barn.
+    // Strays (open, without a house) first, near the gate; then the merged ones around the barn.
     farm.sort((a, b) => (a.place === 'farm' ? 1 : 0) - (b.place === 'farm' ? 1 : 0));
     // The ones that still wait for you get a kennel first; leaving ones take what is left.
     shelter.sort((a, b) => (a.place === 'leaving' ? 1 : 0) - (b.place === 'leaving' ? 1 : 0));

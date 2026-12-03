@@ -1,6 +1,6 @@
 # 0024. A pull request animal lives one life: shelter, kennel, farm
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0028](0028-a-merged-pr-stays-at-its-house.md): a merged pull request stays at its house when that is in the village
 - **Date:** 2026-12-02
 
 ## Context

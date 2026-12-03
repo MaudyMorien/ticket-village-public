@@ -95,6 +95,12 @@ const recent = (at: number | null, within: number): boolean => at !== null && Da
 function prPose(pr: Animal, t: number): Pose {
     if (pr.place === 'shelter') return { x: pr.bx + Math.sin(t * 0.7 + pr.ph) * 2, y: pr.by, step: Math.floor(t * 3 + pr.ph) % 2 };
     if (pr.house) {
+        if (pr.mood === 'merged') {
+            // Done: it grazes in front of its kennel.
+            const graze = Math.sin(t * 0.8 + pr.ph) > 0.2;
+            const k = t * 0.3 + pr.ph;
+            return { x: pr.bx + Math.sin(k) * 3, y: pr.by, flip: Math.cos(k) < 0, graze, step: graze ? 0 : Math.floor(t * 4) % 2 };
+        }
         if (pr.mood === 'restless')
             return { x: pr.bx + Math.sin(t * 5) * 2, y: pr.by, flip: Math.cos(t * 5) < 0, step: Math.floor(t * 8) % 2 };
         return { x: pr.bx, y: pr.by, flip: true, lie: pr.mood === 'asleep' };
@@ -429,7 +435,8 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                         S.lead(sctx, hx + 5, pose.y - 2, pose.x + (pose.flip ? 2 : 12), pose.y + 5);
                     }
                 }
-                if (pr.house && pr.idleDays >= 3 && pr.mood !== 'asleep') S.cobweb(sctx, pr.house.hx + 54, pr.house.hy + 19);
+                if (pr.house && pr.idleDays >= 3 && pr.mood !== 'asleep' && pr.mood !== 'merged')
+                    S.cobweb(sctx, pr.house.hx + 54, pr.house.hy + 19);
             }
         }
         // Reviewers visiting your houses, shifting from foot to foot.

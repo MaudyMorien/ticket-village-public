@@ -127,6 +127,26 @@ describe('layoutWorld', () => {
         assert.equal(lay.farm[0].kennel, null);
     });
 
+    it('lets a merged PR graze at its house, after the open ones, and only sends the houseless to the farm', () => {
+        const prs = [
+            pr(1, { key: 'CAM-4', place: 'farm', mood: 'merged' }),
+            pr(2, { key: 'CAM-4', place: 'house' }),
+            pr(3, { key: 'CAM-4', place: 'house' }),
+            pr(4, { key: 'CAM-5', place: 'farm', mood: 'merged' }),
+            pr(5, { key: 'CAM-9', place: 'farm', mood: 'merged' }),
+        ];
+        const lay = layoutWorld(world([issue('CAM-4'), issue('CAM-5')], prs));
+        assert.deepEqual(
+            lay.housePrs.map(p => p.num),
+            [2, 3, 4],
+        );
+        assert.ok(lay.housePrs[2].kennel);
+        assert.deepEqual(
+            lay.farm.map(p => p.num),
+            [1, 5],
+        );
+    });
+
     it('keeps the kennel of the last house in a row inside the plot, clear of the hedge', () => {
         const keys = Array.from({ length: HOUSES_PER_ROW }, (_, i) => `CAM-${i + 1}`);
         const lay = layoutWorld(
