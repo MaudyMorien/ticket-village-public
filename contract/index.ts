@@ -41,6 +41,8 @@ export interface Issue {
     updated: string;
     /** Letters in the mailbox, oldest first. On someone else's house only the ones that mention you. */
     mail: Letter[];
+    /** It has the deploy label: its pull request may be merged (ADR 0033). */
+    deploy?: boolean;
 }
 
 export interface PullRequest {

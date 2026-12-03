@@ -82,6 +82,10 @@ describe('toWorkItem', () => {
         assert.equal(done?.stage, 'done');
         assert.equal(done?.categoryChangedAt, '2026-11-29T15:00:00.000+0100');
     });
+    it('reads the deploy label as: its pull request may be merged', () => {
+        assert.equal(toWorkItem({ ...story, fields: { ...story.fields, labels: ['Deploy'] } }, policy)?.mayDeploy, true);
+        assert.equal(toWorkItem(story, policy)?.mayDeploy, undefined);
+    });
 });
 
 describe('activeSprintOf', () => {

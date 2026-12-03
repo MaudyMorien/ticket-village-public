@@ -197,6 +197,8 @@ export interface Layout {
     /** The epics with a story in the village, as flats in the epic district. */
     flats: Flat[];
     housePrs: Animal[];
+    /** Houses with the deploy label whose pull request is not merged yet: a moving van waits at the door (ADR 0033). */
+    moving: House[];
     /** Other people's pull requests: waiting for your review, reviewed without approval, or leaving. */
     shelter: Animal[];
     /** Yours without a house on the map, open or merged this sprint. */
@@ -436,6 +438,8 @@ export function layoutWorld(world: World): Layout {
             farm.push(pr);
         }
     }
+    // The deploy label says the pull request may be merged: a moving van waits until it is (ADR 0033).
+    const moving = houses.filter(house => movingOut(house, world.prs));
     // Open ones first, near the gate; then the merged ones.
     farm.sort((a, b) => merged(a) - merged(b));
     // The ones that still wait for you get a kennel first; leaving ones take what is left.
@@ -460,6 +464,7 @@ export function layoutWorld(world: World): Layout {
         projectHouses,
         flats,
         housePrs,
+        moving,
         shelter: shownShelter,
         farm: shownFarm,
         hidden: { shelter: shelter.length - shownShelter.length, farm: farm.length - shownFarm.length },
@@ -503,6 +508,14 @@ export function layoutWorld(world: World): Layout {
  * A look per booth: each issue has its own favourite, so a booth keeps its look, and a look another booth
  * already has is skipped while there are unused ones, so the island stays varied.
  */
+/**
+ * Whether a moving van waits at a house: it has the deploy label, is not on staging or done yet, and none of its
+ * pull requests is merged.
+ */
+export function movingOut(house: Issue, prs: PullRequest[]): boolean {
+    return !!house.deploy && !CLOSED.has(house.status) && !prs.some(pr => pr.key === house.key && pr.mood === 'merged');
+}
+
 /** The epics with at least one story in a house, each with its floors; in order of their key. */
 export function epicsOf(issues: Issue[], housed: Set<string>): Omit<Flat, 'hx' | 'hy'>[] {
     const byEpic = new Map<string, { name: string; stories: Issue[] }>();

@@ -172,6 +172,19 @@ export function drawLegend(): void {
             30,
             'sm',
         );
+    // The deploy label: a moving van waits until the pull request is merged (ADR 0033); added after the animals.
+    const van = (): void =>
+        legendItem(
+            byId('legPr'),
+            'Deploy: may be merged',
+            x => {
+                grass(x, 48, 30, '#93c96a');
+                S.movingVan(x, 10, 6, 0.3, null);
+            },
+            48,
+            30,
+            'sm',
+        );
     for (const [label, species, mood] of ANIMALS)
         legendItem(
             byId('legPr'),
@@ -191,4 +204,5 @@ export function drawLegend(): void {
             30,
             'sm',
         );
+    van();
 }

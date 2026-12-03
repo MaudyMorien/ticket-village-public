@@ -120,6 +120,12 @@ h1 {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    /* A row of its own under the name and the buttons, so neither sits higher than the other when it wraps. */
+    order: 3;
+    flex-basis: 100%;
+}
+.stats:empty {
+    display: none;
 }
 .stat {
     display: inline-flex;
@@ -823,6 +829,9 @@ button.stat {
 }
 .session.waiting .pip-dot {
     background: var(--wait);
+}
+.box.deploy {
+    border-left: 4px solid #4b9a46;
 }
 .box {
     border: 1px solid var(--line);

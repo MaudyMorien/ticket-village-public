@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Issue, Project, PullRequest, World } from '../contract/index.js';
 import { DECORATION_LOOKS } from './decorations.js';
-import { BOOTH_LOOKS, boothLooks, flatLook, KENNEL_X, layoutWorld } from './layout.js';
+import { BOOTH_LOOKS, boothLooks, flatLook, KENNEL_X, layoutWorld, movingOut } from './layout.js';
 import { HOUSES_PER_ROW, mapShape, PENS, PLOT_W, T } from './map.js';
 
 const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
@@ -280,6 +280,20 @@ describe('layoutWorld', () => {
         const before = mapShape();
         layoutWorld(world([...mine(25), ...colleague]));
         assert.notEqual(mapShape(), before);
+    });
+
+    it('parks a moving van at a house with the deploy label until its pull request is merged', () => {
+        const ready = issue('CAM-1', { deploy: true, status: 'review' });
+        assert.equal(movingOut(ready, []), true);
+        assert.equal(movingOut(ready, [pr(1, { key: 'CAM-1', mood: 'hungry' })]), true);
+        assert.equal(movingOut(ready, [pr(1, { key: 'CAM-1', mood: 'merged' })]), false);
+        assert.equal(movingOut({ ...ready, status: 'staging' }, []), false);
+        assert.equal(movingOut(issue('CAM-2'), []), false);
+        const lay = layoutWorld(world([ready, issue('CAM-2')]));
+        assert.deepEqual(
+            lay.moving.map(h => h.key),
+            ['CAM-1'],
+        );
     });
 
     it('has no private village without projects', () => {

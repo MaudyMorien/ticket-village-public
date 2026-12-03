@@ -291,6 +291,7 @@ export function issuePanel(it: House, ctx: IssueContext): string {
         <div class="p-head"><span>${esc(it.key)}</span><span class="type t-${it.type}">${TYPES[it.type]}</span></div>
         <div class="p-body">
             <h2>${esc(it.title)}</h2>
+            ${deployBox(it, ctx.prs)}
             <dl class="meta">
                 <dt>Epic</dt><dd>${it.epic ? `${esc(it.epic.name)} <span class="muted">${esc(it.epic.key)}</span>` : '<span class="muted">none</span>'}</dd>
                 <dt>Resident</dt><dd>${person ? avatar(person) : 'Nobody yet, plot for sale'}</dd>
@@ -593,6 +594,18 @@ function answer(app: AccApp): string {
     if (app.health === 'slow') return 'Did not answer within 20 seconds; often a cold start after a deploy.';
     if (app.health === 'up') return `Answers (${app.status}).`;
     return 'Checking…';
+}
+
+/** The deploy label (ADR 0033): the pull request may be merged, with a way to it; or it is merged and on its way. */
+function deployBox(it: House, prs: Animal[]): string {
+    if (!it.deploy) return '';
+    if (it.status === 'staging' || it.status === 'done' || prs.some(pr => pr.mood === 'merged'))
+        return '<div class="box deploy"><p><b>Deploy:</b> merged, the moving van has left.</p></div>';
+    const open = prs.filter(pr => pr.mood !== 'merged');
+    const links = open.map(pr => link(pr.url, `Open PR #${pr.num}`, true)).join('');
+    return `<div class="box deploy"><p><b>Deploy:</b> the pull request may be merged; the moving van waits at the door.</p>${
+        links ? `<div class="actions">${links}</div>` : '<p class="muted">No pull request of it is in the village.</p>'
+    }</div>`;
 }
 
 /** An epic's flat (ADR 0032): its stories from the top floor down, who has each and where it stands. */

@@ -1432,6 +1432,46 @@ export function library(c: Ctx, x: number, y: number, L: Lights): void {
     R(c, x + 24, y + 9, 1, 4, '#8a6040');
 }
 
+// ---------- moving van ----------
+
+/**
+ * A moving van at the door (ADR 0033): the issue has the deploy label, so its pull request may be merged.
+ * 34 by 20 pixels from (x, y), the cab to the right, the back open with boxes, and a puff from the exhaust.
+ */
+export function movingVan(c: Ctx, x: number, y: number, t: number, L: Lights): void {
+    R(c, x + 1, y + 18, 33, 2, 'rgba(0,0,0,.22)');
+    // The cargo box: white with a green band and a box on it.
+    R(c, x, y + 1, 22, 15, '#4a3f35');
+    R(c, x + 0.5, y + 1.5, 21, 14, '#f4efe2');
+    R(c, x + 0.5, y + 1.5, 21, 1, '#ffffff');
+    R(c, x + 0.5, y + 8, 21, 3, '#4b9a46');
+    R(c, x + 9, y + 3, 5, 4, '#c49a62');
+    R(c, x + 9, y + 4.5, 5, 0.5, '#8a6a3e');
+    R(c, x + 11.25, y + 3, 0.5, 1.5, '#8a6a3e');
+    // The open back: boxes stacked inside, one on the ramp.
+    R(c, x - 1, y + 1, 1.5, 15, '#cfc5b2');
+    R(c, x - 6, y + 13, 6, 3, '#9aa3a8');
+    R(c, x - 6, y + 13, 6, 0.5, '#c4ccd0');
+    R(c, x - 5, y + 9, 4, 4, '#c49a62');
+    R(c, x - 5, y + 10.5, 4, 0.5, '#8a6a3e');
+    // The cab, with its window and a light.
+    R(c, x + 22, y + 5, 11, 11, '#4a3f35');
+    R(c, x + 22.5, y + 5.5, 10, 10, '#3d86c6');
+    R(c, x + 25, y + 6.5, 6, 4, '#9fd0ea');
+    R(c, x + 25, y + 6.5, 2, 1, '#d6eef8');
+    R(c, x + 31.5, y + 12, 1.5, 1.5, '#ffd77a');
+    if (L) L.push([x + 31.5, y + 12, 1.5, 1.5]);
+    R(c, x + 22.5, y + 13, 10, 1, '#2f6a9a');
+    // Wheels.
+    for (const wx of [4, 26]) {
+        R(c, x + wx, y + 15, 5, 5, '#2a2a2a');
+        R(c, x + wx + 1.5, y + 16.5, 2, 2, '#9aa3a8');
+    }
+    // A puff of exhaust now and then: the engine runs, it is ready to go.
+    const puff = (t * 0.8) % 1;
+    if (puff < 0.6) R(c, x + 34 + puff * 6, y + 14 - puff * 5, 2 + puff * 2, 2 + puff * 2, `rgba(220,220,220,${0.6 - puff})`);
+}
+
 // ---------- flats ----------
 
 /** A floor of a flat: its story's stage and the colour of who has it. */

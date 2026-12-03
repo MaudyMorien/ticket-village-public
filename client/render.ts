@@ -336,6 +336,13 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     const unread = mail.get(it.key) ?? 0;
                     if (it.owner === 'me' || unread) S.mailbox(sctx, it.hx - 1, it.hy + 33, unread > 0, t);
                 });
+            // A moving van in front of a house whose pull request may be merged (ADR 0033).
+            for (const it of lay.moving) {
+                if (!seen(it.hx, it.hy)) continue;
+                const dim = st.onlyMine && it.owner !== 'me';
+                sctx.globalAlpha = dim ? 0.32 : 1;
+                S.movingVan(sctx, it.hx + 10, it.hy + 60, t, dim ? null : lights);
+            }
             // The epic district: a flat per epic (ADR 0032).
             for (const f of lay.flats) {
                 if (!seen(f.hx, f.hy - 60)) continue;

@@ -162,6 +162,7 @@ export class GetVillage {
             epic: item.epic,
             updated: item.updatedAt,
             mail: lettersFor(item.comments, myAccountId, yours, now),
+            ...(item.mayDeploy ? { deploy: true } : {}),
         };
     }
 

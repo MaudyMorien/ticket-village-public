@@ -40,6 +40,16 @@ export interface WorkItem {
     categoryChangedAt?: string;
     /** Oldest first. */
     comments: Comment[];
+    /** It has the deploy label: its pull request may be merged (ADR 0033). */
+    mayDeploy?: boolean;
+}
+
+/** The Jira label that says a work item's pull request may be merged. */
+export const DEPLOY_LABEL = 'deploy';
+
+/** Whether the labels say the pull request may be merged: the deploy label, in any case. */
+export function mayDeploy(labels: readonly string[] = []): boolean {
+    return labels.some(label => label.trim().toLowerCase() === DEPLOY_LABEL);
 }
 
 /** Bugs and spikes get their own kind of house; everything else is a story. */

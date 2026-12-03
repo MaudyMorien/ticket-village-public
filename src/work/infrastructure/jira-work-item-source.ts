@@ -1,6 +1,6 @@
 import { findIssueKey, type IssueKey } from '../../shared-kernel/issue-key.js';
 import { type BoardStatus, StagePolicy } from '../domain/stage-policy.js';
-import { type Comment, type Epic, type WorkItem, workItemType } from '../domain/work-item.js';
+import { type Comment, type Epic, mayDeploy, type WorkItem, workItemType } from '../domain/work-item.js';
 import type { Sprint, SprintPeriod, WorkItemSource } from '../application/work-item-source.js';
 import type { StatusMove } from '../domain/status-move.js';
 
@@ -17,7 +17,7 @@ export interface JiraSettings {
 
 type Fetch = typeof globalThis.fetch;
 
-const FIELDS = ['summary', 'status', 'issuetype', 'assignee', 'parent', 'updated', 'statuscategorychangedate', 'comment'];
+const FIELDS = ['summary', 'status', 'issuetype', 'assignee', 'parent', 'updated', 'statuscategorychangedate', 'comment', 'labels'];
 const DEFAULT_SPRINT_FIELD = 'customfield_10020';
 const PAGE_SIZE = 100;
 // A sprint of a few hundred issues is a handful of pages; this keeps a runaway query in check.
@@ -43,6 +43,7 @@ export interface JiraIssue {
         updated: string;
         statuscategorychangedate?: string | null;
         comment?: { comments?: JiraComment[] };
+        labels?: string[];
         /** The sprint field and any other field asked for. */
         [field: string]: unknown;
     };
@@ -227,6 +228,7 @@ export function toWorkItem(issue: JiraIssue, policy: StagePolicy): WorkItem | nu
         updatedAt: f.updated,
         ...(f.statuscategorychangedate ? { categoryChangedAt: f.statuscategorychangedate } : {}),
         comments: (f.comment?.comments ?? []).map(toComment),
+        ...(mayDeploy(f.labels) ? { mayDeploy: true } : {}),
     };
 }
 

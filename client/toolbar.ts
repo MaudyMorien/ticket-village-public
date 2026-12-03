@@ -2,8 +2,7 @@
 import { byId } from './dom.js';
 import { icon, type IconName, withIcon } from './icons.js';
 import { liveProblems } from './live.js';
-import { esc, hhmm, lineReason, STAGES } from './panel.js';
-import { STAGE_COLOR } from './sprites.js';
+import { esc, hhmm, lineReason } from './panel.js';
 import { changed, prefs, type Selectable, st, type TimeMode, towerRinging, unreadMail, villageAsleep } from './state.js';
 import { sound } from './sound.js';
 import { toast } from './toast.js';
@@ -132,11 +131,9 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
         if (!lay) return;
         if (lay.tower && towerRinging())
             chip(`Stand-up at ${st.world?.standupTime ?? ''}`, null, () => deps.focus(lay.tower), 'wait', 'bell');
-        const mine = lay.houses.filter(h => h.owner === 'me');
-        for (const [key, label] of STAGES) {
-            const n = mine.filter(h => h.status === key).length;
-            if (n) chip(`${label} <b>${n}</b>`, STAGE_COLOR[key]);
-        }
+        // Your houses with the deploy label: their pull request may be merged (ADR 0033).
+        const ready = lay.moving.filter(h => h.owner === 'me');
+        if (ready.length) chip(`<b>${ready.length}</b> ready to merge`, '#4b9a46', () => deps.focus(ready[0]!), 'wait');
         const waiting = [...st.helpers.values()].filter(h => h.session.state === 'waiting');
         if (waiting.length)
             chip(
