@@ -47,14 +47,22 @@ export function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 export const T = 16;
 
 // The map grows with the team: PLOT_COLS fenced plots side by side, a road below every row of plots
-// and a road between the columns. The middle row is the hub: the shelter, the village square and
-// the farm; the villages are above and below it. configureMap() sets the size; read the `let` values
+// and a road between the columns. The second row is the hub: the shelter, the village square and
+// the farm; the villages are above and below it. A village is as deep as its streets of six houses,
+// and a row of plots as deep as its deepest village. configureMap() sets the size; read the `let` values
 // through an import (they are live bindings), never copy them.
 export const HOUSES_PER_ROW = 6;
 export const PLOT_W = 1 + HOUSES_PER_ROW * 5; // 31 tiles: six houses with their lamp posts
-export const PLOT_H = 12;
+/** The depth of a plot with this many streets of houses: a path below each, and the fence. */
+export const plotDepth = (streets: number): number => 2 + streets * 5;
+/** The depth of the hub plots and of a village with two streets. */
+export const PLOT_H = plotDepth(2);
 const COL_STRIDE = PLOT_W + 4; // tree, two road tiles, tree
-const ROW_STRIDE = 15;
+/** The top of every row of plots, and how deep it is. */
+let ROW_TOPS: number[] = [2];
+let ROW_DEPTHS: number[] = [PLOT_H];
+/** The streets of the village in a plot slot, by slot. */
+let SLOT_STREETS = new Map<number, number>();
 export let PLOT_COLS = 3;
 export let PLOT_ROWS = 2;
 /** The width of the mainland; the sea and the acc island lie east of it. */
@@ -90,11 +98,18 @@ const SQUARE_H = 7;
 
 export const plotPos = (index: number): { vx: number; vy: number } => ({
     vx: 1 + (index % PLOT_COLS) * COL_STRIDE,
-    vy: 2 + Math.floor(index / PLOT_COLS) * ROW_STRIDE,
+    vy: ROW_TOPS[Math.floor(index / PLOT_COLS)] ?? 2,
 });
+/** How deep the plot in a slot is: its village's streets, or the whole row for the hub and the woods. */
+export const plotH = (index: number): number => {
+    const streets = SLOT_STREETS.get(index);
+    return streets ? plotDepth(streets) : (ROW_DEPTHS[plotRowOf(index)] ?? PLOT_H);
+};
+/** How many streets of houses the village in a slot has. */
+export const plotStreets = (index: number): number => SLOT_STREETS.get(index) ?? 2;
 export const plotRowOf = (index: number): number => Math.floor(index / PLOT_COLS);
 // First of the two road rows below plot row r.
-export const roadRow = (r: number): number => 14 + r * ROW_STRIDE;
+export const roadRow = (r: number): number => (ROW_TOPS[r] ?? 2) + (ROW_DEPTHS[r] ?? PLOT_H);
 // First of the two tiles of the vertical road right of plot column c.
 export const roadCol = (c: number): number => 1 + c * COL_STRIDE + PLOT_W + 1;
 // Where helpers come out: the first crossing of the main roads.
@@ -185,8 +200,10 @@ export const villageSlots = (): number[] =>
 export interface MapOptions {
     /** How many plots hold a village; the rest grows into woods. */
     villages?: number;
-    /** The plot row of the pens and the square; the middle one by default. */
+    /** The plot row of the pens and the square; the second from the top by default. */
     hubRow?: number;
+    /** How many streets of six houses each village has, by its place among the villages; two by default. */
+    streets?: number[];
     /** Add the sea and the acc island in the east. */
     island?: boolean;
     /** How many of the first villages are yours: they get a hedge instead of a fence. */
@@ -211,7 +228,17 @@ export function configureMap(plotRows: number, plotCols = 3, options: MapOptions
     VILLAGE_COUNT = options.villages ?? Number.POSITIVE_INFINITY;
     PLOT_COLS = Math.max(2, plotCols);
     PLOT_ROWS = Math.max(2, plotRows);
-    HUB_ROW = Math.min(Math.max(0, options.hubRow ?? Math.floor((PLOT_ROWS - 1) / 2)), PLOT_ROWS - 1);
+    HUB_ROW = Math.min(Math.max(0, options.hubRow ?? 1), PLOT_ROWS - 1);
+    SLOT_STREETS = new Map(villageSlots().map((slot, n) => [slot, Math.max(1, options.streets?.[n] ?? 2)]));
+    ROW_DEPTHS = Array.from({ length: PLOT_ROWS }, (_, r) => {
+        const depths = Array.from({ length: PLOT_COLS }, (_, c) => SLOT_STREETS.get(r * PLOT_COLS + c))
+            .filter((s): s is number => s !== undefined)
+            .map(plotDepth);
+        return r === HUB_ROW || !depths.length ? PLOT_H : Math.max(...depths);
+    });
+    // Each row starts below the road under the one above it, with a row of trees in between.
+    ROW_TOPS = [2];
+    for (let r = 1; r < PLOT_ROWS; r++) ROW_TOPS.push(ROW_TOPS[r - 1] + ROW_DEPTHS[r - 1] + 3);
     LAND_COLS = PLOT_COLS * COL_STRIDE - 2;
     COLS = options.island ? LAND_COLS + SEA_W + ISLAND_W + 2 : LAND_COLS;
     W = COLS * T;
@@ -274,17 +301,17 @@ export function buildBackground(season: Season = 'summer'): Background {
     };
     const isT = (x: number, y: number, t: Tile): boolean => x >= 0 && y >= 0 && x < COLS && y < ROWS && g[y][x] === t;
     // The villages: every plot but those of the hub row, as far as there are villages; the rest is woods.
-    const plots = villageSlots().map(plotPos);
+    const plots = villageSlots().map(i => ({ ...plotPos(i), h: plotH(i), streets: plotStreets(i), road: roadRow(plotRowOf(i)) }));
     const used = new Set(villageSlots());
     const woods = Array.from({ length: PLOT_ROWS * PLOT_COLS }, (_, i) => i)
         .filter(i => !isHubSlot(i) && !used.has(i))
-        .map(plotPos);
+        .map(i => ({ ...plotPos(i), h: plotH(i) }));
     const roads = Array.from({ length: PLOT_ROWS }, (_, r) => roadRow(r));
     const sideRoads = Array.from({ length: PLOT_COLS - 1 }, (_, c) => roadCol(c));
     const gateOf = (v: { vx: number }): number => v.vx + Math.floor(PLOT_W / 2);
 
     plots.forEach(v => {
-        for (let y = v.vy; y < v.vy + PLOT_H; y++) for (let x = v.vx; x < v.vx + PLOT_W; x++) set(x, y, 'v');
+        for (let y = v.vy; y < v.vy + v.h; y++) for (let x = v.vx; x < v.vx + PLOT_W; x++) set(x, y, 'v');
     });
     PENS.forEach(p => {
         for (let y = p.vy; y < p.vy + p.h; y++) for (let x = p.vx; x < p.vx + p.w; x++) set(x, y, 'm');
@@ -331,12 +358,10 @@ export function buildBackground(season: Season = 'summer'): Background {
         }
     });
     plots.forEach(v => {
-        for (let x = v.vx + 1; x <= v.vx + PLOT_W - 2; x++) {
-            set(x, v.vy + 5, 'p');
-            set(x, v.vy + 10, 'p');
-        }
-        // Every village opens at the bottom onto the road below it.
-        for (let y = v.vy + 5; y <= v.vy + PLOT_H - 1; y++) set(gateOf(v), y, 'p');
+        for (let street = 0; street < v.streets; street++)
+            for (let x = v.vx + 1; x <= v.vx + PLOT_W - 2; x++) set(x, v.vy + 5 + street * 5, 'p');
+        // Every village opens at the bottom onto the road below it, across the grass when it is less deep than its row.
+        for (let y = v.vy + 5; y < v.road; y++) set(gateOf(v), y, 'p');
     });
 
     for (let y = 0; y < ROWS; y++)
@@ -477,7 +502,7 @@ export function buildBackground(season: Season = 'summer'): Background {
             top = hill.vy * T + 6,
             edge = (hill.vy + 4) * T + 1,
             foot = (hill.vy + 5) * T,
-            bottom = (hill.vy + PLOT_H - 1) * T;
+            bottom = (hill.vy + hill.h - 1) * T;
         // The terrace catches more sun; the land below lies a little in its shadow.
         R(c, x0, top, x1 - x0, edge - top, 'rgba(255,255,210,.16)');
         R(c, x0, foot, x1 - x0, bottom - foot, 'rgba(0,30,0,.05)');
@@ -575,7 +600,7 @@ export function buildBackground(season: Season = 'summer'): Background {
     }
 
     const fenced = [
-        ...plots.map((v, i) => ({ vx: v.vx, vy: v.vy, w: PLOT_W, h: PLOT_H, gate: gateOf(v), gateTop: false, hedge: i < HEDGED })),
+        ...plots.map((v, i) => ({ vx: v.vx, vy: v.vy, w: PLOT_W, h: v.h, gate: gateOf(v), gateTop: false, hedge: i < HEDGED })),
         // The shelter and the farm open at the bottom: approved animals leave the shelter, strays come into the farm.
         ...PENS.map(p => ({ vx: p.vx, vy: p.vy, w: p.w, h: p.h, gate: penGate(p), gateTop: false, hedge: false })),
     ];
@@ -681,7 +706,7 @@ export function buildBackground(season: Season = 'summer'): Background {
         });
     }
     for (const wood of woods) {
-        for (let y = wood.vy; y < wood.vy + PLOT_H - 1; y += 2)
+        for (let y = wood.vy; y < wood.vy + wood.h - 1; y += 2)
             for (let x = wood.vx; x < wood.vx + PLOT_W - 1; x += 2) {
                 if (rnd() < 0.72) trees.push([(x + rnd()) * T, (y + rnd()) * T]);
             }

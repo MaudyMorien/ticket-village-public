@@ -40,6 +40,8 @@ export interface Village {
     projects?: Project[];
     /** Issues that did not fit. */
     hidden: number;
+    /** Streets of six houses: how deep the village is. */
+    streets: number;
     vx: number;
     vy: number;
     row: number;
@@ -181,10 +183,12 @@ export interface Layout {
 
 const STATUS_ORDER: Record<Stage, number> = { progress: 0, review: 1, acc: 2, staging: 3, todo: 4, done: 5 };
 const CLOSED = new Set<Stage>(['staging', 'done']);
-const MAX_MY_PLOTS = 3;
+/** The most streets of six houses a village gets; what does not fit shows as "+n more". */
+const MAX_STREETS = 8;
 const MAX_COLLEAGUES = 8;
 const PALETTE = ['#3f73b5', '#b8476f', '#4f8a2a', '#7a5fb0', '#2a8a7e', '#b24e37', '#5a6f8f', '#9a6a1e'];
-const SLOTS_PER_VILLAGE = HOUSES_PER_ROW * 2;
+/** The streets a village needs for this many buildings: at least `least`, at most MAX_STREETS. */
+const streetsFor = (count: number, least: number): number => Math.min(MAX_STREETS, Math.max(least, Math.ceil(count / HOUSES_PER_ROW)));
 const VILLAGES_PER_ROW = 3;
 // The pens are as big as a village: three rows of animals.
 const FARM_SLOTS = 18;
@@ -220,6 +224,7 @@ interface Group {
     owner: string | null;
     members: Issue[];
     projects?: Project[];
+    streets: number;
 }
 
 export function layoutWorld(world: World): Layout {
@@ -237,26 +242,16 @@ export function layoutWorld(world: World): Layout {
 
     const sortIssues = (list: Issue[]): Issue[] => list.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
 
-    // One village per person. You come first and get as many plots as you need (up to three);
-    // colleagues get one plot each with their open work, so Staging and Done stay out of their village.
-    // Issues without an owner share an "Up for grabs" village.
+    // One village per person, as many streets deep as its houses need. You come first; colleagues
+    // get their open work, so Staging and Done stay out of their village. Issues without an owner
+    // share an "Up for grabs" village.
     const groups: Group[] = [];
-    // Houses stand in street order: by issue number, left to right, row by row, and on from one of
-    // your villages to the next. When there are more issues than plots, the least relevant
-    // (Done, then Staging) are left out first.
-    const myRoom = MAX_MY_PLOTS * SLOTS_PER_VILLAGE;
+    // Houses stand in street order: by issue number, left to right, street by street. When there are
+    // more issues than fit, the least relevant (Done, then Staging) are left out first.
+    const myRoom = MAX_STREETS * HOUSES_PER_ROW;
     const mineAll = sortIssues(world.issues.filter(issue => issue.owner === 'me'));
     const mine = [...mineAll.slice(0, myRoom).sort(byNumber), ...mineAll.slice(myRoom)];
-    const myPlots = Math.min(MAX_MY_PLOTS, Math.max(1, Math.ceil(mine.length / SLOTS_PER_VILLAGE)));
-    for (let n = 0; n < myPlots; n++) {
-        const last = n === myPlots - 1;
-        groups.push({
-            id: `me-${n}`,
-            name: n ? `Your village ${n + 1}` : 'Your village',
-            owner: 'me',
-            members: last ? mine.slice(n * SLOTS_PER_VILLAGE) : mine.slice(n * SLOTS_PER_VILLAGE, (n + 1) * SLOTS_PER_VILLAGE),
-        });
-    }
+    groups.push({ id: 'me', name: 'Your village', owner: 'me', members: mine, streets: streetsFor(mine.length, 2) });
     // Your private projects get a village of their own, right after yours.
     if (world.projects.length) {
         groups.push({
@@ -265,6 +260,8 @@ export function layoutWorld(world: World): Layout {
             owner: 'me',
             members: [],
             projects: [...world.projects].sort((a, b) => a.name.localeCompare(b.name)),
+            // It starts with one street and grows with your projects.
+            streets: streetsFor(world.projects.length, 1),
         });
     }
     const open = (issue: Issue): boolean => !CLOSED.has(issue.status);
@@ -279,11 +276,20 @@ export function layoutWorld(world: World): Layout {
     [...colleagues.entries()]
         .sort((a, b) => b[1].length - a[1].length)
         .slice(0, MAX_COLLEAGUES)
-        .forEach(([owner, members]) => groups.push({ id: owner, name: people[owner].name, owner, members: sortIssues(members) }));
+        .forEach(([owner, members]) =>
+            groups.push({
+                id: owner,
+                name: people[owner].name,
+                owner,
+                members: sortIssues(members),
+                streets: streetsFor(members.length, 2),
+            }),
+        );
     const unowned = sortIssues(world.issues.filter(issue => !issue.owner && open(issue)));
-    if (unowned.length) groups.push({ id: 'unowned', name: 'Up for grabs', owner: null, members: unowned });
+    if (unowned.length)
+        groups.push({ id: 'unowned', name: 'Up for grabs', owner: null, members: unowned, streets: streetsFor(unowned.length, 2) });
 
-    // One row more than the villages need: the hub with the pens and the square, in the middle.
+    // One row more than the villages need: the hub with the pens and the square, second from the top.
     const plotRows = Math.max(2, Math.ceil(groups.length / VILLAGES_PER_ROW) + 1);
     // What is left of the last row grows into woods.
     // Your villages, the private one too, come first: they get a hedge.
@@ -294,11 +300,12 @@ export function layoutWorld(world: World): Layout {
         hedged: hedged === -1 ? groups.length : hedged,
         // Your private village stands on a hill.
         hill: groups.findIndex(group => group.id === 'private'),
+        streets: groups.map(group => group.streets),
     });
     const slots = villageSlots();
     const villages: Village[] = groups.map((group, n) => ({
         ...group,
-        hidden: Math.max(0, group.members.length + (group.projects?.length ?? 0) - SLOTS_PER_VILLAGE),
+        hidden: Math.max(0, group.members.length + (group.projects?.length ?? 0) - group.streets * HOUSES_PER_ROW),
         ...plotPos(slots[n] ?? n),
         row: plotRowOf(slots[n] ?? n),
     }));
@@ -320,11 +327,11 @@ export function layoutWorld(world: World): Layout {
     villages.forEach(village => {
         // members are ordered by relevance, so the slice keeps the most relevant; then street order.
         village.members
-            .slice(0, SLOTS_PER_VILLAGE)
+            .slice(0, village.streets * HOUSES_PER_ROW)
             .sort(byNumber)
             .forEach((issue, slot) => houses.push({ ...issue, kind: 'issue', ...plotAt(village, slot) }));
         (village.projects ?? [])
-            .slice(0, SLOTS_PER_VILLAGE)
+            .slice(0, village.streets * HOUSES_PER_ROW)
             .forEach((project, slot) => projectHouses.push({ ...project, kind: 'project', ...plotAt(village, slot) }));
     });
 

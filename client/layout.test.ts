@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { Issue, Project, PullRequest, World } from '../contract/index.js';
 import { DECORATION_LOOKS } from './decorations.js';
 import { BOOTH_LOOKS, boothLooks, KENNEL_X, layoutWorld } from './layout.js';
-import { HOUSES_PER_ROW, PLOT_W, T } from './map.js';
+import { HOUSES_PER_ROW, PENS, PLOT_W, T } from './map.js';
 
 const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
     key,
@@ -183,13 +183,53 @@ describe('layoutWorld', () => {
         );
         assert.deepEqual(
             lay.villages.slice(0, 3).map(v => v.id),
-            ['me-0', 'private', 'acc-1'],
+            ['me', 'private', 'acc-1'],
         );
         assert.deepEqual(
             lay.projectHouses.map(p => p.id),
             ['mtg-oracle', 'ticket-village'],
         );
         assert.equal(lay.housePrs[0]?.house, lay.projectHouses[0]);
+    });
+
+    it('makes a village as many streets deep as its houses need, so all of them fit', () => {
+        const many = Array.from({ length: 20 }, (_, n) => issue(`CAM-${n + 1}`));
+        const lay = layoutWorld(world(many));
+        const mine = lay.villages.find(v => v.id === 'me');
+        assert.equal(mine?.streets, 4);
+        assert.equal(mine?.hidden, 0);
+        assert.equal(lay.houses.filter(h => h.village === mine).length, 20);
+        const rows = new Set(lay.houses.map(h => h.hy));
+        assert.equal(rows.size, 4);
+    });
+
+    it('gives the private village one street that grows with your projects', () => {
+        const project = (n: number): Project => ({
+            id: `p${n}`,
+            name: `P${n}`,
+            building: 'workshop',
+            repo: `me/p${n}`,
+            with: [],
+            live: null,
+        });
+        const one = layoutWorld(world([issue('CAM-1')], [], [project(1)]));
+        assert.equal(one.villages.find(v => v.id === 'private')?.streets, 1);
+        const seven = layoutWorld(
+            world(
+                [issue('CAM-1')],
+                [],
+                Array.from({ length: 7 }, (_, n) => project(n)),
+            ),
+        );
+        assert.equal(seven.villages.find(v => v.id === 'private')?.streets, 2);
+    });
+
+    it('keeps the shelter, the square and the farm in the second row', () => {
+        const colleagues = Array.from({ length: 8 }, (_, n) => issue(`CAM-${n + 1}`, { owner: `acc-${n}` }));
+        const lay = layoutWorld(world([issue('CAM-100'), ...colleagues]));
+        const top = Math.min(...lay.villages.map(v => v.vy));
+        assert.ok(lay.villages.filter(v => v.vy === top).length === 3);
+        for (const pen of PENS) assert.ok(pen.vy > top && lay.villages.some(v => v.vy > pen.vy));
     });
 
     it('has no private village without projects', () => {
