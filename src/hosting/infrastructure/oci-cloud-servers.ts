@@ -20,8 +20,9 @@ const TIMEOUT = 20000;
 const STEP_MINUTES = 5;
 
 /**
- * Reads instances and their metrics from Oracle Cloud's REST API, read only. Requests are signed with your API
- * key as Oracle describes (HTTP signatures with rsa-sha256), so no Oracle SDK is needed.
+ * Reads instances and their metrics from Oracle Cloud's REST API, and restarts or starts an instance (ADR 0027);
+ * it changes nothing else. Requests are signed with your API key as Oracle describes (HTTP signatures with
+ * rsa-sha256), so no Oracle SDK is needed.
  */
 export class OciCloudServers implements CloudServers {
     private readonly settings: OciSettings;
