@@ -15,6 +15,7 @@ import { api } from './api.js';
 import {
     type Animal,
     type Booth,
+    type Flat,
     type House,
     type Layout,
     layoutWorld,
@@ -26,7 +27,7 @@ import {
     type Tower,
 } from './layout.js';
 import { crossroads, roadCol, T } from './map.js';
-import type { LampState } from './sprites.js';
+import { FLAT_W, flatHeight, type LampState } from './sprites.js';
 
 /** A Claude Code session at work, drawn as a figure walking to the house of its work item. */
 export interface Helper {
@@ -46,7 +47,7 @@ export interface Helper {
 }
 
 /** Anything you can click on the map. */
-export type Selectable = Place | Animal | Helper | Tower | Booth | Ornament | Library | Museum | GeneratorHouse;
+export type Selectable = Place | Animal | Helper | Tower | Booth | Ornament | Library | Museum | GeneratorHouse | Flat;
 type SelectionRef =
     | { kind: 'tower' }
     | { kind: 'library' }
@@ -55,6 +56,7 @@ type SelectionRef =
     | { kind: 'decoration'; key: string }
     | { kind: 'booth'; key: string }
     | { kind: 'issue'; key: string }
+    | { kind: 'flat'; key: string }
     | { kind: 'project'; id: string }
     | { kind: 'pr'; repo: string; num: number }
     | { kind: 'helper'; id: string };
@@ -150,6 +152,7 @@ function resolve(ref: SelectionRef | null): Selectable | null {
     if (ref.kind === 'decoration') return st.lay.decorations.find(d => d.key === ref.key) || null;
     if (ref.kind === 'booth') return st.lay.booths.find(b => b.key === ref.key) || null;
     if (ref.kind === 'issue') return st.lay.houses.find(h => h.key === ref.key) || null;
+    if (ref.kind === 'flat') return st.lay.flats.find(f => f.key === ref.key) || null;
     if (ref.kind === 'project') return st.lay.projectHouses.find(h => h.id === ref.id) || null;
     if (ref.kind === 'pr') return allPrs().find(p => p.repo === ref.repo && p.num === ref.num) || null;
     return st.helpers.get(ref.id) || null;
@@ -171,8 +174,8 @@ export function select(obj: Selectable | null): void {
                   ? { kind: 'decoration', key: obj.key }
                   : obj.kind === 'booth'
                     ? { kind: 'booth', key: obj.key }
-                    : obj.kind === 'issue'
-                      ? { kind: 'issue', key: obj.key }
+                    : obj.kind === 'issue' || obj.kind === 'flat'
+                      ? { kind: obj.kind, key: obj.key }
                       : obj.kind === 'project'
                         ? { kind: 'project', id: obj.id }
                         : obj.kind === 'pr'
@@ -194,6 +197,7 @@ export const myProjects = (): { id: string; name: string }[] => (st.lay?.project
 /** The box around a thing on the map, in map pixels: [left, top, right, bottom]. */
 export function rectOf(obj: Selectable): [number, number, number, number] {
     if (obj.kind === 'issue' || obj.kind === 'project') return [obj.hx - 3, obj.hy - 1, obj.hx + 64, obj.hy + 50];
+    if (obj.kind === 'flat') return [obj.hx - 3, obj.hy - flatHeight(obj.floors.length), obj.hx + FLAT_W + 3, obj.hy + 2];
     if (obj.kind === 'tower') return [obj.hx - 2, obj.hy - 8, obj.hx + 34, obj.hy + 66];
     if (obj.kind === 'library' || obj.kind === 'museum') return [obj.hx, obj.hy + 2, obj.hx + 48, obj.hy + 48];
     if (obj.kind === 'generator') return [obj.hx, obj.hy, obj.hx + 40, obj.hy + 34];

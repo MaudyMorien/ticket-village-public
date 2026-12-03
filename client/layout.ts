@@ -6,6 +6,10 @@ import {
     boothPos,
     configureMap,
     decorationSlots,
+    epicSlots,
+    FLAT_STEP,
+    flatGroundRow,
+    FLATS_PER_PLOT,
     librarySpot,
     generatorSpot,
     museumSpot,
@@ -21,6 +25,42 @@ import {
     T,
     villageSlots,
 } from './map.js';
+
+/** What a flat looks like: picked from its epic's key, so every flat looks its own and keeps its look. */
+export interface FlatLook {
+    wall: string;
+    shade: string;
+    trim: string;
+    roof: 'flat' | 'tank' | 'pitched' | 'antenna' | 'garden';
+    windows: 2 | 3;
+    balconies: boolean;
+    door: string;
+}
+
+/** A story on a floor of its epic's flat. */
+export interface Floor {
+    key: string;
+    title: string;
+    status: Stage;
+    owner: string | null;
+}
+
+/** An epic as a flat in the epic district (ADR 0032): a floor per story, from the bottom up as they get done. */
+export interface Flat {
+    kind: 'flat';
+    key: string;
+    name: string;
+    /** Bottom to top: the done stories first, the ones still to do on top. */
+    floors: Floor[];
+    /** Stories that did not fit on the floors. */
+    hidden: number;
+    done: number;
+    total: number;
+    look: FlatLook;
+    /** The left of the flat and the ground it stands on, in map pixels. */
+    hx: number;
+    hy: number;
+}
 
 /** Someone with a village: you, a colleague or a pull request author. */
 export interface Resident {
@@ -154,6 +194,8 @@ export interface Layout {
     villages: Village[];
     houses: House[];
     projectHouses: ProjectHouse[];
+    /** The epics with a story in the village, as flats in the epic district. */
+    flats: Flat[];
     housePrs: Animal[];
     /** Other people's pull requests: waiting for your review, reviewed without approval, or leaving. */
     shelter: Animal[];
@@ -192,6 +234,23 @@ const streetsFor = (count: number, least: number): number => Math.min(MAX_STREET
 const VILLAGES_PER_ROW = 3;
 // The pens are as big as a village: three rows of animals.
 const FARM_SLOTS = 18;
+/** The most floors a flat gets; more stories show as "+n". */
+export const MAX_FLOORS = 8;
+/** From the bottom of a flat up: done stories first, then the way back along the board. */
+const FLOOR_ORDER: Record<Stage, number> = { done: 0, staging: 1, acc: 2, review: 3, progress: 4, todo: 5 };
+const FLAT_WALLS: [string, string][] = [
+    ['#c9714f', '#a85a3d'],
+    ['#e2d3b0', '#c4b48f'],
+    ['#9aa3a8', '#7d868b'],
+    ['#7f9fbf', '#62819f'],
+    ['#e6c36a', '#c6a24c'],
+    ['#b7c99a', '#97ab7b'],
+    ['#d9a3a8', '#b9858a'],
+    ['#f1ede4', '#d3cec2'],
+];
+const FLAT_TRIMS = ['#f4efe2', '#4a3f35', '#2f4f6f', '#7a2e2e'];
+const FLAT_ROOFS: FlatLook['roof'][] = ['flat', 'tank', 'pitched', 'antenna', 'garden'];
+const FLAT_DOORS = ['#6b4128', '#2f5f8a', '#7a2e2e', '#3f6f3a'];
 /** Where a pet's kennel stands, right of its house's left edge: 14 wide, it ends before the hedge at 74. */
 export const KENNEL_X = 59;
 
@@ -289,8 +348,14 @@ export function layoutWorld(world: World): Layout {
     if (unowned.length)
         groups.push({ id: 'unowned', name: 'Up for grabs', owner: null, members: unowned, streets: streetsFor(unowned.length, 2) });
 
+    // The epics with a story in a house get a flat each in the epic district (ADR 0032).
+    const housed = new Set(groups.flatMap(group => group.members.slice(0, group.streets * HOUSES_PER_ROW).map(issue => issue.key)));
+    const epics = epicsOf(world.issues, housed);
+    const epicPlots = Math.ceil(epics.length / FLATS_PER_PLOT);
+
     // One row more than the villages need: the hub with the pens and the square, second from the top.
-    const plotRows = Math.max(2, Math.ceil(groups.length / VILLAGES_PER_ROW) + 1);
+    // Then whole rows for the epic district.
+    const plotRows = Math.max(2, Math.ceil(groups.length / VILLAGES_PER_ROW) + 1 + Math.ceil(epicPlots / VILLAGES_PER_ROW));
     // What is left of the last row grows into woods.
     // Your villages, the private one too, come first: they get a hedge.
     const hedged = groups.findIndex(group => group.owner !== 'me');
@@ -301,6 +366,7 @@ export function layoutWorld(world: World): Layout {
         // Your private village stands on a hill.
         hill: groups.findIndex(group => group.id === 'private'),
         streets: groups.map(group => group.streets),
+        epicPlots,
     });
     const slots = villageSlots();
     const villages: Village[] = groups.map((group, n) => ({
@@ -322,6 +388,11 @@ export function layoutWorld(world: World): Layout {
             roadY: (roadRow(village.row) + 1) * T,
         };
     };
+    const district = epicSlots().map(plotPos);
+    const flats: Flat[] = epics.map((epic, n) => {
+        const plot = district[Math.floor(n / FLATS_PER_PLOT)] ?? district[0] ?? { vx: 0, vy: 0 };
+        return { ...epic, hx: (plot.vx + 1 + (n % FLATS_PER_PLOT) * FLAT_STEP) * T + 16, hy: flatGroundRow(plot.vy) * T + 4 };
+    });
     const houses: House[] = [];
     const projectHouses: ProjectHouse[] = [];
     villages.forEach(village => {
@@ -387,6 +458,7 @@ export function layoutWorld(world: World): Layout {
         villages,
         houses,
         projectHouses,
+        flats,
         housePrs,
         shelter: shownShelter,
         farm: shownFarm,
@@ -431,6 +503,52 @@ export function layoutWorld(world: World): Layout {
  * A look per booth: each issue has its own favourite, so a booth keeps its look, and a look another booth
  * already has is skipped while there are unused ones, so the island stays varied.
  */
+/** The epics with at least one story in a house, each with its floors; in order of their key. */
+export function epicsOf(issues: Issue[], housed: Set<string>): Omit<Flat, 'hx' | 'hy'>[] {
+    const byEpic = new Map<string, { name: string; stories: Issue[] }>();
+    for (const issue of issues) {
+        if (!issue.epic) continue;
+        const entry = byEpic.get(issue.epic.key) ?? { name: issue.epic.name, stories: [] };
+        entry.stories.push(issue);
+        byEpic.set(issue.epic.key, entry);
+    }
+    return [...byEpic.entries()]
+        .filter(([, { stories }]) => stories.some(story => housed.has(story.key)))
+        .sort(([a], [b]) => byNumber({ key: a }, { key: b }))
+        .map(([key, { name, stories }]) => {
+            // The work going on matters most when not every story fits; then bottom up as they get done.
+            const shown = [...stories]
+                .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || byNumber(a, b))
+                .slice(0, MAX_FLOORS)
+                .sort((a, b) => FLOOR_ORDER[a.status] - FLOOR_ORDER[b.status] || byNumber(a, b));
+            return {
+                kind: 'flat' as const,
+                key,
+                name,
+                floors: shown.map(story => ({ key: story.key, title: story.title, status: story.status, owner: story.owner })),
+                hidden: stories.length - shown.length,
+                done: stories.filter(story => story.status === 'done').length,
+                total: stories.length,
+                look: flatLook(key),
+            };
+        });
+}
+
+/** A look of its own for every flat, from its epic's key. */
+export function flatLook(key: string): FlatLook {
+    const h = hash(key);
+    const [wall, shade] = FLAT_WALLS[h % FLAT_WALLS.length] ?? FLAT_WALLS[0]!;
+    return {
+        wall,
+        shade,
+        trim: FLAT_TRIMS[(h >>> 3) % FLAT_TRIMS.length] ?? '#f4efe2',
+        roof: FLAT_ROOFS[(h >>> 5) % FLAT_ROOFS.length] ?? 'flat',
+        windows: (h >>> 8) % 2 ? 3 : 2,
+        balconies: ((h >>> 9) & 1) === 1,
+        door: FLAT_DOORS[(h >>> 10) % FLAT_DOORS.length] ?? '#6b4128',
+    };
+}
+
 export function boothLooks(keys: string[]): BoothLook[] {
     const used = new Set<BoothLook>();
     return keys.map(key => {

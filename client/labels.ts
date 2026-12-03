@@ -1,7 +1,7 @@
 // The HTML overlay over the map: signs for villages and pens, and a button label per house and pen animal.
 import { byId } from './dom.js';
 import type { Layout } from './layout.js';
-import { H, ISLAND, LIGHTHOUSE, PENS, SQUARE, T, W } from './map.js';
+import { epicSlots, H, ISLAND, LIGHTHOUSE, PENS, plotPos, SQUARE, T, W } from './map.js';
 import { esc, MOODS, prMoodLabel, STAGES } from './panel.js';
 import { appColor, STAGE_COLOR } from './sprites.js';
 import { generatorShown, type Selectable, selected, st } from './state.js';
@@ -61,6 +61,22 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
             for (const p of PENS) {
                 const extra = lay.hidden[p.id] ? `<small>+${lay.hidden[p.id]} more</small>` : '';
                 sign((p.vx + 1) * T, (p.vy - 1) * T + 1, `${esc(p.name)}<small>${esc(p.note)}</small>${extra}`);
+            }
+            const district = epicSlots()[0];
+            if (district !== undefined && lay.flats.length) {
+                const at = plotPos(district);
+                const n = lay.flats.length;
+                sign((at.vx + 1) * T, (at.vy - 1) * T + 1, `Epic district<small>${n} epic${n === 1 ? '' : 's'} in the village</small>`);
+            }
+            for (const f of lay.flats) {
+                const more = f.hidden ? ` +${f.hidden}` : '';
+                label(
+                    f,
+                    f.hx + 24,
+                    f.hy + 4,
+                    `${esc(f.key.split('-').pop())} <small>${f.done}/${f.total}${more}</small>`,
+                    `${f.name} (${f.key}): ${f.done} of ${f.total} stories done`,
+                );
             }
             if (SQUARE) {
                 const done = lay.decorations.length + lay.hiddenDecorations;

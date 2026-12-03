@@ -25,7 +25,7 @@ import type {
     ProjectServer,
     DeployRunInfo,
 } from '../contract/index.js';
-import type { Animal, Booth, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
+import type { Animal, Booth, Flat, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
 import { type Crystal, CRYSTAL_STEPS, crystalSize, DECORATION_NAMES, MINERALS, toNextSize } from './decorations.js';
 import { appColor, crystalImage, ENV_COLORS } from './sprites.js';
 import { STAGE_COLOR } from './sprites.js';
@@ -593,6 +593,34 @@ function answer(app: AccApp): string {
     if (app.health === 'slow') return 'Did not answer within 20 seconds; often a cold start after a deploy.';
     if (app.health === 'up') return `Answers (${app.status}).`;
     return 'Checking…';
+}
+
+/** An epic's flat (ADR 0032): its stories from the top floor down, who has each and where it stands. */
+export function flatPanel(f: Flat, people: People, site: string | null, housed: Set<string>): string {
+    const stageName = (stage: Stage): string => STAGES.find(([key]) => key === stage)?.[1] ?? stage;
+    const url = site ? `${site}/browse/${encodeURIComponent(f.key)}` : null;
+    const floors = [...f.floors]
+        .reverse()
+        .map(floor => {
+            const person = floor.owner ? people[floor.owner] : undefined;
+            const who = person ? avatar(person) : '<span class="muted">nobody yet</span>';
+            const show = housed.has(floor.key) ? ` ${button('show-house', 'Show the house', false, ` data-key="${esc(floor.key)}"`)}` : '';
+            return `<li>${pip(STAGE_COLOR[floor.status])}<b>${esc(floor.key)}</b> ${esc(floor.title)}<br><span class="muted">${esc(stageName(floor.status))}</span> · ${who}${show}</li>`;
+        })
+        .join('');
+    const more = f.hidden
+        ? `<p class="muted">${f.hidden} more ${f.hidden === 1 ? 'story does' : 'stories do'} not fit on the floors.</p>`
+        : '';
+    return `
+        <div class="p-head"><span>${esc(f.key)}</span><span class="type t-tower">Epic</span></div>
+        <div class="p-body">
+            <h2>${esc(f.name)}</h2>
+            <dl class="meta"><dt>Done</dt><dd>${f.done} of ${f.total} stories</dd></dl>
+            <p class="section-title">Floors, from the top</p>
+            <ul class="list">${floors}</ul>
+            ${more}
+            <div class="actions">${link(url, 'Open in Jira')}</div>
+        </div>`;
 }
 
 /** A booth on the acc island: where the issue runs on acceptance, and how acceptance is doing. */

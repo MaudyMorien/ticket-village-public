@@ -3,7 +3,7 @@
 import type { Building, DockerEnvironmentStatus, FarmAnimal, IssueType, Mood, Pet, Stage } from '../contract/index.js';
 import type { Season } from './clock.js';
 import { type Crystal, crystalSize, type DecorationLook, type Habit, MINERALS } from './decorations.js';
-import type { BoothLook } from './layout.js';
+import type { BoothLook, FlatLook } from './layout.js';
 import { TREES, type TreeLook } from './seasons.js';
 
 /** The season the sprites are drawn for: snow on the roofs in winter. */
@@ -1430,6 +1430,140 @@ export function library(c: Ctx, x: number, y: number, L: Lights): void {
     R(c, x + 20, y + 9, 4, 4, '#f4efe2');
     R(c, x + 24, y + 9, 4, 4, '#ece4d2');
     R(c, x + 24, y + 9, 1, 4, '#8a6040');
+}
+
+// ---------- flats ----------
+
+/** A floor of a flat: its story's stage and the colour of who has it. */
+export interface FlatFloor {
+    stage: Stage;
+    color: string | null;
+}
+
+export const FLAT_W = 48;
+const LOBBY_H = 14;
+const FLOOR_H = 9;
+
+/** How tall a flat is with this many floors, roof and crane included, in map pixels. */
+export const flatHeight = (floors: number): number => LOBBY_H + floors * FLOOR_H + 14;
+
+/**
+ * An epic as a flat (ADR 0032), standing on (x, ground): a lobby, then a floor per story from the bottom up.
+ * A built floor has its windows; curtains in the colour of who has the story, a stripe in its stage's colour.
+ * A floor still to do is only scaffolding; while floors are open a crane stands on top, and the roof goes on
+ * when none is left to do.
+ */
+export function flat(c: Ctx, x: number, ground: number, floors: FlatFloor[], look: FlatLook, t: number, L: Lights): void {
+    const w = FLAT_W;
+    const built = floors.filter(f => f.stage !== 'todo').length;
+    const wallTop = ground - LOBBY_H - built * FLOOR_H;
+    R(c, x - 2, ground - 1, w + 4, 3, 'rgba(0,0,0,.2)');
+    // The lobby: a door in the middle with a light above, and a wide window on each side.
+    R(c, x, ground - LOBBY_H, w, LOBBY_H, look.shade);
+    R(c, x, ground - LOBBY_H, w, 1, look.trim);
+    R(c, x + w / 2 - 5, ground - 11, 10, 11, look.trim);
+    R(c, x + w / 2 - 4, ground - 10, 8, 10, look.door);
+    R(c, x + w / 2 - 0.5, ground - 10, 1, 10, 'rgba(0,0,0,.3)');
+    R(c, x + w / 2 - 1, ground - 13, 2, 1.5, '#ffd77a');
+    if (L) L.push([x + w / 2 - 1, ground - 13, 2, 1.5]);
+    for (const wx of [4, w - 16]) {
+        R(c, x + wx, ground - 10, 12, 7, '#4a3f35');
+        R(c, x + wx + 1, ground - 9, 10, 5, '#9fd0ea');
+        R(c, x + wx + 1, ground - 6.5, 10, 2.5, '#86bedc');
+    }
+    // The floors that are built.
+    const spots = look.windows === 3 ? [5, 20, 35] : [8, 32];
+    floors.forEach((floor, i) => {
+        const y = ground - LOBBY_H - (i + 1) * FLOOR_H;
+        if (floor.stage === 'todo') {
+            // Scaffolding: two poles, planks and a cross brace, no walls yet.
+            R(c, x + 1, y, 1.5, FLOOR_H, '#a8754a');
+            R(c, x + w - 2.5, y, 1.5, FLOOR_H, '#a8754a');
+            R(c, x, y + FLOOR_H - 1.5, w, 1.5, '#c49a62');
+            for (let k = 0; k < 8; k++) R(c, x + 3 + k * 5.4, y + 1 + k * 0.85, 2, 1, '#8a5a3b');
+            return;
+        }
+        R(c, x, y, w, FLOOR_H, look.wall);
+        R(c, x + w - 6, y, 6, FLOOR_H, look.shade);
+        R(c, x, y + FLOOR_H - 1, w, 1, look.trim);
+        // The story's stage, down the left side.
+        R(c, x, y + 1, 2, FLOOR_H - 2, STAGE_COLOR[floor.stage]);
+        for (const wx of spots) {
+            R(c, x + wx, y + 2, 8, 5, '#4a3f35');
+            const lit = floor.stage !== 'done';
+            R(c, x + wx + 0.5, y + 2.5, 7, 4, lit ? '#ffe9a8' : '#9fd0ea');
+            if (lit && L) L.push([x + wx + 0.5, y + 2.5, 7, 4]);
+            if (floor.color) {
+                R(c, x + wx + 0.5, y + 2.5, 2, 4, floor.color);
+                R(c, x + wx + 5.5, y + 2.5, 2, 4, floor.color);
+            }
+            if (look.balconies) {
+                R(c, x + wx - 1, y + 7, 10, 1, look.trim);
+                for (let b = 0; b < 10; b += 2) R(c, x + wx - 1 + b, y + 6, 0.5, 1, look.trim);
+            }
+        }
+        // A plant on a finished floor.
+        if (floor.stage === 'done') {
+            R(c, x + spots[0]! + 1, y + 5, 2, 2, '#4f8a38');
+            R(c, x + spots[0]! + 1.5, y + 4.5, 1, 1, '#6aa84f');
+        }
+        // A worker on the scaffold of a floor in progress.
+        if (floor.stage === 'progress') {
+            R(c, x - 2, y, 1.5, FLOOR_H, '#a8754a');
+            R(c, x - 3, y + FLOOR_H - 1, 4, 1, '#c49a62');
+        }
+    });
+    const top = ground - LOBBY_H - floors.length * FLOOR_H;
+    const open = floors.some(f => f.stage === 'todo' || f.stage === 'progress');
+    if (built === floors.length) drawFlatRoof(c, x, wallTop, look, t, L);
+    if (open) {
+        // A crane on top while the flat is still being built: a mast, a jib and a hook that sways.
+        const mx = x + w - 10;
+        R(c, mx, top - 12, 2, 12, '#e0a030');
+        for (let k = 0; k < 12; k += 3) R(c, mx, top - 12 + k, 2, 0.5, '#9a6a1e');
+        R(c, mx - 22, top - 13, 30, 1.5, '#e0a030');
+        R(c, mx + 6, top - 12, 3, 3, '#5a5a5a');
+        const sway = Math.sin(t * 1.3) * 1.5;
+        R(c, mx - 16 + sway, top - 11.5, 0.5, 7, '#3a3a3a');
+        R(c, mx - 17 + sway, top - 4.5, 2.5, 1.5, '#3a3a3a');
+    }
+}
+
+function drawFlatRoof(c: Ctx, x: number, y: number, look: FlatLook, t: number, L: Lights): void {
+    const w = FLAT_W;
+    if (look.roof === 'pitched') {
+        for (let k = 0; k < 9; k++) R(c, x - 2 + k * 2.6, y - k, w + 4 - k * 5.2, 1, k % 3 ? '#9a4a3a' : '#7f3a2e');
+        return;
+    }
+    // A flat roof with a parapet.
+    R(c, x - 1, y - 2, w + 2, 2, look.trim);
+    R(c, x - 1, y - 2, w + 2, 0.5, 'rgba(255,255,255,.35)');
+    if (look.roof === 'tank') {
+        R(c, x + 8, y - 6, 1, 4, '#5a4a3a');
+        R(c, x + 15, y - 6, 1, 4, '#5a4a3a');
+        R(c, x + 7, y - 13, 10, 7, '#8a5a3b');
+        R(c, x + 7, y - 13, 10, 1, '#a8754a');
+        for (let k = 0; k < 10; k += 3) R(c, x + 7 + k, y - 12, 0.5, 6, '#6b4128');
+        R(c, x + 6, y - 15, 12, 2, '#6b4128');
+    } else if (look.roof === 'antenna') {
+        R(c, x + w - 12, y - 14, 1, 12, '#5a5a5a');
+        R(c, x + w - 15, y - 10, 7, 0.5, '#5a5a5a');
+        R(c, x + w - 14, y - 7, 5, 0.5, '#5a5a5a');
+        const on = Math.sin(t * 3) > 0;
+        R(c, x + w - 12.5, y - 15, 2, 1.5, on ? '#ff4a3a' : '#8a2a22');
+        if (on && L) L.push([x + w - 12.5, y - 15, 2, 1.5]);
+        R(c, x + 6, y - 5, 6, 3, '#9aa3a8');
+    } else if (look.roof === 'garden') {
+        for (const bx of [3, 13, 25, 37]) {
+            R(c, x + bx, y - 5, 7, 4, '#4f8a38');
+            R(c, x + bx + 1, y - 6, 4, 2, '#6aa84f');
+        }
+        R(c, x + 21, y - 4, 1, 1, '#f4a9bd');
+        R(c, x + 34, y - 4, 1, 1, '#f3e27a');
+    } else {
+        R(c, x + 30, y - 5, 8, 3, '#9aa3a8');
+        R(c, x + 31, y - 6, 2, 1, '#7d868b');
+    }
 }
 
 // ---------- decorations ----------

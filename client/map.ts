@@ -93,6 +93,12 @@ export const boothPos = (index: number): { x: number; y: number } | null => {
 };
 /** How many plots hold a village; the plots after them are woods. */
 export let VILLAGE_COUNT = Number.POSITIVE_INFINITY;
+/** How many plots the epic district takes, on the rows after the villages (ADR 0032). */
+export let EPIC_PLOTS = 0;
+/** Flats side by side on an epic plot, and the tile row of the pavement they stand on. */
+export const FLATS_PER_PLOT = 6;
+export const FLAT_STEP = 5;
+export const flatGroundRow = (vy: number): number => vy + PLOT_H - 2;
 const SQUARE_W = 15;
 const SQUARE_H = 7;
 
@@ -197,11 +203,26 @@ export const villageSlots = (): number[] =>
         .filter(i => !isHubSlot(i))
         .slice(0, VILLAGE_COUNT);
 
+/**
+ * The plot slots of the epic district: whole rows after the last village, outside the hub row, so the flats
+ * stand together in a district of their own.
+ */
+export const epicSlots = (): number[] => {
+    if (!EPIC_PLOTS) return [];
+    const villages = villageSlots();
+    const from = villages.length ? (plotRowOf(villages[villages.length - 1]) + 1) * PLOT_COLS : 0;
+    return Array.from({ length: PLOT_ROWS * PLOT_COLS }, (_, i) => i)
+        .filter(i => i >= from && !isHubSlot(i))
+        .slice(0, EPIC_PLOTS);
+};
+
 export interface MapOptions {
     /** How many plots hold a village; the rest grows into woods. */
     villages?: number;
     /** The plot row of the pens and the square; the second from the top by default. */
     hubRow?: number;
+    /** How many plots the epic district takes. */
+    epicPlots?: number;
     /** How many streets of six houses each village has, by its place among the villages; two by default. */
     streets?: number[];
     /** Add the sea and the acc island in the east. */
@@ -217,8 +238,8 @@ let HEDGED = 0;
 /** The village on a hill, or -1. */
 let HILL = -1;
 
-/** What the ground depends on besides its size: which plots are villages or woods, the hedges and the hill. */
-export const mapShape = (): string => `${W}x${H}:${VILLAGE_COUNT}:${HEDGED}:${HILL}`;
+/** What the ground depends on besides its size: which plots are villages, epics or woods, how deep each village is, the hedges and the hill. */
+export const mapShape = (): string => `${W}x${H}:${VILLAGE_COUNT}:${EPIC_PLOTS}:${HEDGED}:${HILL}:${[...SLOT_STREETS.values()].join(',')}`;
 
 /** Sets the size of the map. */
 
@@ -226,6 +247,7 @@ export function configureMap(plotRows: number, plotCols = 3, options: MapOptions
     HEDGED = options.hedged ?? 0;
     HILL = options.hill ?? -1;
     VILLAGE_COUNT = options.villages ?? Number.POSITIVE_INFINITY;
+    EPIC_PLOTS = options.epicPlots ?? 0;
     PLOT_COLS = Math.max(2, plotCols);
     PLOT_ROWS = Math.max(2, plotRows);
     HUB_ROW = Math.min(Math.max(0, options.hubRow ?? 1), PLOT_ROWS - 1);
@@ -302,7 +324,8 @@ export function buildBackground(season: Season = 'summer'): Background {
     const isT = (x: number, y: number, t: Tile): boolean => x >= 0 && y >= 0 && x < COLS && y < ROWS && g[y][x] === t;
     // The villages: every plot but those of the hub row, as far as there are villages; the rest is woods.
     const plots = villageSlots().map(i => ({ ...plotPos(i), h: plotH(i), streets: plotStreets(i), road: roadRow(plotRowOf(i)) }));
-    const used = new Set(villageSlots());
+    const used = new Set([...villageSlots(), ...epicSlots()]);
+    const district = epicSlots().map(i => ({ ...plotPos(i), road: roadRow(plotRowOf(i)) }));
     const woods = Array.from({ length: PLOT_ROWS * PLOT_COLS }, (_, i) => i)
         .filter(i => !isHubSlot(i) && !used.has(i))
         .map(i => ({ ...plotPos(i), h: plotH(i) }));
@@ -315,6 +338,13 @@ export function buildBackground(season: Season = 'summer'): Background {
     });
     PENS.forEach(p => {
         for (let y = p.vy; y < p.vy + p.h; y++) for (let x = p.vx; x < p.vx + p.w; x++) set(x, y, 'm');
+    });
+    // The epic district: open ground with a pavement in front of the flats and a way down to the road.
+    district.forEach(v => {
+        for (let y = v.vy; y < v.road; y++) for (let x = v.vx; x < v.vx + PLOT_W; x++) set(x, y, 'v');
+        for (let x = v.vx; x < v.vx + PLOT_W; x++) set(x, flatGroundRow(v.vy), 's');
+        const mid = gateOf(v);
+        for (let y = flatGroundRow(v.vy) + 1; y < v.road; y++) set(mid, y, 'p');
     });
     if (SQUARE) {
         const sq = SQUARE;

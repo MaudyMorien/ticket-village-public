@@ -336,6 +336,17 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     const unread = mail.get(it.key) ?? 0;
                     if (it.owner === 'me' || unread) S.mailbox(sctx, it.hx - 1, it.hy + 33, unread > 0, t);
                 });
+            // The epic district: a flat per epic (ADR 0032).
+            for (const f of lay.flats) {
+                if (!seen(f.hx, f.hy - 60)) continue;
+                const dim = st.onlyMine && !f.floors.some(floor => floor.owner === 'me');
+                sctx.globalAlpha = dim ? 0.32 : 1;
+                const floors = f.floors.map(floor => ({
+                    stage: floor.status,
+                    color: floor.owner ? (lay.people[floor.owner]?.color ?? null) : null,
+                }));
+                S.flat(sctx, f.hx, f.hy, floors, f.look, t, dim ? null : lights);
+            }
             sctx.globalAlpha = 1;
             for (const d of lay.decorations) if (seen(d.hx, d.hy)) S.decoration(sctx, d.hx, d.hy, d.look, t, lights);
             if (lay.library) S.library(sctx, lay.library.hx, lay.library.hy, lights);

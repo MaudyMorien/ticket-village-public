@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Issue, Project, PullRequest, World } from '../contract/index.js';
 import { DECORATION_LOOKS } from './decorations.js';
-import { BOOTH_LOOKS, boothLooks, KENNEL_X, layoutWorld } from './layout.js';
-import { HOUSES_PER_ROW, PENS, PLOT_W, T } from './map.js';
+import { BOOTH_LOOKS, boothLooks, flatLook, KENNEL_X, layoutWorld } from './layout.js';
+import { HOUSES_PER_ROW, mapShape, PENS, PLOT_W, T } from './map.js';
 
 const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
     key,
@@ -230,6 +230,56 @@ describe('layoutWorld', () => {
         const top = Math.min(...lay.villages.map(v => v.vy));
         assert.ok(lay.villages.filter(v => v.vy === top).length === 3);
         for (const pen of PENS) assert.ok(pen.vy > top && lay.villages.some(v => v.vy > pen.vy));
+    });
+
+    it('builds a flat for every epic with a story in the village, its floors done first from the bottom', () => {
+        const epic = { key: 'CAM-8815', name: 'Tag-a-lot' };
+        const lay = layoutWorld(
+            world([
+                issue('CAM-3', { epic, status: 'todo' }),
+                issue('CAM-1', { epic, status: 'progress' }),
+                issue('CAM-2', { epic, status: 'done', owner: 'acc-1' }),
+                issue('CAM-9', { epic: { key: 'CAM-7000', name: 'Gone' }, status: 'done', owner: 'acc-1' }),
+            ]),
+        );
+        assert.deepEqual(
+            lay.flats.map(f => f.key),
+            ['CAM-8815'],
+        );
+        const flat = lay.flats[0]!;
+        assert.deepEqual(
+            flat.floors.map(f => f.key),
+            ['CAM-2', 'CAM-1', 'CAM-3'],
+        );
+        assert.equal(flat.done, 1);
+        assert.equal(flat.total, 3);
+        const lowest = Math.max(...lay.villages.map(v => v.vy));
+        assert.ok(flat.hy > lowest * T, 'the district lies below the villages');
+    });
+
+    it('keeps the work going on when an epic has more stories than floors', () => {
+        const epic = { key: 'CAM-1', name: 'Big' };
+        const done = Array.from({ length: 9 }, (_, n) => issue(`CAM-${n + 10}`, { epic, status: 'done' }));
+        const lay = layoutWorld(world([...done, issue('CAM-50', { epic, status: 'progress' })]));
+        const flat = lay.flats[0]!;
+        assert.equal(flat.floors.length, 8);
+        assert.equal(flat.hidden, 2);
+        assert.equal(flat.floors.at(-1)?.key, 'CAM-50');
+    });
+
+    it('gives flats looks of their own that stay the same', () => {
+        const looks = ['CAM-1', 'CAM-2', 'CAM-3', 'CAM-4', 'CAM-5', 'CAM-6'].map(key => JSON.stringify(flatLook(key)));
+        assert.ok(new Set(looks).size > 3);
+        assert.equal(JSON.stringify(flatLook('CAM-1')), looks[0]);
+    });
+
+    it('redraws the ground when a village gets another street, also when its row does not get deeper', () => {
+        const colleague = Array.from({ length: 30 }, (_, n) => issue(`CAM-${n + 100}`, { owner: 'acc-1' }));
+        const mine = (count: number): Issue[] => Array.from({ length: count }, (_, n) => issue(`CAM-${n + 1}`));
+        layoutWorld(world([...mine(24), ...colleague]));
+        const before = mapShape();
+        layoutWorld(world([...mine(25), ...colleague]));
+        assert.notEqual(mapShape(), before);
     });
 
     it('has no private village without projects', () => {

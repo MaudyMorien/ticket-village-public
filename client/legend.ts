@@ -119,6 +119,47 @@ export function drawLegend(): void {
             26,
             'sm',
         );
+    // An epic as a flat: still being built, and finished with its roof on (ADR 0032).
+    const FLATS: [string, S.FlatFloor[], 'tank' | 'garden'][] = [
+        [
+            'Epic: a floor per story',
+            [
+                { stage: 'done', color: null },
+                { stage: 'review', color: '#3f73b5' },
+                { stage: 'progress', color: '#b8476f' },
+                { stage: 'todo', color: null },
+            ],
+            'tank',
+        ],
+        [
+            'All stories done',
+            [
+                { stage: 'done', color: null },
+                { stage: 'done', color: null },
+                { stage: 'done', color: null },
+            ],
+            'garden',
+        ],
+    ];
+    for (const [label, floors, roof] of FLATS)
+        legendItem(
+            byId('legFlat'),
+            label,
+            x => {
+                grass(x, 64, 84);
+                S.flat(
+                    x,
+                    8,
+                    80,
+                    floors,
+                    { wall: '#c9714f', shade: '#a85a3d', trim: '#f4efe2', roof, windows: 3, balconies: roof === 'garden', door: '#6b4128' },
+                    0,
+                    null,
+                );
+            },
+            64,
+            84,
+        );
     for (const [label, drawSign] of LIVE)
         legendItem(
             byId('legLive'),
