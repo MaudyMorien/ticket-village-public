@@ -740,7 +740,7 @@ function victorian(c: Ctx, x: number, y: number, t: number, L: Lights): void {
     }
     for (let i = 0; i < 6; i++) R(c, x + 15.5 + i, y + 9 + Math.abs(i - 2.5), 1, 1, '#a48cc0');
     R(c, x + 16, y + 12, 5, 5, '#f4efe2');
-    R(c, x + 17, y + 13, 3, 3, '#ffd77a');
+    R(c, x + 17, y + 13, 3, 3, '#9fd0ea');
     if (L) L.push([x + 17, y + 13, 3, 3]);
     R(c, x + 2, y + 19, 32, 2, '#f4efe2');
     for (let i = 0; i < 32; i += 3) R(c, x + 3 + i, y + 21, 1, 1, '#f4efe2');
@@ -757,18 +757,18 @@ function victorian(c: Ctx, x: number, y: number, t: number, L: Lights): void {
     R(c, x + 36.5, y - 1, 1, 3, '#d8a630');
     for (const wy of [20, 30]) {
         R(c, x + 34, y + wy, 6, 7, '#f4efe2');
-        R(c, x + 35, y + wy + 1, 4, 5, '#ffd77a');
+        R(c, x + 35, y + wy + 1, 4, 5, '#9fd0ea');
         R(c, x + 36.5, y + wy + 1, 1, 5, '#f4efe2');
         if (L) L.push([x + 35, y + wy + 1, 4, 5]);
     }
     // Tall windows in white frames on the main body.
     R(c, x + 7, y + 23, 6, 9, '#f4efe2');
-    R(c, x + 8, y + 24, 4, 7, '#ffd77a');
+    R(c, x + 8, y + 24, 4, 7, '#9fd0ea');
     R(c, x + 8, y + 27, 4, 1, '#f4efe2');
     R(c, x + 6, y + 22, 8, 1, '#f4efe2');
     if (L) L.push([x + 8, y + 24, 4, 7]);
     R(c, x + 23, y + 23, 6, 9, '#f4efe2');
-    R(c, x + 24, y + 24, 4, 7, '#ffd77a');
+    R(c, x + 24, y + 24, 4, 7, '#9fd0ea');
     R(c, x + 24, y + 27, 4, 1, '#f4efe2');
     R(c, x + 22, y + 22, 8, 1, '#f4efe2');
     if (L) L.push([x + 24, y + 24, 4, 7]);
@@ -776,7 +776,7 @@ function victorian(c: Ctx, x: number, y: number, t: number, L: Lights): void {
     R(c, x + 3, y + 34, 30, 2, '#4a4458');
     R(c, x + 3, y + 36, 30, 1, '#f4efe2');
     R(c, x + 15, y + 37, 7, 8, '#7a2a3a');
-    R(c, x + 15, y + 37, 7, 1, '#ffd77a');
+    R(c, x + 15, y + 37, 7, 1, '#9fd0ea');
     R(c, x + 20, y + 41, 1, 1, '#e7c35a');
     for (let i = 0; i < 31; i += 6) R(c, x + 3 + i, y + 37, 1.5, 8, '#f4efe2');
     R(c, x + 3, y + 41, 12, 1, '#f4efe2');

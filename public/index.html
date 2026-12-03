@@ -26,21 +26,25 @@
                         <span class="updated" id="updated">Loading…</span>
                     </div>
                 </div>
-                <div class="stats" id="stats" aria-label="Your village at a glance"></div>
-                <div class="controls">
-                    <label class="toggle"
-                        ><input type="checkbox" id="onlyMine" /><span class="house-mark" aria-hidden="true"></span
-                        ><span>Only my plots</span></label
-                    >
-                    <button class="btn" id="dockToggle" type="button" aria-controls="dock" aria-expanded="false" hidden>Terminals</button>
-                    <button class="btn" id="refresh" type="button">Refresh</button>
-                    <button class="btn" id="dayNight" type="button">Time: follows theme</button>
-                    <button class="btn" id="sound" type="button" aria-pressed="true">Sound: on</button>
-                    <button class="btn" id="music" type="button" aria-pressed="false">Music: off</button>
-                    <div class="zoom" role="group" aria-label="Zoom">
-                        <button class="btn" id="zoomOut" type="button" aria-label="Zoom out">−</button>
-                        <button class="btn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+                <div class="top-right">
+                    <div class="controls">
+                        <label class="toggle"
+                            ><input type="checkbox" id="onlyMine" /><span class="house-mark" aria-hidden="true"></span
+                            ><span>Only my plots</span></label
+                        >
+                        <button class="btn" id="dockToggle" type="button" aria-controls="dock" aria-expanded="false" hidden>
+                            Terminals
+                        </button>
+                        <button class="btn" id="refresh" type="button">Refresh</button>
+                        <button class="btn" id="dayNight" type="button">Time: follows theme</button>
+                        <button class="btn" id="sound" type="button" aria-pressed="true">Sound: on</button>
+                        <button class="btn" id="music" type="button" aria-pressed="false">Music: off</button>
+                        <div class="zoom" role="group" aria-label="Zoom">
+                            <button class="btn" id="zoomOut" type="button" aria-label="Zoom out">−</button>
+                            <button class="btn" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+                        </div>
                     </div>
+                    <div class="stats" id="stats" aria-label="Your village at a glance"></div>
                 </div>
             </header>
 

@@ -116,13 +116,20 @@ h1 {
     background: var(--muted);
 }
 
+.top-right {
+    /* The buttons with the chips under them, both to the right, so neither row stands apart from the other. */
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+}
 .stats {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
     gap: 6px;
-    /* A row of its own under the name and the buttons, so neither sits higher than the other when it wraps. */
-    order: 3;
-    flex-basis: 100%;
 }
 .stats:empty {
     display: none;
@@ -164,6 +171,7 @@ button.stat {
 .controls {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: 8px;
 }
