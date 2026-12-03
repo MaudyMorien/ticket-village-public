@@ -84,16 +84,16 @@ describe('HandOver', () => {
         assert.equal(runtime.started.length, 0);
     });
 
-    it('by itself asks a helper with a full backpack once it finished its turn, and only once', () => {
+    it('by itself asks a helper with a heavy backpack once it finished its turn, and only once', () => {
         const { store, runtime, handOver } = setup(true);
         store.save(session({ id: 'busy', state: 'working' }));
         store.save(session({ id: 'asks', state: 'waiting' }));
         store.save(session({ id: 'light', context: 300_000 }));
-        store.save(session({ id: 'full' }));
+        store.save(session({ id: 'heavy', context: 500_000 }));
         handOver.tick();
         handOver.tick();
         assert.deepEqual(runtime.typed, [['t1', HANDOVER_PROMPT]]);
-        assert.deepEqual(handOver.writing(), ['full']);
+        assert.deepEqual(handOver.writing(), ['heavy']);
     });
 
     it('does nothing by itself without auto', () => {

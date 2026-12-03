@@ -139,7 +139,9 @@ function memoryBox(helper: Helper): string {
                 ? '<p class="hint">It writes a handover now; a fresh helper takes over when it is done, and this one ends.</p>'
                 : tired
                   ? `<p class="hint">Every step reads all of it again, so each one gets slower and costs more of your limit. A fresh helper starts light: this one writes a handover for it, then ends.${
-                        s.handsOverByItself && s.terminalId ? ' With a full backpack it does so by itself when it finishes its turn.' : ''
+                        s.handsOverByItself && s.terminalId
+                            ? ' From a heavy backpack on it does so by itself when it finishes its turn.'
+                            : ''
                     }</p>
                    ${canStart ? `<div class="actions">${button('fresh-helper', 'Fresh helper', m.backpack === 'full', ` data-id="${esc(s.id)}"`)}</div>` : ''}`
                   : ''

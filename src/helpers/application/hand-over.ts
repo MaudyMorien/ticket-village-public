@@ -9,7 +9,7 @@ export interface HandOverSettings {
     cwd: string;
     /** The tokens a helper's model can hold, to see when a backpack is full. */
     contextWindow: number;
-    /** Hand over by itself when a helper with a full backpack finishes its turn. */
+    /** Hand over by itself when a helper with a heavy or full backpack finishes its turn. */
     auto: boolean;
 }
 
@@ -39,7 +39,7 @@ export function takeOverPrompt(old: Pick<HelperSession, 'firstPrompt' | 'lastMes
 /**
  * Hands a helper's work over to a fresh one (ADR 0031): the old helper writes a handover in its own terminal,
  * and when its turn is done a new helper starts on the same work, in the same folder, with that handover; then
- * the old terminal ends. With `auto`, a helper whose backpack is full does this by itself when it finishes a
+ * the old terminal ends. With `auto`, a helper whose backpack is heavy does this by itself when it finishes a
  * turn, never in the middle of one and never while it asks you something.
  *
  * Only helpers in village terminals: the village cannot type into or end a session in the Claude app. What is
@@ -105,7 +105,7 @@ export class HandOver {
         }
     }
 
-    /** Called every few seconds: starts the fresh helpers whose handover is written, and asks full ones by itself. */
+    /** Called every few seconds: starts the fresh helpers whose handover is written, and asks heavy ones by itself. */
     tick(): void {
         const now = this.clock.now();
         for (const [id, at] of this.pending) {
@@ -122,7 +122,8 @@ export class HandOver {
         if (!this.settings.auto) return;
         for (const session of this.store.running()) {
             if (this.asked.has(session.id) || session.state !== 'idle' || !(session.key || session.project)) continue;
-            if (memoryOf(session.context, this.settings.contextWindow)?.backpack !== 'full' || !this.inVillage(session)) continue;
+            const backpack = memoryOf(session.context, this.settings.contextWindow)?.backpack;
+            if ((backpack !== 'heavy' && backpack !== 'full') || !this.inVillage(session)) continue;
             this.request(session.id).catch(() => {
                 // It ended or its terminal went in the meantime; nothing to hand over.
             });
