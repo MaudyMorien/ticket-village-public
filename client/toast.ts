@@ -1,4 +1,4 @@
-// Short messages as little wooden signs in the corner of the page, a question with two buttons instead of the
+// Short messages as little wooden signs in the middle of the page, a question with two buttons instead of the
 // browser's confirm(), and copying to the clipboard with a message.
 //
 // The browser's own confirm() stops all scripts while it is open, the music too; a question here does not.
