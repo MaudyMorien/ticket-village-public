@@ -102,6 +102,7 @@ before(async () => {
                         : { ok: false, status: 404, error: 'That project has no server.' },
             },
             guard,
+            line => logged.push(line),
         ),
         staticFiles({ publicDir: dir, clientDir: join(dir, 'client') }),
     ]);
@@ -122,6 +123,8 @@ const post = (path: string, body: unknown, origin: string | null = ORIGIN) =>
         body: JSON.stringify(body),
     });
 
+const logged: string[] = [];
+
 describe('HTTP interface', () => {
     it("restarts a project's server only for the village itself", async () => {
         const ok = await post('/api/projects/mtg-oracle/server/power', {});
@@ -129,6 +132,10 @@ describe('HTTP interface', () => {
         assert.deepEqual(await ok.json(), { action: 'restart', name: 'Expensive Paper' });
         assert.equal((await post('/api/projects/other/server/power', {})).status, 404);
         assert.equal((await post('/api/projects/mtg-oracle/server/power', {}, 'http://evil.test')).status, 403);
+        assert.deepEqual(logged, [
+            'Server of mtg-oracle: restarting Expensive Paper.',
+            'Server of other: not restarted or started (404): That project has no server.',
+        ]);
     });
 
     it('serves the village, fresh on request', async () => {

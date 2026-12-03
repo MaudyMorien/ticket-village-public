@@ -185,7 +185,7 @@ export function compose(cfg: Config) {
         libraryRoutes({ listShelves: new ListShelves(books), readBook: new ReadBook(books) }),
         helperRoutes(helpers, guard),
         generatorRoutes(generator, guard),
-        hostingRoutes(powerServer, guard),
+        hostingRoutes(powerServer, guard, line => console.log(`${new Date().toISOString()} ${line}`)),
         terminalRoutes(helpers, runtime, guard),
         staticFiles({ publicDir: join(ROOT, 'public'), clientDir: join(ROOT, 'dist', 'client') }),
     ]);
