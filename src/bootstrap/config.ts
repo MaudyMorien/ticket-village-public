@@ -36,6 +36,8 @@ export interface Config {
         minMemoryFree: number;
         /** The tokens a helper's model can hold: its backpack fills against this (ADR 0030). */
         contextWindow: number;
+        /** A helper with a full backpack hands over to a fresh one by itself (ADR 0030). */
+        autoHandover: boolean;
     };
     github: {
         repos: RepoConfig[];
@@ -151,6 +153,7 @@ export function config(env: NodeJS.ProcessEnv = process.env): Config {
             maxWorking: wholeNumber(env.MAX_WORKING_HELPERS, 3),
             minMemoryFree: Math.min(100, wholeNumber(env.MIN_FREE_MEMORY, 15)),
             contextWindow: wholeNumber(env.CONTEXT_WINDOW, 1_000_000) || 1_000_000,
+            autoHandover: /^(1|true|yes|on)$/i.test((env.AUTO_HANDOVER ?? '').trim()),
         },
         github: {
             repos: parseRepos(env.GITHUB_REPOS || ''),

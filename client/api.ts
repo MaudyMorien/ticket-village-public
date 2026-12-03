@@ -62,6 +62,7 @@ export const api = {
     terminals: (): Promise<TerminalsResponse> => request('/api/terminals'),
     startTerminal: (start: StartTerminalRequest): Promise<StartTerminalResponse> => post('/api/terminals', start),
     cancelQueued: (id: string): Promise<OkResponse> => post(`/api/queue/${encodeURIComponent(id)}/cancel`),
+    handOver: (sessionId: string): Promise<OkResponse> => post(`/api/sessions/${encodeURIComponent(sessionId)}/handover`),
     terminalInput: (id: string, input: TerminalInputRequest): Promise<OkResponse> => post(terminalUrl(id, 'input'), input),
     resizeTerminal: (id: string, size: TerminalResizeRequest): Promise<OkResponse> => post(terminalUrl(id, 'resize'), size),
     closeTerminal: (id: string): Promise<OkResponse> => post(terminalUrl(id, 'close')),

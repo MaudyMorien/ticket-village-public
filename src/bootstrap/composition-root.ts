@@ -47,6 +47,7 @@ import { HttpsSiteProbe } from '../hosting/infrastructure/https-site-probe.js';
 import { CheckServers } from '../hosting/application/check-servers.js';
 import { OciCloudServers } from '../hosting/infrastructure/oci-cloud-servers.js';
 import { PowerServer } from '../hosting/application/power-server.js';
+import { HandOver } from '../helpers/application/hand-over.js';
 import { hostingRoutes } from '../interfaces/http/hosting-routes.js';
 import { systemClock } from '../shared-kernel/clock.js';
 import { GetStandup } from '../village/application/get-standup.js';
@@ -148,10 +149,21 @@ export function compose(cfg: Config) {
         clock,
     );
     setInterval(() => queue.drain(), 5000).unref();
+    // A helper with a full backpack hands its work to a fresh one (ADR 0030).
+    const handOver = new HandOver(
+        store,
+        runtime,
+        queue,
+        id => endHelper?.close(id),
+        { cwd: cfg.helpers.cwd, contextWindow: cfg.helpers.contextWindow, auto: cfg.helpers.autoHandover },
+        clock,
+    );
+    setInterval(() => handOver.tick(), 5000).unref();
     const startHelper = new StartHelper(queue, settings, directory, clock);
     const continueHelper = new ContinueHelper(store, queue, settings, directory);
     const helpers = {
         listHelpers: new ListHelpers(store, cfg.helpers.contextWindow),
+        handOver,
         linkHelper: new LinkHelper(store, directory),
         sendTask: new SendTask(store, runtime, desktop, startHelper, continueHelper),
         openInDesktopApp: new OpenInDesktopApp(store, desktop),

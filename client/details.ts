@@ -213,8 +213,10 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     }
 
     /**
-     * Replaces a helper whose backpack is heavy (ADR 0030): a new one on the same work, with this one's first
-     * message and last answer, and the old one's terminal ends. One in the Claude app you close yourself.
+     * Replaces a helper whose backpack is heavy (ADR 0030, 0031). One in a village terminal writes its own handover
+     * and the server starts the fresh helper with it, then ends the old terminal. One in the Claude app cannot
+     * be typed into: a fresh helper starts here with its first message and last answer, and you close the old
+     * session in the app.
      */
     async function freshHelper(b: HTMLButtonElement, sessionId: string): Promise<void> {
         const helper = [...st.helpers.values()].find(h => h.session.id === sessionId);
@@ -223,10 +225,33 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         const project = s.project ? myProjects().find(p => p.id === s.project) : undefined;
         const at = project?.name ?? s.key;
         if (!at) return;
+        const own = s.terminalId ? dock.live().find(t => t.id === s.terminalId) : undefined;
+        if (own) {
+            if (
+                !(await ask(`Let this helper write a handover, and a fresh helper take over ${at}? This one ends when it is done.`, {
+                    yes: 'Hand over',
+                }))
+            )
+                return;
+            b.disabled = true;
+            try {
+                await api.handOver(s.id);
+                toast('The helper writes its handover; a fresh one takes over when it is done.', 'ok');
+                await loadSessions();
+                changed();
+            } catch (err) {
+                b.disabled = false;
+                toast(`Could not hand over: ${(err as Error).message}`);
+            }
+            return;
+        }
         if (
-            !(await ask(`Start a fresh helper for ${at}? It gets this helper's first message and last answer, and this helper ends.`, {
-                yes: 'Fresh helper',
-            }))
+            !(await ask(
+                `Start a fresh helper for ${at}? It gets this helper's first message and last answer; close the old one in the Claude app.`,
+                {
+                    yes: 'Fresh helper',
+                },
+            ))
         )
             return;
         const prompt = [
@@ -243,11 +268,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         } catch (err) {
             b.disabled = false;
             toast(`Could not start a fresh helper: ${(err as Error).message}`);
-            return;
         }
-        const own = s.terminalId ? dock.live().find(t => t.id === s.terminalId) : undefined;
-        if (own) await dock.end(own.id);
-        else toast('The old helper runs in the Claude app: close that session there.');
     }
 
     function sendTask(button: HTMLButtonElement, task: TaskRequest): void {

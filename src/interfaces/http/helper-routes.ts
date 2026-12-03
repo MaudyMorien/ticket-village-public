@@ -7,6 +7,7 @@ import type {
     SendTaskResponse,
     SessionsResponse,
 } from '../../../contract/index.js';
+import type { HandOver } from '../../helpers/application/hand-over.js';
 import type { LinkHelper, ListHelpers, ListTasks, OpenInDesktopApp, SendTask } from '../../helpers/application/helpers.js';
 import { DesktopAppError } from '../../helpers/application/ports.js';
 import type { StartQueue } from '../../helpers/application/start-queue.js';
@@ -31,9 +32,11 @@ export interface HelperUseCases {
     sendTask: Pick<SendTask, 'execute'>;
     openInDesktopApp: Pick<OpenInDesktopApp, 'execute'>;
     listTasks: Pick<ListTasks, 'execute'>;
+    handOver: Pick<HandOver, 'request' | 'writing' | 'auto'>;
 }
 
 const LINK = /^\/api\/sessions\/([a-zA-Z0-9_-]+)\/link$/;
+const HANDOVER = /^\/api\/sessions\/([a-zA-Z0-9_-]+)\/handover$/;
 const CANCEL = /^\/api\/queue\/([a-z0-9]+)\/cancel$/;
 
 /** Helpers and tasks: what the page polls and the buttons in the details. */
@@ -43,7 +46,14 @@ export const helperRoutes =
         const path = url.pathname;
         if (path === '/api/sessions') {
             const { running, history } = helpers.listHelpers.execute();
-            const body: SessionsResponse = { sessions: running, history, queued: helpers.queue.list(), room: helpers.queue.room() };
+            const writing = new Set(helpers.handOver.writing());
+            const body: SessionsResponse = {
+                sessions: running.map(s => ({ ...s, handingOver: writing.has(s.id), handsOverByItself: helpers.handOver.auto })),
+                history,
+                queued: helpers.queue.list(),
+                room: helpers.queue.room(),
+                autoHandover: helpers.handOver.auto,
+            };
             sendJson(res, 200, body);
             return true;
         }
@@ -54,6 +64,14 @@ export const helperRoutes =
             const body = (await readJson(req)) as Partial<LinkSessionRequest>;
             helpers.linkHelper.execute(link[1] ?? '', { key: keyFrom(body.key), project: projectFrom(body.project) });
             sendJson(res, 200, { ok: true } satisfies OkResponse);
+            return true;
+        }
+        const handover = path.match(HANDOVER);
+        if (handover && req.method === 'POST') {
+            // POST /api/sessions/:id/handover: the helper writes a handover, then a fresh one takes over (ADR 0030).
+            requireVillage(guard, req, 'Only the village itself can hand over a helper.');
+            await helpers.handOver.request(handover[1] ?? '');
+            sendJson(res, 202, { ok: true } satisfies OkResponse);
             return true;
         }
         const cancel = path.match(CANCEL);

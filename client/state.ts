@@ -97,6 +97,8 @@ export const st = {
     /** Helpers waiting in line to start, and how busy the computer is. */
     queued: [] as QueuedHelperInfo[],
     room: null as HelperRoom | null,
+    /** Helpers with a full backpack hand over by themselves (AUTO_HANDOVER). */
+    autoHandover: false,
     /** The stand-up, once the clock tower was opened; `standupError` when it could not be read. */
     standup: null as Standup | null,
     standupError: null as string | null,
@@ -336,7 +338,8 @@ export async function loadWorld(fresh: boolean): Promise<World> {
 
 /** Reads the sessions; resolves to true when a helper started waiting for you since the last time. */
 export async function loadSessions(): Promise<boolean> {
-    const { sessions, history = [], queued = [], room = null } = await api.sessions();
+    const { sessions, history = [], queued = [], room = null, autoHandover = false } = await api.sessions();
+    st.autoHandover = autoHandover;
     st.queued = queued;
     st.room = room;
     const waitingNow = new Set(sessions.filter(s => s.state === 'waiting').map(s => s.id));

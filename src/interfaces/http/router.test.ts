@@ -48,6 +48,13 @@ const helpers: HelperUseCases & TerminalUseCases = {
         },
     },
     listTasks: { execute: async () => ({ issue: [], pr: {} }) },
+    handOver: {
+        request: async (id: string) => {
+            handedOver.push(id);
+        },
+        writing: () => handedOver,
+        auto: false,
+    },
     startHelper: { execute: () => ({ kind: 'started', terminal }) },
     continueHelper: {
         execute: () => ({
@@ -123,9 +130,18 @@ const post = (path: string, body: unknown, origin: string | null = ORIGIN) =>
         body: JSON.stringify(body),
     });
 
+const handedOver: string[] = [];
 const logged: string[] = [];
 
 describe('HTTP interface', () => {
+    it('asks a helper for its handover and lists it as handing over', async () => {
+        assert.equal((await post('/api/sessions/s1/handover', {})).status, 202);
+        assert.equal((await post('/api/sessions/s1/handover', {}, 'http://evil.test')).status, 403);
+        const body = (await (await fetch(`${base}/api/sessions`)).json()) as { autoHandover: boolean };
+        assert.deepEqual(handedOver, ['s1']);
+        assert.equal(body.autoHandover, false);
+    });
+
     it("restarts a project's server only for the village itself", async () => {
         const ok = await post('/api/projects/mtg-oracle/server/power', {});
         assert.equal(ok.status, 202);

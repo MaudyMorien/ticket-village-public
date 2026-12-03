@@ -261,6 +261,10 @@ export interface Session {
     waitingReason: string;
     /** How full its memory is, drawn as a backpack (ADR 0030); null before its first answer. */
     memory?: HelperMemory | null;
+    /** It writes a handover; a fresh helper takes over when it is done. */
+    handingOver?: boolean;
+    /** With a full backpack it hands over by itself at the end of a turn (AUTO_HANDOVER). */
+    handsOverByItself?: boolean;
     updatedAt: number;
     endedAt?: number;
 }
@@ -279,6 +283,8 @@ export interface SessionsResponse {
     queued?: QueuedHelperInfo[];
     /** How busy the computer is. */
     room?: HelperRoom;
+    /** Helpers with a full backpack hand over by themselves (AUTO_HANDOVER). */
+    autoHandover?: boolean;
 }
 
 /** A helper that waits in line to start: too many helpers are at work, or too little memory is free. */
