@@ -118,8 +118,8 @@ describe('layoutWorld', () => {
         assert.equal(lay.hidden.shelter, 1);
     });
 
-    it('puts strays on the farm before the PRs merged this sprint', () => {
-        const lay = layoutWorld(world([], [pr(1, { place: 'farm', mood: 'merged' }), pr(2)]));
+    it('puts your PRs without a house on the farm, the open ones before the merged ones', () => {
+        const lay = layoutWorld(world([], [pr(1, { mood: 'merged' }), pr(2)]));
         assert.deepEqual(
             lay.farm.map(p => p.num),
             [2, 1],
@@ -129,11 +129,11 @@ describe('layoutWorld', () => {
 
     it('lets a merged PR graze at its house, after the open ones, and only sends the houseless to the farm', () => {
         const prs = [
-            pr(1, { key: 'CAM-4', place: 'farm', mood: 'merged' }),
+            pr(1, { key: 'CAM-4', mood: 'merged' }),
             pr(2, { key: 'CAM-4', place: 'house' }),
             pr(3, { key: 'CAM-4', place: 'house' }),
-            pr(4, { key: 'CAM-5', place: 'farm', mood: 'merged' }),
-            pr(5, { key: 'CAM-9', place: 'farm', mood: 'merged' }),
+            pr(4, { key: 'CAM-5', mood: 'merged' }),
+            pr(5, { key: 'CAM-9', mood: 'merged' }),
         ];
         const lay = layoutWorld(world([issue('CAM-4'), issue('CAM-5')], prs));
         assert.deepEqual(

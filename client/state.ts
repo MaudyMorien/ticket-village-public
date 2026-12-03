@@ -206,9 +206,9 @@ export function rectOf(obj: Selectable): [number, number, number, number] {
 export function syncHelpers(): void {
     // Helpers at work or waiting for you; an idle one only when it adopted an animal in the shelter: it holds
     // the lead until you review. An animal leaving the shelter takes its helper along (drawn by the renderer).
-    const shelterOf = (s: Session): Animal | null => (s.pr && s.keySource !== 'manual' ? animalOf(s.pr) : null);
+    const animalFor = (s: Session): Animal | null => (s.pr && s.keySource !== 'manual' ? animalOf(s.pr) : null);
     const active = st.sessions.filter(s => {
-        const pr = shelterOf(s);
+        const pr = animalFor(s);
         if (pr?.place === 'leaving') return false;
         return s.state === 'working' || s.state === 'waiting' || (s.state === 'idle' && pr?.place === 'shelter');
     });

@@ -47,8 +47,8 @@ export function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 export const T = 16;
 
 // The map grows with the team: PLOT_COLS fenced plots side by side, a road below every row of plots
-// and a road between the columns. The middle row is the hub: the review pen, the village square and
-// your yard; the villages are above and below it. configureMap() sets the size; read the `let` values
+// and a road between the columns. The middle row is the hub: the shelter, the village square and
+// the farm; the villages are above and below it. configureMap() sets the size; read the `let` values
 // through an import (they are live bindings), never copy them.
 export const HOUSES_PER_ROW = 6;
 export const PLOT_W = 1 + HOUSES_PER_ROW * 5; // 31 tiles: six houses with their lamp posts
@@ -232,11 +232,11 @@ export function configureMap(plotRows: number, plotCols = 3, options: MapOptions
         LIGHTHOUSE = null;
     }
     const first = HUB_ROW * PLOT_COLS;
-    const review = plotPos(first);
-    const yard = plotPos(first + PLOT_COLS - 1);
+    const left = plotPos(first);
+    const right = plotPos(first + PLOT_COLS - 1);
     PENS = [
-        { id: 'shelter', name: 'Shelter', note: 'review requests', vx: review.vx, vy: review.vy, w: PLOT_W, h: PLOT_H },
-        { id: 'farm', name: 'Farm', note: 'strays, and merged ones without a house', vx: yard.vx, vy: yard.vy, w: PLOT_W, h: PLOT_H },
+        { id: 'shelter', name: 'Shelter', note: 'review requests', vx: left.vx, vy: left.vy, w: PLOT_W, h: PLOT_H },
+        { id: 'farm', name: 'Farm', note: 'yours without a house', vx: right.vx, vy: right.vy, w: PLOT_W, h: PLOT_H },
     ];
     // Between the pens; a map of two columns has no room for it.
     const middle = plotPos(first + 1);
@@ -520,13 +520,13 @@ export function buildBackground(season: Season = 'summer'): Background {
         R(c, sx + sw + 3, edge - 4, 1, foot - edge + 6, 'rgba(0,0,0,.2)');
     }
 
-    // Hay bales in the yard, a water trough in the review pen.
-    const [reviewPen, yardPen] = PENS as [Pen, Pen];
-    const py0 = reviewPen.vy + reviewPen.h - 7;
-    const yardRight = yardPen.vx + yardPen.w;
+    // Hay bales on the farm, a water trough in the shelter.
+    const [shelterPen, farmPen] = PENS as [Pen, Pen];
+    const py0 = shelterPen.vy + shelterPen.h - 7;
+    const farmRight = farmPen.vx + farmPen.w;
     [
-        [yardRight - 5, py0 + 5],
-        [yardRight - 3, py0 + 4],
+        [farmRight - 5, py0 + 5],
+        [farmRight - 3, py0 + 4],
     ].forEach(([x, y]) => {
         const px = x * T,
             py = y * T;
@@ -539,7 +539,7 @@ export function buildBackground(season: Season = 'summer'): Background {
     const barn = barnSpot();
     if (barn) barnSprite(c, barn.x, barn.y);
     const ty0 = (py0 + 5) * T;
-    const troughX = (reviewPen.vx + reviewPen.w - 4) * T;
+    const troughX = (shelterPen.vx + shelterPen.w - 4) * T;
     R(c, troughX, ty0 + 13, 26, 2, 'rgba(0,0,0,.15)');
     R(c, troughX, ty0 + 7, 26, 7, '#8a5a3b');
     R(c, troughX + 2, ty0 + 8, 22, 3, '#4d8fc0');
@@ -576,7 +576,7 @@ export function buildBackground(season: Season = 'summer'): Background {
 
     const fenced = [
         ...plots.map((v, i) => ({ vx: v.vx, vy: v.vy, w: PLOT_W, h: PLOT_H, gate: gateOf(v), gateTop: false, hedge: i < HEDGED })),
-        // The shelter and the farm open at the bottom: animals leave the shelter and strays come in through it.
+        // The shelter and the farm open at the bottom: approved animals leave the shelter, strays come into the farm.
         ...PENS.map(p => ({ vx: p.vx, vy: p.vy, w: p.w, h: p.h, gate: penGate(p), gateTop: false, hedge: false })),
     ];
     const leaves = TREES[season];

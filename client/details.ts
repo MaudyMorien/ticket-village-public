@@ -48,7 +48,7 @@ import { copy, toast } from './toast.js';
 // The prompt you paste into a new Claude session to send a helper to a house.
 const HELPER_PROMPT = (key: string): string => `Pak ${key} op`;
 const REVIEW_PROMPT = (pr: Animal): string => `Review ${pr.url}`;
-// Actions that open a helper terminal close the modal, so the terminal under the map is in view.
+// Actions that open a helper terminal close the modal, so the terminal is in view.
 const TERMINAL_ACTIONS = ['open-term', 'task', 'pr-task', 'project-task', 'resume-helper'];
 
 export interface Details {
@@ -164,7 +164,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     /** After "Continue last helper": back in a terminal, or in line. */
     function resumed(result: StartTerminalResponse, at: string): void {
         if ('terminal' in result) {
-            toast(`The last helper for ${at} is back. Continue in the terminal under the map.`);
+            toast(`The last helper for ${at} is back. Continue in its terminal.`);
             return;
         }
         toast(`The last helper for ${at} waits in line: ${lineReason(result.queued, st.room)}. It starts by itself when there is room.`);
@@ -174,7 +174,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     async function cancelQueued(id: string): Promise<void> {
         try {
             await api.cancelQueued(id);
-            toast('The helper no longer waits in line.');
+            toast('The helper no longer waits in line.', 'ok');
         } catch (err) {
             toast(`Could not take it out of the line: ${(err as Error).message}`);
         }
@@ -227,7 +227,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         try {
             await api.linkSession(id, { key, project });
             const name = project ? (myProjects().find(p => p.id === project)?.name ?? project) : key;
-            toast(name ? `The helper now belongs to ${name}.` : 'The helper no longer belongs to an issue or project.');
+            toast(name ? `The helper now belongs to ${name}.` : 'The helper no longer belongs to an issue or project.', 'ok');
             await loadSessions();
             changed();
         } catch (err) {
@@ -251,7 +251,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             } else if (body.command) {
                 copy(body.command, `That didn't work (${body.error}). The command`);
             } else {
-                toast(body.error || 'Could not open the session.');
+                toast(body.error || 'Could not open the session.', 'error');
             }
         } catch (err) {
             toast(`Could not open the session: ${(err as Error).message}`);

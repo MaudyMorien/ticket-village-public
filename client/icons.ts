@@ -32,6 +32,7 @@ const MAPS = {
     musicOff: ['....kkkkk', '....kkkkk', '....k...k', 'r...k...k', '.r..k...k', '..rkk.kkk', '.kkrkkkkk', '.kkkrkkk.', '.....r...'],
     terminal: ['kkkkkkkkk', 'k.......k', 'k.g.....k', 'k..g....k', 'k.g..gg.k', 'k.......k', 'kkkkkkkkk', '.........', '.........'],
     house: ['....r....', '...rrr...', '..rrrrr..', '.rrrrrrr.', '..ccccc..', '..cbcuc..', '..cbcuc..', '..cbccc..', '.........'],
+    check: ['.........', '........g', '.......gg', '......gg.', 'g....gg..', 'gg..gg...', '.gggg....', '..gg.....', '.........'],
     warning: ['....r....', '...rrr...', '...rwr...', '..rrwrr..', '..rrwrr..', '.rrrrrrr.', '.rrrwrrr.', 'rrrrrrrrr', '.........'],
 } as const;
 

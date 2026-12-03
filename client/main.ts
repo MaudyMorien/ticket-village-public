@@ -79,7 +79,8 @@ async function refreshGenerator(): Promise<void> {
         if (await loadGenerator()) {
             const failed = st.generator?.environments.filter(e => e.state === 'failed') ?? [];
             sound.cue(failed.length ? 'waiting' : 'wake');
-            toast(failed.length ? `Could not restart ${failed.map(e => e.name).join(', ')}.` : 'The village is awake.');
+            if (failed.length) toast(`Could not restart ${failed.map(e => e.name).join(', ')}.`);
+            else toast('The village is awake.', 'ok');
         }
         changed();
     } catch {

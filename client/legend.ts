@@ -1,4 +1,4 @@
-// The legend under the map, drawn with the same sprites as the village.
+// The legend under the map, or under the terminals beside it, drawn with the same sprites as the village.
 import type { Mood } from '../contract/index.js';
 import { byId } from './dom.js';
 import { context2d } from './map.js';
@@ -33,12 +33,12 @@ const LAMPS: [string, S.LampState][] = [
 ];
 
 const ANIMALS: [string, S.Species, Mood | null][] = [
-    ['Yours: dog', 'dog', null],
-    ['Yours: cat', 'cat', null],
-    ['Yours: rabbit', 'rabbit', null],
-    ['Shelter: sheep', 'sheep', null],
-    ['Shelter: cow', 'cow', null],
-    ['Shelter: chicken', 'chicken', null],
+    ['Pet: dog', 'dog', null],
+    ['Pet: cat', 'cat', null],
+    ['Pet: rabbit', 'rabbit', null],
+    ['Farm: sheep', 'sheep', null],
+    ['Farm: cow', 'cow', null],
+    ['Farm: chicken', 'chicken', null],
     ['Needs review', 'dog', 'hungry'],
     ['CI failing', 'dog', 'sick'],
     ['Conflict', 'dog', 'restless'],

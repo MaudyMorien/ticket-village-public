@@ -1,6 +1,6 @@
 # 0024. A pull request animal lives one life: shelter, kennel, farm
 
-- **Status:** Accepted, amended by [0028](0028-a-merged-pr-stays-at-its-house.md): a merged pull request stays at its house when that is in the village
+- **Status:** Accepted, amended by [0028](0028-a-merged-pr-stays-at-its-house.md): a merged pull request stays at its house when that is in the village, and by [0029](0029-pets-at-home-farm-for-reviews.md): reviews are pets in the shelter, yours without a house farm animals on the farm
 - **Date:** 2026-12-02
 
 ## Context

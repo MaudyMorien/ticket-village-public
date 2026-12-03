@@ -281,7 +281,7 @@ export function issuePanel(it: House, ctx: IssueContext): string {
                 <div class="actions">${tasks.map((task, i) => button('task', esc(task.label), i === 0 && free && !last, ` data-task="${esc(task.id)}"`)).join('')}</div>
                 ${busy || last ? `<p class="hint">Goes to the helper that already knows ${esc(it.key)}. ${button('task', 'Start a new helper instead', false, ` data-task="${esc(tasks[0].id)}" data-new="1"`)}</p>` : ''}
                 <label class="check"><input type="checkbox" id="useWorktree"${ctx.worktree ? ' checked' : ''}> New helpers get their own worktree</label>
-                <p class="hint">Helpers run in a terminal under the map. Rather use the desktop app? ${button('copy-prompt', 'Copy the prompt')}</p>
+                <p class="hint">Helpers run in a terminal on this page. Rather use the desktop app? ${button('copy-prompt', 'Copy the prompt')}</p>
             </div>`
                     : ''
             }
@@ -443,7 +443,7 @@ export function projectPanel(project: ProjectHouse, ctx: IssueContext): string {
                     ${busy || last ? button('project-task', 'Start a new helper instead', false, ' data-new="1"') : ''}
                 </div>
                 <label class="check"><input type="checkbox" id="useWorktree"${ctx.worktree ? ' checked' : ''}> New helpers get their own worktree</label>
-                <p class="hint">Helpers start in the project's folder and run in a terminal under the map.</p>
+                <p class="hint">Helpers start in the project's folder and run in a terminal on this page.</p>
             </div>
         </div>`;
 }

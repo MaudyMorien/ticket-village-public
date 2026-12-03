@@ -146,7 +146,7 @@ describe('GetVillage', () => {
         );
     });
 
-    it('keeps merged PRs of this sprint on the farm and lets approved ones leave the shelter', async () => {
+    it('keeps merged PRs of this sprint at their house and lets approved ones leave the shelter', async () => {
         const start = new Date(NOW - 7 * 24 * 3600 * 1000).toISOString();
         const inSprint: SprintResult = { ok: true, sprint: { ...sprint.sprint, period: { name: 'Sprint 48', start, end: null } } };
         const ago = (days: number) => new Date(NOW - days * 24 * 3600 * 1000).toISOString();
@@ -166,7 +166,7 @@ describe('GetVillage', () => {
         assert.deepEqual(
             world.prs.map(p => [p.num, p.place]),
             [
-                [1, 'farm'],
+                [1, 'house'],
                 [3, 'leaving'],
                 [5, 'shelter'],
             ],

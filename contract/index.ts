@@ -7,7 +7,7 @@ export type IssueType = 'story' | 'bug' | 'spike';
 /** The health of a pull request, drawn as the animal's mood. */
 export type Mood = 'hungry' | 'sick' | 'restless' | 'chatty' | 'asleep' | 'merged';
 /** Where a pull request lives in the village. */
-export type PrPlace = 'house' | 'shelter' | 'leaving' | 'farm';
+export type PrPlace = 'house' | 'shelter' | 'leaving';
 export type Pet = 'dog' | 'cat' | 'rabbit';
 export type FarmAnimal = 'sheep' | 'cow' | 'chicken';
 /** How a private project is drawn. */
@@ -57,7 +57,7 @@ export interface PullRequest {
     /** `'me'` or `gh:<login>`. */
     author: string;
     authorName?: string;
-    /** When it was merged, for one on the farm. */
+    /** When it was merged, for one of yours merged this sprint. */
     mergedAt: string | null;
     /** Your own last review of someone else's pull request, when you gave one. */
     myReview: { state: 'approved' | 'changesRequested' | 'commented' | 'requested'; at: string | null } | null;
@@ -224,7 +224,7 @@ export interface World {
     issues: Issue[];
     prs: PullRequest[];
     projects: Project[];
-    /** The active sprint, when the tracker says when it started: the farm holds what was merged in it. */
+    /** The active sprint, when the tracker says when it started: your houses keep what was merged in it. */
     sprint: SprintInfo | null;
     /** Null when acceptance is not set up (ACC_SSH). */
     acc: AccIsland | null;

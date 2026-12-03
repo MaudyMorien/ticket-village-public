@@ -108,7 +108,7 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
             chip(
                 world.jira.configured ? 'Jira problem' : 'Jira not connected',
                 null,
-                () => toast(world.jira.error ?? ''),
+                () => toast(world.jira.error ?? '', 'error'),
                 'alert',
                 'warning',
             );
@@ -116,7 +116,7 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
             chip(
                 world.github.configured ? 'GitHub problem' : 'GitHub not connected',
                 null,
-                () => toast(world.github.error ?? ''),
+                () => toast(world.github.error ?? '', 'error'),
                 'alert',
                 'warning',
             );

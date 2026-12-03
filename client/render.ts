@@ -39,7 +39,8 @@ export interface Renderer {
     start(): void;
 }
 
-const species = (pr: Animal): S.Species => (pr.place === 'shelter' || pr.place === 'leaving' ? pr.farm : pr.pet);
+/** Pets at your house and in the shelter; yours without a house are farm animals on the farm (ADR 0029). */
+const species = (pr: Animal): S.Species => (pr.place === 'house' && !pr.house ? pr.farm : pr.pet);
 /** Ready to merge: it lies in its kennel at the house. */
 const inKennel = (pr: Animal): boolean => pr.place === 'house' && !!pr.house && pr.mood === 'asleep' && !pr.draft;
 const prId = (pr: Animal): string => `${pr.repo}#${pr.num}`;
@@ -430,7 +431,8 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                         s => s.pr && `${s.pr.repo}#${s.pr.num}`.toLowerCase() === prId(pr).toLowerCase(),
                     );
                     if (helped) {
-                        const hx = pose.x - 12;
+                        // Behind the animal, whichever way it walks.
+                        const hx = pose.flip ? pose.x + 16 : pose.x - 12;
                         S.person(sctx, hx, pose.y - 7, '#e07a3c', '#f3d35c', { step: Math.floor(t * 6) % 2 });
                         S.lead(sctx, hx + 5, pose.y - 2, pose.x + (pose.flip ? 2 : 12), pose.y + 5);
                     }

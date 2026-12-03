@@ -57,7 +57,8 @@ body {
     display: none !important;
 }
 .app {
-    max-width: 1440px;
+    /* Wide enough for a big screen; the map fills it, with the terminals beside it when they are open. */
+    max-width: 2560px;
     margin: 0 auto;
     padding: 16px 16px 40px;
     display: flex;
@@ -457,6 +458,43 @@ button.stat {
 }
 .term-view {
     height: 100%;
+}
+
+/*
+ * With the terminals open on a wide screen: the terminals with the legend under them on the left, the map on
+ * the right, both as high as the window. The terminal column grows with the screen, between 360 and 760 pixels,
+ * so the map keeps most of a laptop. Without terminals (or on a narrow screen) the map has the full width and
+ * the legend is under it, as before.
+ */
+@media (min-width: 1000px) {
+    .mapcard:has(> .dock:not([hidden])) {
+        display: grid;
+        grid-template-columns: clamp(360px, 34vw, 760px) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-areas:
+            'dock map'
+            'legend map';
+        height: calc(100vh - 32px);
+    }
+    .mapcard:has(> .dock:not([hidden])) > .viewport {
+        grid-area: map;
+        max-height: none;
+    }
+    .mapcard:has(> .dock:not([hidden])) > .dock {
+        grid-area: dock;
+        min-height: 240px;
+    }
+    .mapcard:has(> .dock:not([hidden])) .term-host {
+        flex: 1;
+        height: auto;
+        min-height: 0;
+    }
+    .mapcard:has(> .dock:not([hidden])) > .legend {
+        grid-area: legend;
+        max-height: 42vh;
+        overflow-y: auto;
+        gap: 10px 20px;
+    }
 }
 .legend {
     display: flex;
@@ -865,22 +903,6 @@ button.stat {
     font-size: 14px;
 }
 
-.toast {
-    position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
-    bottom: 16px;
-    max-width: calc(100% - 32px);
-    width: max-content;
-    background: var(--ink);
-    color: var(--bg);
-    padding: 10px 14px;
-    border-radius: 8px;
-    font-size: 14px;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
-    z-index: 20;
-}
-
 .field {
     display: flex;
     align-items: center;
@@ -1140,26 +1162,6 @@ button.stat:active {
 }
 
 /* Messages as a speech bubble. */
-.toast {
-    background: var(--paper);
-    color: var(--paper-ink);
-    border: 3px solid var(--frame);
-    border-radius: 4px;
-    font-family: var(--f-display);
-    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
-}
-.toast::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    bottom: -10px;
-    width: 10px;
-    height: 10px;
-    background: var(--paper);
-    border-right: 3px solid var(--frame);
-    border-bottom: 3px solid var(--frame);
-    transform: translateX(-50%) rotate(45deg);
-}
 
 /* The crystal museum from the inside: showcases in a hall, a pillar between each two. */
 .hall {
@@ -1338,4 +1340,116 @@ button.stat:active {
 .btn[disabled] {
     opacity: 0.5;
     cursor: default;
+}
+
+/*
+ * Messages: little wooden signs with a parchment face, stacked in the bottom right corner. They slide in in
+ * pixel steps, like the rest of the village moves.
+ */
+.toasts {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    width: min(420px, calc(100% - 32px));
+    pointer-events: none;
+}
+.toast {
+    pointer-events: auto;
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 10px 10px 12px;
+    background: var(--paper);
+    color: var(--paper-ink);
+    border: 4px solid var(--wood);
+    border-radius: 4px;
+    box-shadow:
+        0 0 0 2px var(--frame),
+        inset 0 0 0 2px var(--wood-hi),
+        0 6px 0 rgba(0, 0, 0, 0.25);
+    font: 15px/1.4 var(--f-display);
+    animation: toast-in 0.24s steps(4) both;
+}
+/* A coloured band on the left says what kind of message it is. */
+.toast::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    background: #7b94c8;
+}
+.toast-ok::before {
+    background: #4b9a46;
+}
+.toast-error::before {
+    background: #d23b2b;
+}
+.toast-ask::before {
+    background: #f0c040;
+}
+.toast-icon {
+    display: inline-flex;
+    padding-top: 1px;
+}
+.toast-text {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.toast-close {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    opacity: 0.6;
+    font-size: 18px;
+    line-height: 1;
+    padding: 0 2px;
+    cursor: pointer;
+}
+.toast-close:hover {
+    opacity: 1;
+}
+.toast-close:focus-visible {
+    outline: 2px solid var(--accent);
+}
+.toast-actions {
+    grid-column: 2 / -1;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.toast-actions .btn {
+    font-family: var(--f-display);
+    padding: 5px 10px;
+}
+.toast.leaving {
+    animation: toast-out 0.2s steps(3) both;
+}
+@keyframes toast-in {
+    from {
+        transform: translateX(40px);
+        opacity: 0;
+    }
+}
+@keyframes toast-out {
+    to {
+        transform: translateX(40px);
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .toast,
+    .toast.leaving {
+        animation: none;
+    }
 }

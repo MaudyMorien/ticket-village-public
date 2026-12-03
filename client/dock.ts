@@ -1,7 +1,8 @@
-// The terminal dock under the map: one tab per helper started from the village.
+// The terminal dock, beside the map on a wide screen and under it on a narrow one: one tab per helper started from the village.
 // Output comes in through an event stream, keystrokes go out as small POSTs.
 import type { StartTerminalRequest, StartTerminalResponse, TerminalInfo } from '../contract/index.js';
 import { api } from './api.js';
+import { ask, type ToastKind } from './toast.js';
 import { byId } from './dom.js';
 import { withIcon } from './icons.js';
 import { withoutReports } from './terminal-reports.js';
@@ -38,7 +39,7 @@ function decode(base64: string): Uint8Array {
     return bytes;
 }
 
-export function createDock({ toast, onChange }: { toast(message: string): void; onChange(): void }): Dock {
+export function createDock({ toast, onChange }: { toast(message: string, kind?: ToastKind): void; onChange(): void }): Dock {
     const dock = byId('dock');
     const tabs = byId('termTabs');
     const host = byId('termHost');
@@ -102,7 +103,7 @@ export function createDock({ toast, onChange }: { toast(message: string): void; 
                 const chunk = pending;
                 pending = '';
                 timer = null;
-                api.terminalInput(info.id, { data: chunk }).catch((err: Error) => toast(err.message));
+                api.terminalInput(info.id, { data: chunk }).catch((err: Error) => toast(err.message, 'error'));
             }, 12);
         });
         view.stream.onmessage = e => term.write(decode(e.data as string));
@@ -152,7 +153,10 @@ export function createDock({ toast, onChange }: { toast(message: string): void; 
             fit(view);
             view.term.focus();
         });
-        dock.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        // Beside the map the terminals and the map are as high as the window: show both whole.
+        const card = dock.parentElement;
+        const beside = card !== null && getComputedStyle(card).display === 'grid';
+        (beside ? card : dock).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     async function remove(id: string): Promise<void> {
@@ -160,7 +164,9 @@ export function createDock({ toast, onChange }: { toast(message: string): void; 
         if (!view) return;
         if (
             view.info.alive &&
-            !window.confirm(`End the helper session for ${view.info.title}? You can pick it up again later with claude --resume.`)
+            !(await ask(`End the helper session for ${view.info.title}? You can pick it up again later with claude --resume.`, {
+                yes: 'End session',
+            }))
         )
             return;
         await api.closeTerminal(id).catch(() => {});
@@ -200,10 +206,11 @@ export function createDock({ toast, onChange }: { toast(message: string): void; 
             syncToggle();
         }
     });
-    window.addEventListener('resize', () => {
+    // The terminal follows the size of its box: the window, and the column it gets beside the map.
+    new ResizeObserver(() => {
         const view = active ? views.get(active) : undefined;
         if (view && !dock.hidden) fit(view);
-    });
+    }).observe(host);
 
     return {
         start: open,

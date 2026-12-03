@@ -33,12 +33,12 @@ describe('placeOf', () => {
         assert.equal(placeOf(pr({ relation: 'reviewedByMe', myReview: { state: 'approved', at: null } }), sprintStart, now), null);
     });
 
-    it('puts your PR merged this sprint on the farm, and an older one nowhere', () => {
-        assert.equal(placeOf(pr({ relation: 'recentlyMerged', mergedAt: '2026-11-26T09:00:00Z' }), sprintStart, now), 'farm');
+    it('keeps your PR merged this sprint at its house, and an older one nowhere', () => {
+        assert.equal(placeOf(pr({ relation: 'recentlyMerged', mergedAt: '2026-11-26T09:00:00Z' }), sprintStart, now), 'house');
         assert.equal(placeOf(pr({ relation: 'recentlyMerged', mergedAt: '2026-11-20T09:00:00Z' }), sprintStart, now), null);
     });
 
-    it('keeps every merged PR on the farm when there is no sprint', () => {
-        assert.equal(placeOf(pr({ relation: 'recentlyMerged', mergedAt: '2026-11-20T09:00:00Z' }), null, now), 'farm');
+    it('keeps every merged PR at its house when there is no sprint', () => {
+        assert.equal(placeOf(pr({ relation: 'recentlyMerged', mergedAt: '2026-11-20T09:00:00Z' }), null, now), 'house');
     });
 });
