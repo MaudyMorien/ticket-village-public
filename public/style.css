@@ -1454,3 +1454,33 @@ button.stat:active {
         animation: none;
     }
 }
+
+/* A helper's memory: a bar in the colour of its backpack (ADR 0030). */
+.memory {
+    margin: 8px 0;
+}
+.memory-line {
+    margin: 0 0 4px;
+}
+.memory-bar {
+    display: block;
+    height: 8px;
+    background: rgba(0, 0, 0, 0.12);
+    border: 2px solid var(--frame);
+    border-radius: 2px;
+    overflow: hidden;
+}
+.memory-bar i {
+    display: block;
+    height: 100%;
+    background: #7b94c8;
+}
+.pack-light .memory-bar i {
+    background: #4f8fd0;
+}
+.pack-heavy .memory-bar i {
+    background: #f0c040;
+}
+.pack-full .memory-bar i {
+    background: #d23b2b;
+}

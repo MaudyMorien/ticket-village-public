@@ -11,6 +11,35 @@ export class TranscriptFile implements Transcript {
     lastAssistantText(path: string): string {
         return lastAssistantText(readTail(path));
     }
+
+    contextUsed(path: string): number | null {
+        return contextUsed(readTail(path));
+    }
+}
+
+/**
+ * The context of the last answer in a transcript tail: everything it read, new or from the cache. That is what
+ * the session carries along on every next step.
+ */
+export function contextUsed(transcriptTail: string): number | null {
+    const lines = transcriptTail.split('\n');
+    for (let i = lines.length - 1; i >= 0; i--) {
+        const line = lines[i] ?? '';
+        if (!line.includes('"usage"')) continue;
+        let entry: { message?: { role?: string; usage?: Record<string, unknown> } };
+        try {
+            entry = JSON.parse(line) as typeof entry;
+        } catch {
+            continue;
+        }
+        const usage = entry.message?.role === 'assistant' ? entry.message.usage : undefined;
+        if (!usage) continue;
+        const count = (field: string): number => (typeof usage[field] === 'number' ? (usage[field] as number) : 0);
+        const used = count('input_tokens') + count('cache_read_input_tokens') + count('cache_creation_input_tokens');
+        // A synthetic message (an error, an interruption) has no usage worth showing.
+        if (used > 0) return used;
+    }
+    return null;
 }
 
 function readTail(path: string): string {

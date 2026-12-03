@@ -43,7 +43,7 @@ import {
     standupOpened,
     unreadMail,
 } from './state.js';
-import { copy, toast } from './toast.js';
+import { ask, copy, toast } from './toast.js';
 
 // The prompt you paste into a new Claude session to send a helper to a house.
 const HELPER_PROMPT = (key: string): string => `Pak ${key} op`;
@@ -210,6 +210,44 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         if (result.outcome === 'typed') toast(`Sent to the helper that is already at ${at}: ${label}.`);
         else if (result.outcome === 'resumed') toast(`The last helper for ${at} is back: ${label}.`);
         else toast(at ? `A new helper is on the way to ${at}: ${label}.` : `A new helper is on its way: ${label}.`);
+    }
+
+    /**
+     * Replaces a helper whose backpack is heavy (ADR 0030): a new one on the same work, with this one's first
+     * message and last answer, and the old one's terminal ends. One in the Claude app you close yourself.
+     */
+    async function freshHelper(b: HTMLButtonElement, sessionId: string): Promise<void> {
+        const helper = [...st.helpers.values()].find(h => h.session.id === sessionId);
+        if (!helper) return;
+        const s = helper.session;
+        const project = s.project ? myProjects().find(p => p.id === s.project) : undefined;
+        const at = project?.name ?? s.key;
+        if (!at) return;
+        if (
+            !(await ask(`Start a fresh helper for ${at}? It gets this helper's first message and last answer, and this helper ends.`, {
+                yes: 'Fresh helper',
+            }))
+        )
+            return;
+        const prompt = [
+            s.firstPrompt,
+            'You take over from a previous helper on this, whose memory was full.',
+            s.lastMessage ? `Its last answer was:\n\n${s.lastMessage}` : '',
+            'Look at the current state of the branch and the work, and carry on from there.',
+        ]
+            .filter(Boolean)
+            .join('\n\n');
+        b.disabled = true;
+        try {
+            await routeTask({ key: project ? null : s.key, project, prompt, label: 'a fresh start', forceNew: true });
+        } catch (err) {
+            b.disabled = false;
+            toast(`Could not start a fresh helper: ${(err as Error).message}`);
+            return;
+        }
+        const own = s.terminalId ? dock.live().find(t => t.id === s.terminalId) : undefined;
+        if (own) await dock.end(own.id);
+        else toast('The old helper runs in the Claude app: close that session there.');
     }
 
     function sendTask(button: HTMLButtonElement, task: TaskRequest): void {
@@ -430,6 +468,8 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         } else if (act === 'open-crystal') {
             st.crystal = Number(b.dataset.start);
             changed();
+        } else if (act === 'fresh-helper' && b.dataset.id) {
+            void freshHelper(b, b.dataset.id);
         } else if (act === 'server-power' && sel.kind === 'project') {
             void powerServer(b, sel);
         } else if (act === 'wake-village' || act === 'restart-env') {

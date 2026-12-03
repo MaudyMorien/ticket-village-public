@@ -32,6 +32,7 @@ function setup(branch = 'feature/CAM-9670') {
                 asked.transcript++;
                 return 'Klaar.';
             },
+            contextUsed: () => 420_000,
         },
         new FakeProjects({ 'ticket-village': 'Ticket Village' }),
         { now: () => 42 },
@@ -57,13 +58,23 @@ describe('RecordHookEvent', () => {
         assert.deepEqual(asked, { branch: 1, transcript: 1 });
     });
 
+    it('keeps how full its memory was at its last answer', () => {
+        const { store, record } = setup();
+        record.execute(report({ event: 'PostToolUse' }));
+        assert.equal(store.find('s1')?.context, null);
+        record.execute(report({ event: 'Stop' }));
+        assert.equal(store.find('s1')?.context, 420_000);
+        record.execute(report({ event: 'UserPromptSubmit', prompt: 'Verder' }));
+        assert.equal(store.find('s1')?.context, 420_000);
+    });
+
     it('looks at the branch again when the session moved to another folder', () => {
         const store = new FakeStore();
         const branches: Record<string, string> = { '/repo': 'feature/CAM-9800', '/repo/.worktrees/cam-9133': 'feature/CAM-9133' };
         const record = new RecordHookEvent(
             store,
             { branchOf: cwd => branches[cwd] ?? '' },
-            { lastAssistantText: () => '' },
+            { lastAssistantText: () => '', contextUsed: () => null },
             new FakeProjects({}),
             { now: () => 42 },
         );

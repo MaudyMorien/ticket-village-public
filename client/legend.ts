@@ -32,6 +32,12 @@ const LAMPS: [string, S.LampState][] = [
     ['Waiting for you', 'waiting'],
 ];
 
+const BACKPACKS: [string, 'light' | 'heavy' | 'full'][] = [
+    ['Memory a quarter full', 'light'],
+    ['Half full', 'heavy'],
+    ['Full: start a fresh one', 'full'],
+];
+
 const ANIMALS: [string, S.Species, Mood | null][] = [
     ['Pet: dog', 'dog', null],
     ['Pet: cat', 'cat', null],
@@ -100,6 +106,18 @@ export function drawLegend(): void {
             20,
             44,
             'lamp',
+        );
+    for (const [label, pack] of BACKPACKS)
+        legendItem(
+            byId('legPack'),
+            label,
+            x => {
+                grass(x, 24, 26);
+                S.person(x, 12, 9, '#e07a3c', '#f3d35c', { pack, sweat: pack === 'full' ? 0.3 : undefined });
+            },
+            24,
+            26,
+            'sm',
         );
     for (const [label, drawSign] of LIVE)
         legendItem(

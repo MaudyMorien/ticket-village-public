@@ -151,7 +151,7 @@ export function compose(cfg: Config) {
     const startHelper = new StartHelper(queue, settings, directory, clock);
     const continueHelper = new ContinueHelper(store, queue, settings, directory);
     const helpers = {
-        listHelpers: new ListHelpers(store),
+        listHelpers: new ListHelpers(store, cfg.helpers.contextWindow),
         linkHelper: new LinkHelper(store, directory),
         sendTask: new SendTask(store, runtime, desktop, startHelper, continueHelper),
         openInDesktopApp: new OpenInDesktopApp(store, desktop),

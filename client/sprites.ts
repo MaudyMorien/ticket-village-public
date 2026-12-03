@@ -395,11 +395,39 @@ export interface PersonOptions {
     hammer?: boolean;
     /** Brushing an animal on the right: how far along its back the brush is, 0 to 1. */
     brush?: number;
+    /** A helper's backpack: how full its memory is (ADR 0030). */
+    pack?: 'light' | 'heavy' | 'full';
+    /** Sweat drops beside its head, at this time in seconds: its backpack is full. */
+    sweat?: number;
+}
+
+// Blue, yellow, red: they stand out against the grass and the helper's orange coat.
+const PACK = {
+    light: { color: '#4f8fd0', flap: '#2f5f99', top: 4.5, side: 1.5 },
+    heavy: { color: '#f0c040', flap: '#b8891c', top: 3, side: 2 },
+    full: { color: '#d23b2b', flap: '#962619', top: 0.5, side: 2.5 },
+} as const;
+
+/** The backpack behind a helper, seen from the front: it shows beside and above it, the bigger the fuller. */
+function backpack(c: Ctx, x: number, y: number, size: keyof typeof PACK): void {
+    const p = PACK[size];
+    const left = x - p.side;
+    const width = 7 + 2 * p.side;
+    R(c, left - 0.5, y + p.top - 0.5, width + 1, 10 - p.top, '#2a2233');
+    R(c, left, y + p.top, width, 9 - p.top, p.color);
+    R(c, left, y + p.top, width, 1, p.flap);
+    // A full one has a bedroll on top, sticking out on both sides of the hat.
+    if (size === 'full') {
+        R(c, x - 3.5, y - 1.5, 14, 2.5, '#2a2233');
+        R(c, x - 3, y - 1, 13, 1.5, '#c9a46a');
+        R(c, x - 3, y - 1, 13, 0.5, '#e2c48c');
+    }
 }
 export function person(c: Ctx, x: number, y: number, body: string, hat: string, opt: PersonOptions = {}): void {
     x = Math.round(x) - 3;
     y = Math.round(y);
     R(c, x, y + 11, 7, 1, 'rgba(0,0,0,.22)');
+    if (opt.pack) backpack(c, x, y, opt.pack);
     // Hat with a brim, hair under it, a face with shining eyes and a blush.
     R(c, x + 1, y, 5, 2, hat);
     R(c, x + 1.5, y, 2, 0.5, 'rgba(255,255,255,.3)');
@@ -422,6 +450,23 @@ export function person(c: Ctx, x: number, y: number, body: string, hat: string, 
     R(c, x + 6.5, y + 5.5, 1, 3, body);
     R(c, x - 0.5, y + 8.5, 1, 1, '#f1c9a0');
     R(c, x + 6.5, y + 8.5, 1, 1, '#f1c9a0');
+    if (opt.pack) {
+        // The straps over its shoulders.
+        R(c, x + 1, y + 5, 0.75, 3.5, 'rgba(40,30,30,.55)');
+        R(c, x + 5.25, y + 5, 0.75, 3.5, 'rgba(40,30,30,.55)');
+    }
+    if (opt.sweat !== undefined) {
+        // Two drops that run down beside its head, one after the other.
+        for (const [dx, phase] of [
+            [-4.5, 0],
+            [10, 0.5],
+        ] as const) {
+            const f = (opt.sweat * 1.1 + phase) % 1;
+            const a = (1 - f * 0.7).toFixed(2);
+            R(c, x + dx, y + 1 + f * 4, 1.5, 2, `rgba(90,170,235,${a})`);
+            R(c, x + dx + 0.25, y + 0.5 + f * 4, 1, 0.75, `rgba(225,242,255,${a})`);
+        }
+    }
     const step = opt.step ? 1 : 0;
     R(c, x + 1, y + 9, 2, 2 - step, '#3a3346');
     R(c, x + 4, y + 9, 2, 1 + step, '#3a3346');

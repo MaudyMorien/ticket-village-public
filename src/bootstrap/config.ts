@@ -34,6 +34,8 @@ export interface Config {
         maxWorking: number;
         /** Below this many percent free memory, no helper starts; 0 to never look. */
         minMemoryFree: number;
+        /** The tokens a helper's model can hold: its backpack fills against this (ADR 0030). */
+        contextWindow: number;
     };
     github: {
         repos: RepoConfig[];
@@ -148,6 +150,7 @@ export function config(env: NodeJS.ProcessEnv = process.env): Config {
             tmuxBin: env.TMUX_BIN || 'tmux',
             maxWorking: wholeNumber(env.MAX_WORKING_HELPERS, 3),
             minMemoryFree: Math.min(100, wholeNumber(env.MIN_FREE_MEMORY, 15)),
+            contextWindow: wholeNumber(env.CONTEXT_WINDOW, 1_000_000) || 1_000_000,
         },
         github: {
             repos: parseRepos(env.GITHUB_REPOS || ''),

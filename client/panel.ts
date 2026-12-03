@@ -114,6 +114,35 @@ const NO_CHOICES: LinkChoices = { issues: [], projects: [] };
  * A helper at work. When it runs in one of the village's terminals, the button opens that terminal,
  * whatever the terminal was started for; otherwise it brings the Claude app to the front.
  */
+const tokens = (n: number): string => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n % 1_000_000 ? 1 : 0)}M` : `${Math.round(n / 1000)}k`);
+
+const PACK_WORDS = {
+    none: 'travels light',
+    light: 'carries a small backpack',
+    heavy: 'carries a heavy backpack',
+    full: 'carries a full backpack and sweats',
+} as const;
+
+/** How full a helper's memory is, and from a heavy backpack on a button for a fresh helper (ADR 0030). */
+function memoryBox(helper: Helper): string {
+    const s = helper.session;
+    const m = s.memory;
+    if (!m) return '';
+    const pct = Math.min(100, Math.round((m.used / m.window) * 100));
+    const tired = m.backpack === 'heavy' || m.backpack === 'full';
+    const canStart = Boolean(s.key || s.project);
+    return `<div class="memory pack-${m.backpack}">
+        <p class="memory-line"><b>Memory ${pct}% full</b> <span class="muted">${tokens(m.used)} of ${tokens(m.window)} tokens: it ${PACK_WORDS[m.backpack]}</span></p>
+        <span class="memory-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+        ${
+            tired
+                ? `<p class="hint">Every step reads all of it again, so each one gets slower and costs more of your limit. A fresh helper starts light: it gets this helper's first message and last answer, and this one ends.</p>
+                   ${canStart ? `<div class="actions">${button('fresh-helper', 'Fresh helper', m.backpack === 'full', ` data-id="${esc(s.id)}"`)}</div>` : ''}`
+                : ''
+        }
+    </div>`;
+}
+
 function sessionBox(helper: Helper, liveTerminals: TerminalInfo[] = [], choices: LinkChoices = NO_CHOICES): string {
     const s = helper.session;
     const waiting = s.state === 'waiting';
@@ -126,6 +155,7 @@ function sessionBox(helper: Helper, liveTerminals: TerminalInfo[] = [], choices:
             ${waiting && s.lastMessage ? `<p class="section-title">The helper says</p><div class="say">${esc(s.lastMessage)}</div>` : ''}
             ${s.firstPrompt ? `<p class="muted">Find it in the app as the session that started with <q>${esc(s.firstPrompt)}</q></p>` : ''}
             <p class="muted mono">${esc(s.branch || s.cwd)} · ${ago(s.updatedAt)}</p>
+            ${memoryBox(helper)}
             ${linkChoice(s, choices)}
             <div class="actions">${
                 own

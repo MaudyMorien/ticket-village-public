@@ -2,6 +2,7 @@ import type { Clock } from '../../shared-kernel/clock.js';
 import type { IssueKey } from '../../shared-kernel/issue-key.js';
 import type { ProjectId } from '../../shared-kernel/project-id.js';
 import type { PullRequestRef } from '../../shared-kernel/pull-request-ref.js';
+import { type HelperMemory, memoryOf } from '../domain/backpack.js';
 import type { HelperSession } from '../domain/helper-session.js';
 import type { TaskCatalog } from '../domain/task.js';
 import { type Home, routeTask } from '../domain/task-router.js';
@@ -22,15 +23,22 @@ export interface HelperSettings {
     cwd: string;
 }
 
+/** A helper session as the village shows it: with how full its memory is. */
+export type HelperView = HelperSession & { memory: HelperMemory | null };
+
 export class ListHelpers {
     private readonly store: SessionStore;
+    private readonly contextWindow: number;
 
-    constructor(store: SessionStore) {
+    /** `contextWindow`: the tokens a helper's model can hold, to measure its memory against (ADR 0030). */
+    constructor(store: SessionStore, contextWindow: number) {
         this.store = store;
+        this.contextWindow = contextWindow;
     }
 
-    execute(): { running: HelperSession[]; history: HelperSession[] } {
-        return { running: this.store.running(), history: this.store.history() };
+    execute(): { running: HelperView[]; history: HelperView[] } {
+        const view = (session: HelperSession): HelperView => ({ ...session, memory: memoryOf(session.context, this.contextWindow) });
+        return { running: this.store.running().map(view), history: this.store.history().map(view) };
     }
 }
 

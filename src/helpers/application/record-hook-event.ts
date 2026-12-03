@@ -55,6 +55,7 @@ export class RecordHookEvent {
                 prompt: report.prompt,
                 message: report.message,
                 lastMessage: asksForYou && report.transcriptPath ? this.transcript.lastAssistantText(report.transcriptPath) : '',
+                context: asksForYou && report.transcriptPath ? this.transcript.contextUsed(report.transcriptPath) : null,
                 terminalId: report.terminalId,
                 pid: report.pid ?? null,
                 project: cwd ? this.projects.projectAt(cwd) : null,

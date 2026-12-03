@@ -102,6 +102,8 @@ export interface Workspace {
 /** The transcript Claude Code keeps of a session. */
 export interface Transcript {
     lastAssistantText(path: string): string;
+    /** How many tokens the session's last answer read: its whole context. Null when the transcript does not say. */
+    contextUsed(path: string): number | null;
 }
 
 /** Your private projects, as far as helpers need them: which folder is whose. */

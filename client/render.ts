@@ -223,7 +223,8 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
 
     function update(dt: number, t: number): void {
         for (const helper of st.helpers.values()) {
-            let move = WALK_SPEED * dt;
+            // A full backpack slows it down.
+            let move = WALK_SPEED * dt * (helper.session.memory?.backpack === 'full' ? 0.6 : 1);
             while (move > 0 && helper.path.length) {
                 const [tx, ty] = helper.path[0];
                 const dx = tx - helper.x;
@@ -454,7 +455,10 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             const adopted = helper.pr?.place === 'shelter' && !walking ? helper.pr : null;
             const working = !walking && helper.session.state === 'working';
             const brushing = adopted && working && !reduceMotion;
+            const pack = helper.session.memory?.backpack;
             S.person(sctx, helper.x, helper.y - 9, '#e07a3c', '#f3d35c', {
+                pack: pack && pack !== 'none' ? pack : undefined,
+                sweat: pack === 'full' && !reduceMotion ? t : undefined,
                 step: walking ? Math.floor(t * 6) % 2 : 0,
                 hammer: working && !adopted ? Math.floor(t * 4) % 2 === 0 : undefined,
                 brush: brushing ? (Math.sin(t * 5) + 1) / 2 : adopted && working ? 0.5 : undefined,

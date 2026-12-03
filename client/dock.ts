@@ -11,6 +11,8 @@ export interface Dock {
     /** Starts a helper and shows its terminal, unless it has to wait in line. */
     start(body: StartTerminalRequest): Promise<StartTerminalResponse>;
     resume(key: string | null, sessionId: string, prompt?: string): Promise<StartTerminalResponse>;
+    /** Ends a helper's terminal without asking: you already said so. */
+    end(id: string): Promise<void>;
     /** Shows a terminal the server started or used, adding its tab when it is new. */
     adopt(info: TerminalInfo): TerminalInfo;
     show(id: string): void;
@@ -159,10 +161,11 @@ export function createDock({ toast, onChange }: { toast(message: string, kind?: 
         (beside ? card : dock).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    async function remove(id: string): Promise<void> {
+    async function remove(id: string, confirm = true): Promise<void> {
         const view = views.get(id);
         if (!view) return;
         if (
+            confirm &&
             view.info.alive &&
             !(await ask(`End the helper session for ${view.info.title}? You can pick it up again later with claude --resume.`, {
                 yes: 'End session',
@@ -215,6 +218,7 @@ export function createDock({ toast, onChange }: { toast(message: string, kind?: 
     return {
         start: open,
         resume: (key, sessionId, prompt) => open({ key, resume: sessionId, ...(prompt ? { prompt } : {}) }),
+        end: id => remove(id, false),
         adopt,
         show,
         async restore() {

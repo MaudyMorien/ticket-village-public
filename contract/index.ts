@@ -259,8 +259,17 @@ export interface Session {
     lastPrompt: string;
     lastMessage: string;
     waitingReason: string;
+    /** How full its memory is, drawn as a backpack (ADR 0030); null before its first answer. */
+    memory?: HelperMemory | null;
     updatedAt: number;
     endedAt?: number;
+}
+
+/** A helper's memory: the tokens in its context at its last answer, against what its model can hold. */
+export interface HelperMemory {
+    used: number;
+    window: number;
+    backpack: 'none' | 'light' | 'heavy' | 'full';
 }
 
 export interface SessionsResponse {

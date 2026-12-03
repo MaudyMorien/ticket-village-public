@@ -27,6 +27,8 @@ export interface HelperSession {
     lastPrompt: string;
     lastMessage: string;
     waitingReason: string;
+    /** Tokens in its context at its last answer: what it carries along (ADR 0030). */
+    context?: number | null;
     updatedAt: number;
     endedAt?: number;
 }
@@ -44,6 +46,8 @@ export interface Happening {
     message: string;
     /** Claude's last message, for Stop and Notification. */
     lastMessage: string;
+    /** Tokens in its context, for Stop and Notification; null when not read. */
+    context?: number | null;
     terminalId: string | null;
     pid?: number | null;
     /** The private project whose folder the session runs in. */
@@ -149,6 +153,7 @@ export function nextSession(id: string, previous: Partial<HelperSession>, happen
             : event === 'UserPromptSubmit'
               ? ''
               : (previous.lastMessage ?? ''),
+        context: happening.context ?? previous.context ?? null,
         waitingReason:
             state !== 'waiting'
                 ? ''
