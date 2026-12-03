@@ -68,8 +68,10 @@ export interface AccAppConfig {
 
 // Same set as your sprint board: everything in the open sprint, yours and your colleagues'.
 const DEFAULT_JQL = 'sprint in openSprints() ORDER BY updated DESC';
-const PETS: readonly Pet[] = ['dog', 'cat', 'rabbit'];
-const FARM_ANIMALS: readonly FarmAnimal[] = ['sheep', 'cow', 'chicken'];
+const PETS: readonly Pet[] = ['dog', 'cat', 'rabbit', 'chicken'];
+const FARM_ANIMALS: readonly FarmAnimal[] = ['sheep', 'cow', 'pig'];
+/** Farm animals that were renamed: the chicken on the farm became a pig when the chicken became a pet. */
+const FORMER_FARM_ANIMALS: Record<string, FarmAnimal> = { chicken: 'pig' };
 
 const list = (value: string): string[] =>
     value
@@ -102,7 +104,8 @@ export function parseRepos(value: string): RepoConfig[] {
         .filter(Boolean)
         .map(part => {
             const [repo = '', animals = 'dog/sheep'] = part.split(':');
-            const [pet, farm] = animals.split('/');
+            const [pet, given = ''] = animals.split('/');
+            const farm = FORMER_FARM_ANIMALS[given] ?? given;
             return {
                 repo,
                 pet: PETS.includes(pet as Pet) ? (pet as Pet) : 'dog',

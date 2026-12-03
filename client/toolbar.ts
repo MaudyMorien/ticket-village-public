@@ -23,16 +23,6 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
     const statsEl = byId('stats');
     const updatedEl = byId('updated');
 
-    const onlyMineEl = byId<HTMLInputElement>('onlyMine');
-    const houseMark = document.querySelector<HTMLElement>('.house-mark');
-    if (houseMark) houseMark.innerHTML = icon('house', 16);
-    onlyMineEl.checked = st.onlyMine;
-    onlyMineEl.addEventListener('change', () => {
-        st.onlyMine = onlyMineEl.checked;
-        prefs.set('onlyMine', st.onlyMine);
-        changed();
-    });
-
     const dayNight = byId('dayNight');
     const MODE_ICON: Record<TimeMode, IconName> = { auto: 'clock', day: 'sun', night: 'moon' };
     const syncMode = (): void => withIcon(dayNight, MODE_ICON[st.mode] ?? 'clock', MODE_LABEL[st.mode] ?? MODE_LABEL.auto);

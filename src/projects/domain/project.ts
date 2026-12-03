@@ -4,8 +4,8 @@ import type { ProjectId } from '../../shared-kernel/project-id.js';
 export type Building = 'windmill' | 'workshop' | 'treehouse' | 'victorian' | 'chapel';
 export const BUILDINGS: readonly Building[] = ['windmill', 'workshop', 'treehouse', 'victorian', 'chapel'];
 /** The animal its own pull requests are drawn as. */
-export type ProjectPet = 'dog' | 'cat' | 'rabbit';
-export const PROJECT_PETS: readonly ProjectPet[] = ['dog', 'cat', 'rabbit'];
+export type ProjectPet = 'dog' | 'cat' | 'rabbit' | 'chicken';
+export const PROJECT_PETS: readonly ProjectPet[] = ['dog', 'cat', 'rabbit', 'chicken'];
 
 /** Something you work on outside the sprint, without issues: a folder, and maybe a repository. */
 export interface Project {

@@ -14,6 +14,7 @@ import type {
 import { api } from './api.js';
 import {
     type Animal,
+    type Barn,
     type Booth,
     type Flat,
     type House,
@@ -26,7 +27,7 @@ import {
     type Place,
     type Tower,
 } from './layout.js';
-import { crossroads, roadCol, T } from './map.js';
+import { BARN_SCALE, crossroads, roadCol, T } from './map.js';
 import { FLAT_W, flatHeight, type LampState } from './sprites.js';
 
 /** A Claude Code session at work, drawn as a figure walking to the house of its work item. */
@@ -47,11 +48,12 @@ export interface Helper {
 }
 
 /** Anything you can click on the map. */
-export type Selectable = Place | Animal | Helper | Tower | Booth | Ornament | Library | Museum | GeneratorHouse | Flat;
+export type Selectable = Place | Animal | Helper | Tower | Booth | Ornament | Library | Museum | GeneratorHouse | Flat | Barn;
 type SelectionRef =
     | { kind: 'tower' }
     | { kind: 'library' }
     | { kind: 'museum' }
+    | { kind: 'barn' }
     | { kind: 'generator' }
     | { kind: 'decoration'; key: string }
     | { kind: 'booth'; key: string }
@@ -93,7 +95,6 @@ export const st = {
     helpers: new Map<string, Helper>(),
     selRef: null as SelectionRef | null,
     hover: null as Selectable | null,
-    onlyMine: Boolean(prefs.get('onlyMine', false)),
     mode: prefs.get<TimeMode>('mode', 'auto'),
     waitingIds: new Set<string>(),
     /** Helpers waiting in line to start, and how busy the computer is. */
@@ -148,6 +149,7 @@ function resolve(ref: SelectionRef | null): Selectable | null {
     if (ref.kind === 'tower') return st.lay.tower;
     if (ref.kind === 'library') return st.lay.library;
     if (ref.kind === 'museum') return st.lay.museum;
+    if (ref.kind === 'barn') return st.lay.barn;
     if (ref.kind === 'generator') return generatorShown() ? st.lay.generator : null;
     if (ref.kind === 'decoration') return st.lay.decorations.find(d => d.key === ref.key) || null;
     if (ref.kind === 'booth') return st.lay.booths.find(b => b.key === ref.key) || null;
@@ -166,8 +168,8 @@ export function select(obj: Selectable | null): void {
           ? { kind: 'tower' }
           : obj.kind === 'library'
             ? { kind: 'library' }
-            : obj.kind === 'museum'
-              ? { kind: 'museum' }
+            : obj.kind === 'museum' || obj.kind === 'barn'
+              ? { kind: obj.kind }
               : obj.kind === 'generator'
                 ? { kind: 'generator' }
                 : obj.kind === 'decoration'
@@ -200,6 +202,7 @@ export function rectOf(obj: Selectable): [number, number, number, number] {
     if (obj.kind === 'flat') return [obj.hx - 3, obj.hy - flatHeight(obj.floors.length), obj.hx + FLAT_W + 3, obj.hy + 2];
     if (obj.kind === 'tower') return [obj.hx - 2, obj.hy - 8, obj.hx + 34, obj.hy + 66];
     if (obj.kind === 'library' || obj.kind === 'museum') return [obj.hx, obj.hy + 2, obj.hx + 48, obj.hy + 48];
+    if (obj.kind === 'barn') return [obj.hx, obj.hy - 8, obj.hx + 52 * BARN_SCALE, obj.hy + 44 * BARN_SCALE];
     if (obj.kind === 'generator') return [obj.hx, obj.hy, obj.hx + 40, obj.hy + 34];
     if (obj.kind === 'decoration') return [obj.hx, obj.hy, obj.hx + 16, obj.hy + 16];
     if (obj.kind === 'booth') return [obj.hx - 2, obj.hy - 6, obj.hx + 34, obj.hy + 31];

@@ -103,31 +103,32 @@ describe('layoutWorld', () => {
     });
 
     it('gives each review request a kennel in the shelter and shows how many did not fit', () => {
-        const prs = Array.from({ length: 14 }, (_, i) => pr(i + 1, { place: 'shelter', author: 'gh:someone' }));
+        const prs = Array.from({ length: 26 }, (_, i) => pr(i + 1, { place: 'shelter', author: 'gh:someone' }));
         const lay = layoutWorld(world([], prs));
-        assert.equal(lay.shelter.length, 12);
+        assert.equal(lay.shelter.length, 24);
         assert.equal(lay.hidden.shelter, 2);
         assert.ok(lay.shelter.every(p => p.kennel));
-        assert.equal(new Set(lay.shelter.map(p => `${p.kennel?.x},${p.kennel?.y}`)).size, 12);
+        assert.equal(new Set(lay.shelter.map(p => `${p.kennel?.x},${p.kennel?.y}`)).size, 24);
     });
 
     it('keeps a leaving PR in the shelter until it is gone, after the ones that still wait', () => {
-        const prs = Array.from({ length: 13 }, (_, i) => pr(i + 1, { place: i < 2 ? 'leaving' : 'shelter', author: 'gh:someone' }));
+        const prs = Array.from({ length: 25 }, (_, i) => pr(i + 1, { place: i < 2 ? 'leaving' : 'shelter', author: 'gh:someone' }));
         const lay = layoutWorld(world([], prs));
-        assert.deepEqual(lay.shelter.map(p => p.num).slice(-2), [13, 1]);
+        assert.deepEqual(lay.shelter.map(p => p.num).slice(-2), [25, 1]);
         assert.equal(lay.hidden.shelter, 1);
     });
 
-    it('puts your PRs without a house on the farm, the open ones before the merged ones', () => {
+    it('puts your open PRs without a house on the farm, and the merged ones in the barn', () => {
         const lay = layoutWorld(world([], [pr(1, { mood: 'merged' }), pr(2)]));
         assert.deepEqual(
             lay.farm.map(p => p.num),
-            [2, 1],
+            [2],
         );
         assert.equal(lay.farm[0].kennel, null);
+        assert.equal(lay.barn?.inside, 1);
     });
 
-    it('lets a merged PR graze at its house, after the open ones, and only sends the houseless to the farm', () => {
+    it('lets a merged PR graze at its house, after the open ones, and only sends the houseless to the barn', () => {
         const prs = [
             pr(1, { key: 'CAM-4', mood: 'merged' }),
             pr(2, { key: 'CAM-4', place: 'house' }),
@@ -141,10 +142,8 @@ describe('layoutWorld', () => {
             [2, 3, 4],
         );
         assert.ok(lay.housePrs[2].kennel);
-        assert.deepEqual(
-            lay.farm.map(p => p.num),
-            [1, 5],
-        );
+        assert.deepEqual(lay.farm, []);
+        assert.equal(lay.barn?.inside, 2);
     });
 
     it('keeps the kennel of the last house in a row inside the plot, clear of the hedge', () => {
@@ -293,6 +292,32 @@ describe('layoutWorld', () => {
         assert.deepEqual(
             lay.moving.map(h => h.key),
             ['CAM-1'],
+        );
+    });
+
+    it('puts the merged animals without a house in the barn, and lists all you merged there', () => {
+        const lay = layoutWorld(
+            world(
+                [issue('CAM-1')],
+                [
+                    pr(1, { key: 'CAM-1', mood: 'merged', mergedAt: '2026-12-01T10:00:00Z' }),
+                    pr(2, { key: 'CAM-404', mood: 'merged', mergedAt: '2026-12-02T10:00:00Z' }),
+                    pr(3, { key: 'CAM-405', mood: 'hungry' }),
+                ],
+            ),
+        );
+        assert.deepEqual(
+            lay.farm.map(p => p.num),
+            [3],
+        );
+        assert.deepEqual(
+            lay.barn?.merged.map(p => p.num),
+            [2, 1],
+        );
+        assert.equal(lay.barn?.inside, 1);
+        assert.deepEqual(
+            lay.housePrs.map(p => p.num),
+            [1],
         );
     });
 

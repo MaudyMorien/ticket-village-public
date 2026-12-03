@@ -13,6 +13,7 @@ import {
     generatorPanel,
     museumPanel,
     flatPanel,
+    barnPanel,
     crystalPanel,
     helperPanel,
     issuePanel,
@@ -154,6 +155,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             const crystal = st.crystal === null ? null : [...sel.crystals, sel.growing].find(c => c.start === st.crystal);
             html = crystal ? crystalPanel(crystal, crystal === sel.growing) : museumPanel(sel);
         } else if (sel.kind === 'generator') html = st.generator ? generatorPanel(st.generator) : setupPanel(st.world);
+        else if (sel.kind === 'barn') html = barnPanel(sel, st.world?.sprint?.name ?? null);
         else if (sel.kind === 'flat') html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []));
         else if (sel.kind === 'tower') html = standupPanel(st.standup, st.standupError, st.world?.standupTime ?? null);
         else html = helperPanel(sel, choices, dock.live());

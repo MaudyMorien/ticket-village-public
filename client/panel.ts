@@ -25,7 +25,7 @@ import type {
     ProjectServer,
     DeployRunInfo,
 } from '../contract/index.js';
-import type { Animal, Booth, Flat, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
+import type { Animal, Barn, Booth, Flat, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
 import { type Crystal, CRYSTAL_STEPS, crystalSize, DECORATION_NAMES, MINERALS, toNextSize } from './decorations.js';
 import { appColor, crystalImage, ENV_COLORS } from './sprites.js';
 import { STAGE_COLOR } from './sprites.js';
@@ -594,6 +594,28 @@ function answer(app: AccApp): string {
     if (app.health === 'slow') return 'Did not answer within 20 seconds; often a cold start after a deploy.';
     if (app.health === 'up') return `Answers (${app.status}).`;
     return 'Checking…';
+}
+
+/** The barn (ADR 0034): what you merged this sprint, the newest first. */
+export function barnPanel(barn: Barn, sprint: string | null): string {
+    const day = (iso: string | null): string =>
+        iso ? new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+    const rows = barn.merged
+        .map(
+            pr =>
+                `<li>${pip('#4b9a46')}<b>${esc(pr.short)} #${pr.num}</b> ${esc(pr.title)}<br><span class="muted">merged ${esc(day(pr.mergedAt))}${
+                    pr.key ? ` · ${esc(pr.key)}` : ''
+                }${pr.house ? '' : ' · sleeps in the barn'}</span> ${link(pr.url, 'Open')}</li>`,
+        )
+        .join('');
+    const n = barn.merged.length;
+    return `
+        <div class="p-head"><span>Barn</span><span class="type t-tower">Merged</span></div>
+        <div class="p-body">
+            <h2>${n ? `${n} pull request${n === 1 ? '' : 's'} merged${sprint ? ` in ${esc(sprint)}` : ' this sprint'}` : 'Nothing merged yet this sprint'}</h2>
+            ${n ? `<dl class="meta"><dt>In the barn</dt><dd>${barn.inside}</dd><dt>At their house</dt><dd>${n - barn.inside}</dd><dt>Merged in total</dt><dd>${n}</dd></dl>` : ''}
+            ${n ? `<ul class="list">${rows}</ul>` : '<p class="muted">Pull requests of yours merged this sprint show here; the ones without a house sleep in the barn.</p>'}
+        </div>`;
 }
 
 /** The deploy label (ADR 0033): the pull request may be merged, with a way to it; or it is merged and on its way. */

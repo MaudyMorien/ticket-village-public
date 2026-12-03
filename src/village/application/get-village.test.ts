@@ -106,7 +106,7 @@ function village(
                 : {}),
         },
         {
-            repos: [{ repo: 'o/admin', pet: 'rabbit', farm: 'chicken' }],
+            repos: [{ repo: 'o/admin', pet: 'rabbit', farm: 'pig' }],
             standupTime: '09:30',
         },
         { now: () => clockAt.now },
@@ -138,7 +138,7 @@ describe('GetVillage', () => {
         const [mine, toReview] = (await village().getVillage.execute()).prs;
         assert.deepEqual(
             [mine?.pet, mine?.farm, mine?.mood, mine?.place, mine?.author, mine?.idleDays],
-            ['rabbit', 'chicken', 'sick', 'house', 'me', 3],
+            ['rabbit', 'pig', 'sick', 'house', 'me', 3],
         );
         assert.deepEqual(
             [toReview?.mood, toReview?.place, toReview?.author, toReview?.authorName],

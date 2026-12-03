@@ -12,6 +12,12 @@ describe('parseRepos', () => {
     it('falls back to dog and sheep for unknown animals', () => {
         assert.deepEqual(parseRepos('acme/one:dragon/unicorn'), [{ repo: 'acme/one', pet: 'dog', farm: 'sheep' }]);
     });
+    it('reads a chicken as a pet, and the chicken that was a farm animal as the pig it became', () => {
+        assert.deepEqual(parseRepos('acme/one:chicken/pig, acme/two:rabbit/chicken'), [
+            { repo: 'acme/one', pet: 'chicken', farm: 'pig' },
+            { repo: 'acme/two', pet: 'rabbit', farm: 'pig' },
+        ]);
+    });
 });
 
 describe('config', () => {

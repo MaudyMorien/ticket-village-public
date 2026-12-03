@@ -1,5 +1,5 @@
 {
-  "_comment": "Your private projects: copy to projects.json (git-ignored). Each gets a building in your private village; helpers that run in its folder show up there. id is made from the name when left out. building: windmill, workshop, treehouse, victorian or chapel. pet: dog, cat or rabbit, for its pull requests. repo is optional. site (optional) is where it runs for real: the village checks it every few minutes; ip is the server address its name should point at, deploy the GitHub workflow file that deploys it, server the Oracle Cloud instance it runs on (needs OCI_* in .env).",
+  "_comment": "Your private projects: copy to projects.json (git-ignored). Each gets a building in your private village; helpers that run in its folder show up there. id is made from the name when left out. building: windmill, workshop, treehouse, victorian or chapel. pet: dog, cat, rabbit or chicken, for its pull requests. repo is optional. site (optional) is where it runs for real: the village checks it every few minutes; ip is the server address its name should point at, deploy the GitHub workflow file that deploys it, server the Oracle Cloud instance it runs on (needs OCI_* in .env).",
   "projects": [
     {
       "name": "My side project",

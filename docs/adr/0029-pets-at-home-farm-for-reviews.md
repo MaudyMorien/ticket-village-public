@@ -1,6 +1,6 @@
 # 0029. The shelter is for other people's pull requests, the farm for yours without a house
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0034](0034-merged-farm-animals-sleep-in-the-barn.md)
 - **Date:** 2026-12-03
 
 ## Context

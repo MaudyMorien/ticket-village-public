@@ -2365,6 +2365,26 @@ export function animal(c: Ctx, sp: Species, x: number, y: number, o: AnimalOptio
         R(c, x + 1.5, y + 2.5 + b, 1, 1, '#f4f0e6');
         R(c, x + 2, y + 3 + b, 0.5, 2, '#d8d2c6');
         R(c, x + 9, hy + 1, 0.5, 0.5, '#ffffff');
+    } else if (sp === 'pig') {
+        legs([2, 4, 7, 9], '#c97a86');
+        // A curly tail, a round pink body with a darker belly.
+        R(c, x - 1, y + 3 + b, 1, 1, '#e79aa5');
+        R(c, x - 0.5, y + 2 + b, 1, 1, '#e79aa5');
+        R(c, x, y + 3 + b, 11, 5, '#f2b1bb');
+        R(c, x + 1, y + 2 + b, 9, 1, '#f2b1bb');
+        R(c, x, y + 7 + b, 11, 1, '#d9909c');
+        R(c, x + 2, y + 3 + b, 7, 0.5, '#f9d0d6');
+        const hy = y + 1 + b + g;
+        R(c, x + 10, hy + 1, 4, 4, '#f2b1bb');
+        R(c, x + 10, hy, 1.5, 1.5, '#d9909c');
+        R(c, x + 12.5, hy, 1.5, 1.5, '#d9909c');
+        R(c, x + 12, hy + 2, 1, 1, '#2a2233');
+        R(c, x + 12, hy + 2, 0.5, 0.5, '#ffffff');
+        // The snout with its nostrils, and a bit of mud on the side.
+        R(c, x + 13, hy + 3, 2, 2, '#e48b98');
+        R(c, x + 13.5, hy + 3.5, 0.5, 0.5, '#9a4a56');
+        R(c, x + 14.5, hy + 3.5, 0.5, 0.5, '#9a4a56');
+        R(c, x + 3, y + 6 + b, 2, 1, '#8a6a4a');
     } else if (sp === 'cow') {
         legs([1, 3, 7, 9], '#6a5a50');
         R(c, x - 1, y + 3 + b, 1, 3, '#3a3346');
@@ -2511,6 +2531,25 @@ export function lead(c: Ctx, x0: number, y0: number, x1: number, y1: number): vo
     for (let i = 0; i <= n; i++) {
         const f = i / n;
         R(c, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f + Math.sin(f * Math.PI) * 3, 0.75, 0.75, '#8a3b2b');
+    }
+}
+
+/**
+ * A board beside the barn door with a tally of the animals inside (ADR 0034): a stroke each, every fifth
+ * across the four before it. 22 by 19 pixels from (x, y); up to twenty strokes fit.
+ */
+export function barnTally(c: Ctx, x: number, y: number, count: number): void {
+    R(c, x + 10, y + 13, 2, 6, '#6b4128');
+    R(c, x, y, 22, 14, '#4a3f35');
+    R(c, x + 1, y + 1, 20, 12, '#d6b07a');
+    R(c, x + 1, y + 1, 20, 1, '#ead0a0');
+    const shown = Math.min(count, 20);
+    for (let i = 0; i < shown; i++) {
+        const group = Math.floor(i / 5);
+        const gx = x + 3 + (group % 2) * 9;
+        const gy = y + 3 + Math.floor(group / 2) * 5;
+        if (i % 5 < 4) R(c, gx + (i % 5) * 2, gy, 1, 4, '#2a2018');
+        else for (let k = 0; k < 8; k++) R(c, gx - 1 + k, gy + 3 - Math.floor(k / 3), 1, 1, '#2a2018');
     }
 }
 

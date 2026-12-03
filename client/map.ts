@@ -124,20 +124,22 @@ export const crossroads = (): { x: number; y: number } => ({ x: (roadCol(0) + 1)
 /** The tile column of a pen's gate, in the middle of its bottom fence. */
 export const penGate = (pen: Pen): number => pen.vx + Math.floor(pen.w / 2);
 
-/** The kennels in the shelter, four in a row and three rows, as the top left of each 14 by 12 pixels. */
+/** The kennels in the shelter, six in a row and four rows, as the top left of each 14 by 12 pixels. */
 export function shelterKennels(): { x: number; y: number }[] {
     const pen = PENS[0];
     if (!pen) return [];
-    return Array.from({ length: 12 }, (_, i) => ({
-        x: (pen.vx + 1) * T + 46 + (i % 4) * 112,
-        y: (pen.vy + 1) * T + 20 + Math.floor(i / 4) * 40,
+    return Array.from({ length: 24 }, (_, i) => ({
+        x: (pen.vx + 1) * T + 46 + (i % 6) * 72,
+        y: (pen.vy + 1) * T + 18 + Math.floor(i / 6) * 37,
     }));
 }
 
-/** The barn on the farm, top right: 52 by 44 pixels from here. */
+/** How much bigger than its sprite the barn is drawn: it holds the merged animals of a sprint (ADR 0034). */
+export const BARN_SCALE = 2;
+/** The barn on the farm, top right: 52 by 44 pixels of sprite from here, times BARN_SCALE. */
 export function barnSpot(): { x: number; y: number } | null {
     const pen = PENS[1];
-    return pen ? { x: (pen.vx + pen.w - 5) * T - 4, y: (pen.vy + 1) * T + 4 } : null;
+    return pen ? { x: (pen.vx + pen.w) * T - 52 * BARN_SCALE - 12, y: (pen.vy + 1) * T + 14 } : null;
 }
 
 /** Where the library stands: on the grass left of the square, 48 by 48 pixels from here. */
@@ -592,7 +594,13 @@ export function buildBackground(season: Season = 'summer'): Background {
         R(c, px + 2, py + 3, 12, 1, '#efd27c');
     });
     const barn = barnSpot();
-    if (barn) barnSprite(c, barn.x, barn.y);
+    if (barn) {
+        c.save();
+        c.translate(barn.x, barn.y);
+        c.scale(BARN_SCALE, BARN_SCALE);
+        barnSprite(c, 0, 0);
+        c.restore();
+    }
     const ty0 = (py0 + 5) * T;
     const troughX = (shelterPen.vx + shelterPen.w - 4) * T;
     R(c, troughX, ty0 + 13, 26, 2, 'rgba(0,0,0,.15)');

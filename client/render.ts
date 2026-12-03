@@ -327,10 +327,8 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 .filter(it => seen(it.hx, it.hy))
                 .sort((a, b) => a.hy - b.hy)
                 .forEach(it => {
-                    const dim = st.onlyMine && it.owner !== 'me';
-                    sctx.globalAlpha = dim ? 0.32 : 1;
-                    S.drawBuilding(sctx, it.hx, it.hy, it.type, it.status, t, dim ? null : lights);
-                    if (it.owner) S.lamp(sctx, it.hx + 49, it.hy + 10, lay.people[it.owner].color, lampState(it), t, dim ? null : lights);
+                    S.drawBuilding(sctx, it.hx, it.hy, it.type, it.status, t, lights);
+                    if (it.owner) S.lamp(sctx, it.hx + 49, it.hy + 10, lay.people[it.owner].color, lampState(it), t, lights);
                     else S.forSale(sctx, it.hx, it.hy);
                     // Your mailbox always stands; someone else's only when a letter there mentions you.
                     const unread = mail.get(it.key) ?? 0;
@@ -339,20 +337,16 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             // A moving van in front of a house whose pull request may be merged (ADR 0033).
             for (const it of lay.moving) {
                 if (!seen(it.hx, it.hy)) continue;
-                const dim = st.onlyMine && it.owner !== 'me';
-                sctx.globalAlpha = dim ? 0.32 : 1;
-                S.movingVan(sctx, it.hx + 10, it.hy + 60, t, dim ? null : lights);
+                S.movingVan(sctx, it.hx + 10, it.hy + 60, t, lights);
             }
             // The epic district: a flat per epic (ADR 0032).
             for (const f of lay.flats) {
                 if (!seen(f.hx, f.hy - 60)) continue;
-                const dim = st.onlyMine && !f.floors.some(floor => floor.owner === 'me');
-                sctx.globalAlpha = dim ? 0.32 : 1;
                 const floors = f.floors.map(floor => ({
                     stage: floor.status,
                     color: floor.owner ? (lay.people[floor.owner]?.color ?? null) : null,
                 }));
-                S.flat(sctx, f.hx, f.hy, floors, f.look, t, dim ? null : lights);
+                S.flat(sctx, f.hx, f.hy, floors, f.look, t, lights);
             }
             sctx.globalAlpha = 1;
             for (const d of lay.decorations) if (seen(d.hx, d.hy)) S.decoration(sctx, d.hx, d.hy, d.look, t, lights);
@@ -368,6 +362,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     lights,
                 );
             }
+            if (lay.barn) S.barnTally(sctx, lay.barn.hx - 26, lay.barn.hy + 44 * M.BARN_SCALE - 19, lay.barn.inside);
             if (lay.museum) S.museum(sctx, lay.museum.hx, lay.museum.hy, lay.museum.crystals.slice(-3), t, lights);
             if (lay.tower) S.clockTower(sctx, lay.tower.hx, lay.tower.hy, new Date(), bell(), t, lights);
             for (const b of lay.booths) {

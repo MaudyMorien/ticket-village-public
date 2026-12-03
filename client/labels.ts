@@ -1,7 +1,7 @@
 // The HTML overlay over the map: signs for villages and pens, and a button label per house and pen animal.
 import { byId } from './dom.js';
 import type { Layout } from './layout.js';
-import { epicSlots, H, ISLAND, LIGHTHOUSE, PENS, plotPos, SQUARE, T, W } from './map.js';
+import { BARN_SCALE, epicSlots, H, ISLAND, LIGHTHOUSE, PENS, plotPos, SQUARE, T, W } from './map.js';
 import { esc, MOODS, prMoodLabel, STAGES } from './panel.js';
 import { appColor, STAGE_COLOR } from './sprites.js';
 import { generatorShown, type Selectable, selected, st } from './state.js';
@@ -118,6 +118,17 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
             if (lay.library) label(lay.library, lay.library.hx + 24, lay.library.hy + 50, 'Library', 'Library: the memory of Claude Code');
             // Its text follows the generator, which is read more often than the village: see sync().
             if (lay.generator) label(lay.generator, lay.generator.hx + 20, lay.generator.hy + 36, '', 'Generator');
+            if (lay.barn) {
+                const n = lay.barn.merged.length;
+                const inside = lay.barn.inside;
+                label(
+                    lay.barn,
+                    lay.barn.hx + 26 * BARN_SCALE,
+                    lay.barn.hy + 44 * BARN_SCALE + 2,
+                    `Barn <small>${inside} inside · ${n} merged</small>`,
+                    `Barn: ${inside} animal${inside === 1 ? '' : 's'} inside, ${n} pull request${n === 1 ? '' : 's'} of yours merged this sprint`,
+                );
+            }
             if (lay.museum) {
                 const n = lay.museum.crystals.length;
                 label(
@@ -182,10 +193,7 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
                         el.setAttribute('aria-label', el.title);
                     }
                 }
-                if (obj.kind === 'issue') {
-                    el.classList.toggle('me', obj.owner === 'me');
-                    el.classList.toggle('dim', st.onlyMine && obj.owner !== 'me');
-                }
+                if (obj.kind === 'issue') el.classList.toggle('me', obj.owner === 'me');
             }
         },
     };

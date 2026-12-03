@@ -11,6 +11,7 @@ import {
     flatGroundRow,
     FLATS_PER_PLOT,
     librarySpot,
+    barnSpot,
     generatorSpot,
     museumSpot,
     HOUSES_PER_ROW,
@@ -162,6 +163,17 @@ export interface GeneratorHouse {
 }
 
 /** The crystal museum across the square: a crystal for every season gone by, as big as what you finished in it. */
+/** The barn on the farm (ADR 0034): your pull requests merged this sprint, the farm's merged animals inside. */
+export interface Barn {
+    kind: 'barn';
+    hx: number;
+    hy: number;
+    /** Yours merged this sprint, the newest first: the ones at a house too. */
+    merged: Animal[];
+    /** How many of them sleep inside: the merged ones without a house. */
+    inside: number;
+}
+
 export interface Museum {
     kind: 'museum';
     hx: number;
@@ -214,6 +226,7 @@ export interface Layout {
     visitors: Visitor[];
     library: Library | null;
     museum: Museum | null;
+    barn: Barn | null;
     generator: GeneratorHouse | null;
     /**
      * This season's decorations that fit around the square, oldest nearest; `hiddenDecorations` did not fit.
@@ -453,7 +466,14 @@ export function layoutWorld(world: World): Layout {
         pr.kennel = k;
         place(pr, k.x - 16, k.y + 6);
     });
-    const shownFarm = farm.slice(0, FARM_SLOTS);
+    // Merged ones without a house go into the barn; the farm keeps the open ones (ADR 0034).
+    const inBarn = farm.filter(pr => pr.mood === 'merged');
+    const field = farm.filter(pr => pr.mood !== 'merged');
+    const yoursMerged = [...housePrs, ...inBarn]
+        .filter(pr => pr.author === 'me' && pr.mood === 'merged')
+        .sort((a, b) => (b.mergedAt ?? '').localeCompare(a.mergedAt ?? ''));
+    const barnAt = barnSpot();
+    const shownFarm = field.slice(0, FARM_SLOTS);
     shownFarm.forEach((pr, i) => place(pr, (farmPen.vx + 1) * T + 10 + (i % 6) * 62, (farmPen.vy + 1) * T + 24 + Math.floor(i / 6) * 40));
 
     return {
@@ -467,7 +487,8 @@ export function layoutWorld(world: World): Layout {
         moving,
         shelter: shownShelter,
         farm: shownFarm,
-        hidden: { shelter: shelter.length - shownShelter.length, farm: farm.length - shownFarm.length },
+        hidden: { shelter: shelter.length - shownShelter.length, farm: field.length - shownFarm.length },
+        barn: barnAt ? { kind: 'barn', hx: barnAt.x, hy: barnAt.y, merged: yoursMerged, inside: inBarn.length } : null,
         acc: world.acc,
         visitors: visitorsAt(housePrs, world.generatedAt),
         library: (() => {
