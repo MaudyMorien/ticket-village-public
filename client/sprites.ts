@@ -3041,3 +3041,24 @@ export function foodBowl(c: Ctx, x: number, y: number, hunger: 0 | 1 | 2 | 3, t 
         }
     }
 }
+
+/** The postman: a blue uniform and cap, a leather bag on his hip, and a letter in his hand while he has one to bring. */
+export function postman(c: Ctx, x: number, y: number, step: number, carrying: boolean): void {
+    person(c, x, y, '#3a5f9a', '#24365e', { step });
+    const px = Math.round(x) - 3;
+    const py = Math.round(y);
+    // The peak of the cap, a gold badge and the strap across the chest.
+    R(c, px + 4, py + 1.5, 3, 0.5, '#1a2440');
+    R(c, px + 3, py + 0.5, 1, 0.5, '#f0c040');
+    for (let i = 0; i < 4; i++) R(c, px + 1 + i, py + 5 + i, 1, 0.5, '#6b4a2f');
+    // The bag on his left hip, with its flap.
+    R(c, px - 2, py + 7.5, 3.5, 3, '#8a5a3b');
+    R(c, px - 2, py + 7.5, 3.5, 1, '#6b4228');
+    R(c, px - 1, py + 8, 1, 0.5, '#d8b860');
+    if (carrying) {
+        // A letter in his right hand.
+        R(c, px + 6.5, py + 7, 3, 2, '#f4f0e6');
+        R(c, px + 6.5, py + 7, 3, 0.5, '#c8c0b0');
+        R(c, px + 7.5, py + 7.5, 1, 0.5, '#c2412b');
+    }
+}

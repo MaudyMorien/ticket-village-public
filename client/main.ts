@@ -4,6 +4,7 @@ import { createDock } from './dock.js';
 import { byId } from './dom.js';
 import { createLabels } from './labels.js';
 import { drawLegend } from './legend.js';
+import { syncPostman } from './postman.js';
 import { createRenderer } from './render.js';
 import { changed, loadGenerator, loadSessions, loadTasks, loadWorld, onChange, st, towerRinging, unreadMail } from './state.js';
 import { toast } from './toast.js';
@@ -40,6 +41,7 @@ async function refreshWorld(fresh: boolean): Promise<void> {
     toolbar.updating();
     try {
         const world = await loadWorld(fresh);
+        syncPostman();
         if (renderer.resize()) viewport.refit();
         if (st.lay) labels.rebuild(st.lay);
         toolbar.updated(world.generatedAt);

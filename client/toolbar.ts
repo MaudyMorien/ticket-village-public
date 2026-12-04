@@ -4,7 +4,9 @@ import { icon, type IconName, withIcon } from './icons.js';
 import { liveProblems } from './live.js';
 import { esc, hhmm, lineReason } from './panel.js';
 import { changed, prefs, type Selectable, st, type TimeMode, towerRinging, unreadMail, villageAsleep } from './state.js';
-import { sound } from './sound.js';
+import { type NatureNow, sound } from './sound.js';
+import { PART_OF_DAY_HOUR, skyAt, skyByClock } from './clock.js';
+import { currentSeason } from './sprites.js';
 import { toast } from './toast.js';
 
 const MODE_LABEL: Record<TimeMode, string> = {
@@ -43,7 +45,15 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
     // Sounds are on unless you turned them off; the tune only when you turned it on. Both are remembered.
     const soundBtn = byId('sound');
     const musicBtn = byId('music');
+    const natureBtn = byId('nature');
     const syncSound = (): void => {
+        const nature = sound.nature();
+        natureBtn.setAttribute('aria-pressed', String(nature));
+        withIcon(
+            natureBtn,
+            nature ? 'bird' : 'birdOff',
+            nature ? (sound.blocked() ? 'Nature: click to hear' : 'Nature: on') : 'Nature: off',
+        );
         const on = sound.effects();
         soundBtn.setAttribute('aria-pressed', String(on));
         withIcon(soundBtn, on ? 'soundOn' : 'soundOff', on ? 'Sound: on' : 'Sound: off');
@@ -54,6 +64,19 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
     };
     sound.setEffects(prefs.get('sound', true));
     sound.setMusic(prefs.get('music', false));
+    // Birds, crickets and an owl that follow the light over the village and the season (ADR 0043); off unless you turn them on.
+    const natureNow = (): NatureNow => ({
+        dark: (st.mode === 'auto' ? skyByClock(new Date()) : skyAt(PART_OF_DAY_HOUR[st.mode])).dark,
+        season: currentSeason(),
+        owl: [...st.helpers.values()].some(helper => helper.session.state === 'working'),
+    });
+    sound.setNature(prefs.get('nature', false), natureNow);
+    natureBtn.addEventListener('click', () => {
+        if (sound.nature() && sound.blocked()) return;
+        sound.setNature(!sound.nature());
+        prefs.set('nature', sound.nature());
+        syncSound();
+    });
     soundBtn.addEventListener('click', () => {
         sound.setEffects(!sound.effects());
         prefs.set('sound', sound.effects());

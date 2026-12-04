@@ -7,6 +7,7 @@ import { context2d } from './map.js';
 import { PART_OF_DAY_HOUR, type Season, SEASONS, seasonOf, type Sky, skyAt, skyByClock } from './clock.js';
 import * as S from './sprites.js';
 import { festivity, type Festivity } from './festivity.js';
+import { postmanNow, undelivered, updatePostman } from './postman.js';
 import { liveSigns, type LiveSigns } from './live.js';
 import {
     allPrs,
@@ -431,6 +432,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         }
         updateBird(dt, t);
         updateFireworks(dt);
+        updatePostman(dt);
         const fall = FALL[season];
         if (fall.count)
             for (const f of flakes.slice(0, fall.count)) {
@@ -467,7 +469,11 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
     let unread = { at: 0, counts: new Map<string, number>() };
     const unreadCounts = (): Map<string, number> => {
         if (Date.now() - unread.at > 1000) {
-            unread = { at: Date.now(), counts: new Map((st.lay?.houses ?? []).map(h => [h.key, unreadMail(h).length])) };
+            // Letters the postman has not brought yet do not raise the flag (ADR 0042).
+            unread = {
+                at: Date.now(),
+                counts: new Map((st.lay?.houses ?? []).map(h => [h.key, unreadMail(h).length - undelivered(h)])),
+            };
         }
         return unread.counts;
     };
@@ -706,6 +712,8 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             else if (adopted && !working) S.lead(sctx, helper.x + 5, helper.y - 4, adopted.cx + 12, adopted.cy + 5);
         }
         drawBird(t);
+        const post = postmanNow();
+        if (post) S.postman(sctx, post.x, post.y - 9, post.walking ? Math.floor(t * 6) % 2 : 0, post.carrying);
         composite();
         onMap(mainCtx, cam);
         if (party?.kind === 'party' && sq && lay?.tower) {

@@ -32,6 +32,8 @@ const MAPS = {
     soundOff: ['.....k...', '....kk...', '.kkkkkr.r', '.kkkkk.r.', '.kkkkkr.r', '.kkkkk...', '....kk...', '.....k...', '.........'],
     musicOn: ['....kkkkk', '....kkkkk', '....k...k', '....k...k', '....k...k', '..kkk.kkk', '.kkkkkkkk', '.kkk.kkk.', '.........'],
     musicOff: ['....kkkkk', '....kkkkk', '....k...k', 'r...k...k', '.r..k...k', '..rkk.kkk', '.kkrkkkkk', '.kkkrkkk.', '.....r...'],
+    bird: ['.........', '....bbb..', '...bbdbyy', '..bbbbb..', 'bbbbbbb..', '.bbbbbb..', '..k..k...', '..k..k...', '.........'],
+    birdOff: ['.........', '....bbb..', '...bbdbyy', 'r.bbbbb..', 'brbbbbb..', '.brbbbb..', '..r..k...', '..kr.k...', '....r....'],
     terminal: ['kkkkkkkkk', 'k.......k', 'k.g.....k', 'k..g....k', 'k.g..gg.k', 'k.......k', 'kkkkkkkkk', '.........', '.........'],
     house: ['....r....', '...rrr...', '..rrrrr..', '.rrrrrrr.', '..ccccc..', '..cbcuc..', '..cbcuc..', '..cbccc..', '.........'],
     check: ['.........', '........g', '.......gg', '......gg.', 'g....gg..', 'gg..gg...', '.gggg....', '..gg.....', '.........'],

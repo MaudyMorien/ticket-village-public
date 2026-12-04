@@ -261,6 +261,80 @@ function stopMusic(): void {
     }
 }
 
+// ---------- nature ----------
+// Birds by day (few in winter), crickets in the evening and at night (none in winter), and an owl now and then
+// at night while a helper is still at work (ADR 0043). Only while the tab is in view.
+
+/** What the village looks like now, for the sounds that go with it. */
+export interface NatureNow {
+    /** 0 by day to 1 in the dead of night. */
+    dark: number;
+    season: 'spring' | 'summer' | 'autumn' | 'winter';
+    /** A helper is at work. */
+    owl: boolean;
+}
+
+let natureOn = false;
+let natureBus: GainNode | null = null;
+let natureTimer: ReturnType<typeof setInterval> | null = null;
+let natureSource: (() => NatureNow) | null = null;
+let nextOwl = 0;
+
+function chirps(at: number): void {
+    const base = 2600 + Math.random() * 1600;
+    const n = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) {
+        const f = base * (1 + Math.random() * 0.12);
+        tone(at + i * (0.09 + Math.random() * 0.05), f, 0.07, { volume: 0.05, to: f * 1.4, out: natureBus ?? undefined, attack: 0.005 });
+    }
+}
+
+function cricket(at: number): void {
+    const f = 4300 + Math.random() * 400;
+    for (let i = 0; i < 3; i++) tone(at + i * 0.045, f, 0.03, { volume: 0.018, out: natureBus ?? undefined, attack: 0.004 });
+}
+
+function hoot(at: number): void {
+    // Hoo, hoo-hooo: soft and low, with a slow attack.
+    const out = natureBus ?? undefined;
+    tone(at, 400, 0.45, { volume: 0.08, to: 380, out, attack: 0.08 });
+    tone(at + 0.75, 400, 0.25, { volume: 0.06, to: 390, out, attack: 0.05 });
+    tone(at + 1.05, 395, 0.8, { volume: 0.08, to: 350, out, attack: 0.1 });
+}
+
+function natureTick(): void {
+    const c = ctx;
+    if (!c || !running() || !natureSource || document.hidden) return;
+    const { dark, season, owl } = natureSource();
+    const at = c.currentTime + 0.05 + Math.random() * 0.5;
+    if (dark < 0.35) {
+        if (Math.random() < (season === 'winter' ? 0.04 : 0.2)) chirps(at);
+    } else if (dark > 0.5 && season !== 'winter') {
+        if (Math.random() < 0.7) cricket(at);
+        if (Math.random() < 0.4) cricket(at + 0.45);
+    }
+    if (dark > 0.6 && owl && c.currentTime > nextOwl) {
+        hoot(at);
+        nextOwl = c.currentTime + 25 + Math.random() * 35;
+    }
+}
+
+function startNature(): void {
+    const c = ctx;
+    if (!c || natureTimer) return;
+    if (!natureBus) {
+        natureBus = c.createGain();
+        natureBus.gain.value = 0.7;
+        natureBus.connect(c.destination);
+    }
+    natureTimer = setInterval(natureTick, 1000);
+}
+
+function stopNature(): void {
+    if (natureTimer) clearInterval(natureTimer);
+    natureTimer = null;
+}
+
 // ---------- what the page uses ----------
 
 export const sound = {
@@ -282,6 +356,15 @@ export const sound = {
         context();
         if (on) startMusic();
         else stopMusic();
+    },
+    nature: (): boolean => natureOn,
+    /** Birds, crickets and the owl; they follow what `source` says about the village. */
+    setNature(on: boolean, source?: () => NatureNow): void {
+        natureOn = on;
+        if (source) natureSource = source;
+        context();
+        if (on) startNature();
+        else stopNature();
     },
     /** Whether the browser still waits for your first click before the page may make sound. */
     blocked: (): boolean => !running(),
