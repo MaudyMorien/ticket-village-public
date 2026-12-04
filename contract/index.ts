@@ -61,6 +61,8 @@ export interface PullRequest {
     authorName?: string;
     /** When it was merged, for one of yours merged this sprint. */
     mergedAt: string | null;
+    /** When it was opened: the shelter gives the oldest the first kennel. */
+    openedAt?: string | null;
     /** Your own last review of someone else's pull request, when you gave one. */
     myReview: { state: 'approved' | 'changesRequested' | 'commented' | 'requested'; at: string | null } | null;
     place: PrPlace;

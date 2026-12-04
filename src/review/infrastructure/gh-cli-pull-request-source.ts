@@ -41,13 +41,13 @@ const QUERIES: Record<Relation, { filter: string[]; limit: number; fields: strin
     reviewRequested: {
         filter: ['--search', 'review-requested:@me', '--state', 'open'],
         limit: 30,
-        fields: 'number,title,headRefName,url,author,updatedAt,isDraft',
+        fields: 'number,title,headRefName,url,author,updatedAt,createdAt,isDraft',
     },
     reviewedByMe: {
         // Open pull requests you reviewed; one you are asked to review again also comes back as reviewRequested.
         filter: ['--search', 'reviewed-by:@me', '--state', 'open'],
         limit: 30,
-        fields: 'number,title,headRefName,url,author,updatedAt,isDraft,latestReviews',
+        fields: 'number,title,headRefName,url,author,updatedAt,createdAt,isDraft,latestReviews',
     },
     recentlyMerged: {
         // The date is added per call.

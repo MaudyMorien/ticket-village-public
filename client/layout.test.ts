@@ -118,6 +118,23 @@ describe('layoutWorld', () => {
         assert.equal(lay.hidden.shelter, 1);
     });
 
+    it('gives the shelter kennels in order of arrival, the oldest first', () => {
+        const lay = layoutWorld(
+            world(
+                [],
+                [
+                    pr(1, { place: 'shelter', author: 'gh:a', openedAt: '2026-12-02T10:00:00Z' }),
+                    pr(2, { place: 'shelter', author: 'gh:b', openedAt: '2026-11-20T10:00:00Z' }),
+                    pr(3, { place: 'shelter', author: 'gh:c', openedAt: '2026-11-28T10:00:00Z' }),
+                ],
+            ),
+        );
+        assert.deepEqual(
+            lay.shelter.map(p => p.num),
+            [2, 3, 1],
+        );
+    });
+
     it('puts your open PRs without a house on the farm, and the merged ones in the barn', () => {
         const lay = layoutWorld(world([], [pr(1, { mood: 'merged' }), pr(2)]));
         assert.deepEqual(

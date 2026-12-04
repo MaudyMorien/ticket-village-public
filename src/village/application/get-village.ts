@@ -270,6 +270,7 @@ export class GetVillage {
             // One you reviewed without approving waits for its author: it talks, not hungry for you.
             mood: pr.relation === 'reviewedByMe' ? 'chatty' : MOOD[pr.health],
             mergedAt: pr.mergedAt,
+            openedAt: pr.createdAt,
             myReview: pr.myReview,
             project: project?.id ?? null,
             reviewers: pr.reviewers,
