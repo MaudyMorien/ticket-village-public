@@ -4,7 +4,7 @@
 import type { Animal } from './layout.js';
 import * as M from './map.js';
 import { context2d } from './map.js';
-import { nightByClock, type Season, SEASONS, seasonOf } from './clock.js';
+import { PART_OF_DAY_HOUR, type Season, SEASONS, seasonOf, type Sky, skyAt, skyByClock } from './clock.js';
 import * as S from './sprites.js';
 import { liveSigns, type LiveSigns } from './live.js';
 import { allPrs, generatorShown, lampState, prefs, rectOf, reduceMotion, selected, st, towerRinging, unreadMail } from './state.js';
@@ -177,12 +177,13 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
     /** Draw in device pixels of the canvas itself. */
     const onScreen = (c: CanvasRenderingContext2D): void => c.setTransform(1, 0, 0, 1, 0, 0);
 
-    /** How dark it is, from 0 (day) to 1 (night): by the clock, unless you chose day or night. */
-    function darkness(): number {
-        if (st.mode === 'day') return 0;
-        if (st.mode === 'night') return 1;
-        return nightByClock(new Date());
+    /** The light over the village: by the clock, unless you picked a part of the day. */
+    function sky(): Sky {
+        return st.mode === 'auto' ? skyByClock(new Date()) : skyAt(PART_OF_DAY_HOUR[st.mode]);
     }
+    /** When a lamp comes on as dusk deepens, from 0 to 0.5 of the dark: each its own moment, so they light one by one. */
+    const lampAt = (x: number, y: number): number =>
+        (((Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(y), 19349663)) >>> 0) % 1000) / 2000;
 
     const winter = (): boolean => season === 'winter';
     const srnd = S.mulberry32(3);
@@ -293,7 +294,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         const vy1 = vy0 + cam.height / cam.zoom + 120;
         const seen = (x: number, y: number): boolean => x >= vx0 - 80 && x <= vx1 && y >= vy0 - 80 && y <= vy1;
 
-        const night = darkness();
+        const { dark: night, glow } = sky();
         const lights: S.Light[] = [];
         onScreen(mainCtx);
         mainCtx.globalAlpha = 1;
@@ -503,13 +504,20 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         vignette.addColorStop(1, 'rgba(10,15,30,.22)');
         mainCtx.fillStyle = vignette;
         mainCtx.fillRect(0, 0, PW, PH);
+        if (glow[3] > 0) {
+            // Sunrise and sunset: a warm wash under the dark, so the colour still shows as it darkens.
+            mainCtx.fillStyle = `rgba(${glow[0]},${glow[1]},${glow[2]},${glow[3].toFixed(3)})`;
+            mainCtx.fillRect(0, 0, PW, PH);
+        }
         if (night > 0) {
             mainCtx.fillStyle = `rgba(14,20,56,${(0.58 * night).toFixed(3)})`;
             mainCtx.fillRect(0, 0, PW, PH);
             onMap(mainCtx, cam);
-            mainCtx.globalAlpha = night;
             for (const [x, y, w, h, col] of [...lights, ...bg.lanterns]) {
                 if (!seen(x, y)) continue;
+                const lit = Math.min(1, Math.max(0, (night - lampAt(x, y)) * 4));
+                if (!lit) continue;
+                mainCtx.globalAlpha = lit;
                 R(mainCtx, x - 7, y - 7, w + 14, h + 14, 'rgba(255,196,90,.07)');
                 R(mainCtx, x - 3, y - 3, w + 6, h + 6, 'rgba(255,200,95,.14)');
                 R(mainCtx, x, y, w, h, col || '#ffd77a');

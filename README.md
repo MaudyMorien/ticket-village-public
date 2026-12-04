@@ -18,7 +18,7 @@ A cozy pixel village on top of Jira, GitHub and your Claude Code sessions.
 - **The clock tower** on the village square is your stand-up: what moved on the board since the previous workday, your merged and new PRs and where helpers worked; what is on today; and which PRs are stuck. One button copies it for the team chat. With `STANDUP_TIME` in `.env` its bell rings from a quarter before the stand-up until you open it.
 - **Lamp posts** show your Claude sessions: off when no helper is there, on while a helper works, blinking orange when a helper waits for you.
 
-The village follows the clock and the calendar: day from 08:00 to 18:00 with twilight around it, and a season by the month (fresh green and blossom in spring, golden grass and orange trees in autumn, snow on the ground, the trees and the roofs in winter). Add `?season=autumn` (or `spring`, `summer`, `winter`) to the address to see another season.
+The village follows the clock and the calendar: night until 07:00, a rosy sunrise until 10:00, day, a golden to purple sunset from 16:00 with the lamps lighting one by one, and night from 18:30 (the time button shows each part on demand), and a season by the month (fresh green and blossom in spring, golden grass and orange trees in autumn, snow on the ground, the trees and the roofs in winter). Add `?season=autumn` (or `spring`, `summer`, `winter`) to the address to see another season.
 
 The browser tab tells you too: the house in its icon gets an orange lamp when a helper waits for you (and the title shows how many), a gold one when the stand-up bell rings and a red one when new mail lies in a mailbox.
 

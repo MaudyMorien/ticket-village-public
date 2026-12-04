@@ -62,7 +62,7 @@ type SelectionRef =
     | { kind: 'project'; id: string }
     | { kind: 'pr'; repo: string; num: number }
     | { kind: 'helper'; id: string };
-export type TimeMode = 'auto' | 'day' | 'night';
+export type TimeMode = 'auto' | 'dawn' | 'day' | 'dusk' | 'night';
 
 /** Your choices, remembered per browser. */
 export const prefs = {

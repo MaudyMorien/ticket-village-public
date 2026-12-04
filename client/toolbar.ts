@@ -7,8 +7,14 @@ import { changed, prefs, type Selectable, st, type TimeMode, towerRinging, unrea
 import { sound } from './sound.js';
 import { toast } from './toast.js';
 
-const MODE_LABEL: Record<TimeMode, string> = { auto: 'Time: follows the clock', day: 'Time: day', night: 'Time: night' };
-const NEXT_MODE: Record<TimeMode, TimeMode> = { auto: 'day', day: 'night', night: 'auto' };
+const MODE_LABEL: Record<TimeMode, string> = {
+    auto: 'Time: follows the clock',
+    dawn: 'Time: sunrise',
+    day: 'Time: day',
+    dusk: 'Time: sunset',
+    night: 'Time: night',
+};
+const NEXT_MODE: Record<TimeMode, TimeMode> = { auto: 'dawn', dawn: 'day', day: 'dusk', dusk: 'night', night: 'auto' };
 
 export interface Toolbar {
     renderStats(): void;
@@ -24,7 +30,7 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
     const updatedEl = byId('updated');
 
     const dayNight = byId('dayNight');
-    const MODE_ICON: Record<TimeMode, IconName> = { auto: 'clock', day: 'sun', night: 'moon' };
+    const MODE_ICON: Record<TimeMode, IconName> = { auto: 'clock', dawn: 'dawn', day: 'sun', dusk: 'dusk', night: 'moon' };
     const syncMode = (): void => withIcon(dayNight, MODE_ICON[st.mode] ?? 'clock', MODE_LABEL[st.mode] ?? MODE_LABEL.auto);
     dayNight.addEventListener('click', () => {
         st.mode = NEXT_MODE[st.mode] ?? 'auto';

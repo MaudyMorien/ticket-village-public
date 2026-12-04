@@ -24,6 +24,8 @@ const MAPS = {
     sheep: ['.........', '..cccc...', '.cccccckk', 'cccccccwk', 'ccccccckk', '.ccccccc.', '..k...k..', '..k...k..', '.........'],
     refresh: ['...kkkk..', '..k....k.', '.k....kkk', '.k.....k.', '.k.......', '.k.....k.', 'kkk....k.', '.k....k..', '..kkkk...'],
     sun: ['....y....', '.y..y..y.', '..yyyyy..', '..yyyyy..', 'yyyyyyyyy', '..yyyyy..', '..yyyyy..', '.y..y..y.', '....y....'],
+    dawn: ['....y....', '.y..y..y.', '...yyy...', '.y.yyy.y.', '..yyyyy..', '.yyyyyyy.', 'kkkkkkkkk', '.........', '.........'],
+    dusk: ['.........', '.........', '...ooo...', '..ooooo..', '.ooooooo.', 'ppppppppp', 'kkkkkkkkk', '.........', '.........'],
     moon: ['...uuu...', '..uu.....', '.uu......', '.uu......', '.uu......', '.uu......', '.uu....u.', '..uuuuuu.', '...uuuu..'],
     clock: ['..kkkkk..', '.kccccck.', 'kcccdccck', 'kcccdccck', 'kcccddcck', 'kccccccck', '.kccccck.', '..kkkkk..', '.........'],
     soundOn: ['.....k...', '....kk..k', '.kkkkk.k.', '.kkkkk.k.', '.kkkkk.k.', '.kkkkk.k.', '....kk..k', '.....k...', '.........'],
