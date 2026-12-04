@@ -49,6 +49,8 @@ npm start              # builds, then serves http://localhost:4747
 npm run dev            # builds in watch mode and restarts the server when its code or .env changes
 ```
 
+**As an app.** The village is installable: in Chrome, open http://localhost:4747 and click the install icon on the right of the address bar (or ⋮ → Cast, save and share → Install page as app). It then opens in its own window without an address bar, with the house in the Dock, Launchpad and Cmd+Tab; links to Jira and GitHub still open in your normal browser. The server must run for the app to work, so on macOS pair it with the LaunchAgent below. After a pull the app picks up changes with a reload (Cmd+R), like the tab.
+
 | Script                            | What it does                                                     |
 | --------------------------------- | ---------------------------------------------------------------- |
 | `npm run build`                   | Compiles `contract/`, `src/` and `client/` with `tsc` to `dist/` |
@@ -140,5 +142,5 @@ src/bootstrap/            config, composition root, server and hook entry points
 client/                   the page: API client, state, layout, rendering, modal, terminal dock
 resources/                pty-bridge.py, tmux.conf
 hooks/session-status.js   stable entry for ~/.claude/settings.json, loads the built hook
-public/                   index.html and style.css
+public/                   index.html, style.css, the favicon and the app manifest with its icons
 ```

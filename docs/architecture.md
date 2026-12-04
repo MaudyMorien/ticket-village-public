@@ -286,7 +286,7 @@ Every `POST` must come from the village page itself (Origin check) and is valida
 
 ## Client
 
-The client is a driving adapter of its own kind: a browser app that renders the village read model. It has no domain logic; decisions such as task routing happen on the server. It is plain ES modules compiled by `tsc` and loaded by the browser without a bundler, typed strictly against `contract/`. Its parts:
+The client is a driving adapter of its own kind: a browser app that renders the village read model. It has no domain logic; decisions such as task routing happen on the server. It is plain ES modules compiled by `tsc` and loaded by the browser without a bundler, typed strictly against `contract/`. A web app manifest (`public/manifest.webmanifest`) makes the page installable as an app in its own window; there is no service worker, since the village is useless without its local server anyway. Its parts:
 
 | Module             | Role                                                                                                                                                           |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -307,7 +307,7 @@ The client is a driving adapter of its own kind: a browser app that renders the 
 | `dock`             | The terminal dock (xterm.js); while old output is replayed it leaves out the terminal's own answers ([ADR 0019](adr/0019-terminal-replays-without-reports.md)) |
 | `toast`            | Short messages and copying to the clipboard                                                                                                                    |
 | `icons`            | Pixel icons for buttons and chips, drawn from little 9 by 9 maps as inline SVG                                                                                 |
-| `clock`, `seasons` | Day and night by the clock, the season by the month, and the colours of the ground and trees per season                                                        |
+| `clock`, `seasons` | Sunrise, day, sunset and night by the clock, the season by the month, and the colours of the ground and trees per season                                       |
 
 The parts that need each other get it passed in by `main` (the renderer's redraw, the modal's open, the viewport's focus), so there are no import cycles: the screen parts import `state`, and `state` imports only `api`, `layout` and `map`.
 

@@ -10,6 +10,7 @@ const TYPES: Record<string, string> = {
     '.json': 'application/json',
     '.svg': 'image/svg+xml',
     '.png': 'image/png',
+    '.webmanifest': 'application/manifest+json',
 };
 
 /** The page: compiled client modules under /js/, everything else from public/. Never outside those folders. */
