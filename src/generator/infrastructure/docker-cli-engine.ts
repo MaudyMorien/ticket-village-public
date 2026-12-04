@@ -10,6 +10,21 @@ export function parseContainer(line: string): Container | null {
     return name ? { name, project, workingDir, running: state === 'running' } : null;
 }
 
+/**
+ * How docker is started where it is not running: the Docker Desktop app on macOS, Docker Desktop's user
+ * service on Linux. A plain Docker Engine on Linux runs as root, so that one you start yourself.
+ */
+export function dockerStart(platform: NodeJS.Platform): [cmd: string | null, args: string[], hint: string] {
+    if (platform === 'darwin') return ['open', ['-a', 'Docker'], 'is Docker Desktop installed?'];
+    if (platform === 'linux')
+        return [
+            'systemctl',
+            ['--user', 'start', 'docker-desktop'],
+            'without Docker Desktop, start docker yourself: sudo systemctl start docker',
+        ];
+    return [null, [], 'start docker yourself on this system'];
+}
+
 function run(cmd: string, args: string[], options: { cwd?: string; timeout: number }): Promise<string> {
     return new Promise((resolve, reject) => {
         execFile(cmd, args, { ...options, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
@@ -21,8 +36,8 @@ function run(cmd: string, args: string[], options: { cwd?: string; timeout: numb
 
 /**
  * Docker through its command line: `docker ps` for the containers, `docker compose stop` and `up -d` in
- * the environment's folder for a restart (it also creates containers that are missing), and on macOS the
- * Docker Desktop app when docker does not answer.
+ * the environment's folder for a restart (it also creates containers that are missing), and Docker Desktop
+ * (the app on macOS, its user service on Linux) when docker does not answer.
  */
 export class DockerCliEngine implements DockerEngine {
     private readonly bin: string;
@@ -41,8 +56,13 @@ export class DockerCliEngine implements DockerEngine {
     }
 
     async start(): Promise<void> {
-        if (process.platform !== 'darwin') throw new Error('start docker yourself on this system');
-        await run('open', ['-a', 'Docker'], { timeout: 10_000 });
+        const [cmd, args, hint] = dockerStart(process.platform);
+        if (!cmd) throw new Error(hint);
+        try {
+            await run(cmd, args, { timeout: 10_000 });
+        } catch (err) {
+            throw new Error(`${(err as Error).message} (${hint})`, { cause: err });
+        }
     }
 
     async containers(): Promise<Container[]> {

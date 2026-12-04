@@ -39,7 +39,7 @@ A cozy pixel village on top of Jira, GitHub and your Claude Code sessions.
 
   ![The village square: the library, the generator house, the clock tower with the stand-up time, the crystal museum and this season's decorations](docs/readme/square.png)
 
-- **The generator house** below the library, with `DOCKER_ENVS` in `.env`: one lamp per docker environment of your projects, green when every container runs. Its button "Wake up the village" restarts them one at a time in the order of `.env` (`docker compose stop` and `up -d` in each folder), and starts Docker Desktop first when it is off; each environment also has its own restart. When one is down the bar says so.
+- **The generator house** below the library, with `DOCKER_ENVS` in `.env`: one lamp per docker environment of your projects, green when every container runs. Its button "Wake up the village" restarts them one at a time in the order of `.env` (`docker compose stop` and `up -d` in each folder), and starts Docker Desktop first when it is off (on Linux through its user service; a plain Docker Engine you start yourself with `sudo systemctl start docker`); each environment also has its own restart. When one is down the bar says so.
 - **The clock tower** on the village square is your stand-up: what moved on the board since the previous workday, your merged and new PRs and where helpers worked; what is on today; and which PRs are stuck. One button copies it for the team chat. With `STANDUP_TIME` in `.env` its bell rings from a quarter before the stand-up until you open it.
 - **Lamp posts** show your Claude sessions: off when no helper is there, on while a helper works, blinking orange when a helper waits for you.
 
@@ -65,7 +65,7 @@ Copy `projects.example.json` to `projects.json` (git-ignored) and list your side
 
 ## Run it
 
-Requires Node 22 or newer, the GitHub CLI (`gh auth login` once), tmux (`brew install tmux`) and Python 3.
+Runs on macOS and Linux. Requires Node 22 or newer, the GitHub CLI (`gh auth login` once), tmux (`brew install tmux` on macOS, `sudo apt install tmux` or `sudo dnf install tmux` on Linux) and Python 3.
 
 ```bash
 npm install            # build and lint tooling only; nothing from npm runs at runtime
@@ -74,7 +74,7 @@ npm start              # builds, then serves http://localhost:4747
 npm run dev            # builds in watch mode and restarts the server when its code or .env changes
 ```
 
-**As an app.** The village is installable: in Chrome, open http://localhost:4747 and click the install icon on the right of the address bar (or ⋮ → Cast, save and share → Install page as app). It then opens in its own window without an address bar, with the house in the Dock, Launchpad and Cmd+Tab; links to Jira and GitHub still open in your normal browser. The server must run for the app to work, so on macOS pair it with the LaunchAgent below. After a pull the app picks up changes with a reload (Cmd+R), like the tab.
+**As an app.** The village is installable: in Chrome (or Chromium, Edge), open http://localhost:4747 and click the install icon on the right of the address bar (or ⋮ → Cast, save and share → Install page as app). It then opens in its own window without an address bar, with the house in the Dock, Launchpad and Cmd+Tab on macOS, or in your app menu and task bar on Linux; links to Jira and GitHub still open in your normal browser. The server must run for the app to work, so on macOS pair it with the LaunchAgent below. After a pull the app picks up changes with a reload (Cmd+R, or Ctrl+R on Linux), like the tab.
 
 | Script                            | What it does                                                     |
 | --------------------------------- | ---------------------------------------------------------------- |
@@ -82,12 +82,12 @@ npm run dev            # builds in watch mode and restarts the server when its c
 | `npm test`                        | Builds and runs the tests with `node:test`                       |
 | `npm run lint`                    | ESLint                                                           |
 | `npm run format` / `format:check` | Prettier                                                         |
-| `npm run agent:install`           | macOS: runs the village as a LaunchAgent (see below)             |
-| `npm run agent:restart`           | Builds and restarts the LaunchAgent, after a pull or a change    |
-| `npm run agent:status`            | Whether the LaunchAgent runs, and where its log is               |
-| `npm run agent:uninstall`         | Stops the LaunchAgent and removes it                             |
+| `npm run agent:install`           | Runs the village in the background: macOS and Linux (see below)  |
+| `npm run agent:restart`           | Builds and restarts the service, after a pull or a change        |
+| `npm run agent:status`            | Whether the service runs, and where its log is                   |
+| `npm run agent:uninstall`         | Stops the service and removes it                                 |
 
-On macOS the village can run as a LaunchAgent (`~/Library/LaunchAgents/local.ticket-village.plist`): it starts when you log in and comes back after a crash, so the generator house can wake up Docker right after a reboot. It runs the built server with the PATH you had when you installed it (for tmux, claude, gh, docker and ssh) and logs to `state/server.log`. Stop a village you started yourself first; helpers keep running in tmux through every restart. After a pull, `npm run agent:restart`.
+The village can run in the background: a LaunchAgent on macOS (`~/Library/LaunchAgents/local.ticket-village.plist`), a systemd user service on Linux (`~/.config/systemd/user/ticket-village.service`). It starts when you log in and comes back after a crash, so the generator house can wake up Docker right after a reboot. It runs the built server with the PATH you had when you installed it (for tmux, claude, gh, docker and ssh) and logs to `state/server.log`. Stop a village you started yourself first; helpers keep running in tmux through every restart. After a pull, `npm run agent:restart`. On Linux a user service stops when you log out; `loginctl enable-linger` keeps it running.
 | `npm run check` | Lint, format check and tests, as CI does |
 | `npm run clean` | Removes `dist/`, for example after files were moved or deleted |
 

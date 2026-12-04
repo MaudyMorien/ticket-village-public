@@ -1,6 +1,6 @@
 # 0020. The village runs as a macOS LaunchAgent, not in docker
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0035](0035-a-systemd-user-service-on-linux.md)
 - **Date:** 2026-12-02
 
 ## Context

@@ -14,10 +14,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run format:check && npm run adr:check && npm test",
-    "agent:install": "tsc -b && node scripts/launch-agent.js install",
-    "agent:restart": "tsc -b && node scripts/launch-agent.js restart",
-    "agent:status": "node scripts/launch-agent.js status",
-    "agent:uninstall": "node scripts/launch-agent.js uninstall",
+    "agent:install": "tsc -b && node scripts/service.js install",
+    "agent:restart": "tsc -b && node scripts/service.js restart",
+    "agent:status": "node scripts/service.js status",
+    "agent:uninstall": "node scripts/service.js uninstall",
     "adr:check": "node scripts/check-adrs.js"
   },
   "engines": {

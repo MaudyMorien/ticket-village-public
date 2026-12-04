@@ -213,7 +213,7 @@ Every outside source is optional ([ADR 0022](adr/0022-every-source-is-optional.m
 
 ### Running and sharing
 
-The village runs on the host, as a macOS LaunchAgent installed by `scripts/launch-agent.js`, not in docker, because it drives tmux, the `claude` CLI, docker and the VPN of this computer ([ADR 0020](adr/0020-run-as-a-launch-agent.md)). A public copy without work names is exported from this repository by `scripts/public-export.js` ([ADR 0021](adr/0021-a-public-copy-is-exported.md)).
+The village runs on the host, not in docker, because it drives tmux, the `claude` CLI, docker and the VPN of this computer ([ADR 0020](adr/0020-run-as-a-launch-agent.md)): as a LaunchAgent on macOS and a systemd user service on Linux, both installed by `scripts/service.js` from the files in `bootstrap/service-unit.ts` ([ADR 0035](adr/0035-a-systemd-user-service-on-linux.md)). A public copy without work names is exported from this repository by `scripts/public-export.js` ([ADR 0021](adr/0021-a-public-copy-is-exported.md)).
 
 ## Source layout
 
