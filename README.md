@@ -2,29 +2,54 @@
 
 A cozy pixel village on top of Jira, GitHub and your Claude Code sessions.
 
+![The whole village with sample data: your village, your private village and colleagues' villages, the shelter, the village square and the farm in the middle row, the epic district below and the acc island across the sea](docs/screenshot.png)
+
 - **Houses** are the Jira issues in your open sprint. The building shows the type (story house, bug with a leaky roof, spike tent), the build stage follows the lanes of your sprint board: To do, In progress, Review, Testing, Staging (wrapped like a present, waiting for the release) and Done.
+
+  ![Houses in their build stage with helpers at the door, pets with their mood in a bubble, mailboxes and reviewers at the door with their verdict](docs/readme/houses.png)
+
 - **Villages** are people. Yours comes first, then your private village, one per colleague with their open work (Staging and Done stay out), and **Up for grabs** for issues without an owner. A village is as many streets of six houses deep as it needs, so all its houses fit (up to eight streets); your private village starts with one street and grows with your projects. The map grows with the team; its second row holds the shelter, the village square and the farm, and what is left of the last row grows into woods. Below the villages lies the **epic district**: every epic with a story in the village is a flat with a floor per story, built from the bottom up as they get done. A **moving van** waits at a house whose issue has the `deploy` label, until its pull request is merged.
+
+  ![Your village behind its hedge: three streets of houses, with a moving van waiting at a house with the deploy label](docs/readme/village.png)
+
+  ![The epic district: three flats with a floor per story, the finished floors built and a crane on the ones still growing](docs/readme/epics.png)
+
 - **Helpers** carry a backpack that grows with their memory: blue, yellow, and red with sweat drops when it is full. From yellow on, the helper's details offer a fresh helper that takes over with the old one's first message and last answer.
 - **Pets** next to a house are your open PRs for that issue (dog, cat, rabbit or chicken per repository), each with its own kennel. Their mood is the PR state: hungry for review, sick when CI fails, restless on a merge conflict, chatty when changes are requested. Approved and ready to merge, a pet lies in its kennel with a heart.
 - **The shelter** holds other people's PRs as pets, each in a kennel: the ones waiting for your review, and the ones you reviewed without approving. A helper you send to review one adopts it: it brushes the animal while it works and holds it on a lead while it waits; when you approve, the animal walks out of the gate on a lead with its helper. If you asked for changes, it stays.
+
+  ![The shelter: colleagues' pull requests as pets in their kennels, each with its mood in a bubble](docs/readme/shelter.png)
+
 - **The farm** is yours: your PRs whose house is not on the map, as farm animals (sheep, cow or pig per repository), open ones on the field; the ones merged this sprint (the active Jira sprint) sleep in the **barn**, which lists everything you merged this sprint. With a house, they stay there: merged ones graze in front of their kennel.
+
+  ![The farm: a sheep, a cow and a pig on the field and the barn with a tally of what you merged this sprint](docs/readme/farm.png)
+
 - **Your private village** holds your private projects (side projects without issues), each as its own building: a windmill, workshop, treehouse, Victorian house or Gothic chapel. Helpers working in a project's folder go there, and the project's PRs are pets next to it. A project that runs for real can name its `site` in `projects.json`: the village checks it every few minutes and puts signs beside the building when something needs you (a flag for a deploy, crates for commits not live yet, a padlock when the certificate runs out, a fallen signpost when the name points elsewhere, smoke when it is down). With a `server` and an Oracle Cloud API key (`OCI_*` in `.env`) it also reads the server, and cobwebs grow on the building when Oracle may reclaim an idle Always Free server. Its panel can restart the server (or start it when stopped), after a confirmation; nothing else in the cloud is changed.
+
+  ![Your private village on its hill: a treehouse, a windmill and a Victorian house](docs/readme/private.png)
+
 - **The acc island** lies east of the village across the sea: a market booth for each of your issues with a feature environment on acceptance, with a pennant per app. Each booth sells something of its own (fruit, bread, flowers, fish, pottery, cheese, toys or lemonade) under a matching awning, and keeps it. The boat lies at the island for ten minutes after one of your deploys, and a rainbow stays for an hour. A booth smokes when one of its environments answers with a server error (checked in the background), and a storm means Redis on acceptance is nearly full; a tester walks past your booths in Testing. The lighthouse on its rock by the village pier burns while the VPN to acceptance is on; when it is off the lamp goes dark, mist hides the island and the bar says so. See `ACC_*` in `.env.example`.
+
+  ![The acc island: three market booths under a rainbow after a deploy](docs/readme/island.png)
+
 - **Reviewers visit** your houses: someone asked to review one of your PRs waits at the door with an hourglass, and someone who reviewed it in the last two days stands there with a sign (approved, changes asked or commented). Click one to open the PR, which lists all its reviewers.
 - **The library** on the village square holds what Claude Code remembers: a shelf per project, a book per memory note (from `~/.claude/projects/*/memory`). Open a book to read it, or give it to a helper at work, who is then asked to read it (the prompt is `book` in `tasks.json`).
 - **Mailboxes** stand in front of your houses. The red flag goes up when someone commented on the issue in Jira after your own last comment (in the last two weeks) and you did not open the house since. At a colleague's house a mailbox only appears when a comment mentions you. The letters show in the house's details, linked to the comment in Jira.
 - **Decorations** around the village square: every issue of yours that goes to done earns one of the eight kinds of its season: tulips, a bunny or a beehive in spring; sunflowers, an ice cream cart or a fountain in summer; pumpkins, a scarecrow or a squirrel in autumn; a snowman, an igloo or a gingerbread house in winter, and more. Done issues count rather than merged pull requests, so research without a pull request earns one too. At the change of season the square is cleared and the season becomes a crystal in the **crystal museum** across from the library: one per season, a real mineral (rose quartz in spring, citrine in summer, imperial topaz in autumn, aquamarine in winter) that grows into a cluster the more issues you finished (sizes at 1, 15, 30, 50 and 75: about six sprints in a season). The newest three stand in its showcases; click the museum to walk in: a hall with every crystal and this season's growing one, and a crystal shows the issues that made it grow. All done issues stay remembered in `state/done-issues.json`. Click one to see which issue it stands for.
+
+  ![The village square: the library, the generator house, the clock tower with the stand-up time, the crystal museum and this season's decorations](docs/readme/square.png)
+
 - **The generator house** below the library, with `DOCKER_ENVS` in `.env`: one lamp per docker environment of your projects, green when every container runs. Its button "Wake up the village" restarts them one at a time in the order of `.env` (`docker compose stop` and `up -d` in each folder), and starts Docker Desktop first when it is off; each environment also has its own restart. When one is down the bar says so.
 - **The clock tower** on the village square is your stand-up: what moved on the board since the previous workday, your merged and new PRs and where helpers worked; what is on today; and which PRs are stuck. One button copies it for the team chat. With `STANDUP_TIME` in `.env` its bell rings from a quarter before the stand-up until you open it.
 - **Lamp posts** show your Claude sessions: off when no helper is there, on while a helper works, blinking orange when a helper waits for you.
 
 The village follows the clock and the calendar: night until 07:00, a rosy sunrise until 10:00, day, a golden to purple sunset from 16:00 with the lamps lighting one by one, and night from 18:30 (the time button shows each part on demand), and a season by the month (fresh green and blossom in spring, golden grass and orange trees in autumn, snow on the ground, the trees and the roofs in winter). Add `?season=autumn` (or `spring`, `summer`, `winter`) to the address to see another season.
 
+![Your village at night in winter: snow on the roofs, lit windows, and the lamp posts burning where a helper works](docs/readme/night.png)
+
 The browser tab tells you too: the house in its icon gets an orange lamp when a helper waits for you (and the title shows how many), a gold one when the stand-up bell rings and a red one when new mail lies in a mailbox.
 
 It is a thin layer: it reads, links out and starts helpers. Merging, approving and commenting stay with you.
-
-![The village with sample data: your plots with houses in their build stage, your private village, colleagues' villages, the shelter and farm with PRs as animals, and the village square with the library, the generator house, the clock tower and the crystal museum](docs/screenshot.png)
 
 ### What a helper can do
 
