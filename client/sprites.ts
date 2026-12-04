@@ -68,7 +68,87 @@ export function mulberry32(seed: number): () => number {
     };
 }
 
+/** In winter the leaves are gone: a tree is bare, or now and then an evergreen pine; the same one each time. */
+const isPine = (x: number, y: number): boolean => mulberry32(Math.round(x) * 7919 + Math.round(y) * 104729)() < 0.35;
+
+/** A bare winter tree: a trunk forking into branches and twigs, with snow along the tops. */
+function bareTree(c: Ctx, x: number, y: number): void {
+    const bark = '#5a3d26';
+    const lit = '#7d5638';
+    const twig = '#6b4a30';
+    const snow = '#f4f8fb';
+    R(c, x + 4, y + 13, 13, 3, 'rgba(0,0,0,.15)');
+    R(c, x + 6.5, y + 9, 3, 7, bark);
+    R(c, x + 7, y + 5, 2, 4, bark);
+    R(c, x + 6.5, y + 9, 1, 7, lit);
+    R(c, x + 5.5, y + 15, 1.5, 1, bark);
+    R(c, x + 9, y + 15, 1.5, 1, bark);
+    // Branches spreading out, and a thinner one up the middle.
+    R(c, x + 5, y + 6, 2, 1.5, bark);
+    R(c, x + 3.5, y + 4, 2, 2, bark);
+    R(c, x + 2.5, y + 2, 1.5, 2, bark);
+    R(c, x + 9, y + 5.5, 2, 1.5, bark);
+    R(c, x + 10.5, y + 3.5, 2, 2, bark);
+    R(c, x + 12, y + 1.5, 1.5, 2, bark);
+    R(c, x + 7.5, y + 1, 1, 4, bark);
+    R(c, x + 4, y + 8, 2.5, 1, bark);
+    R(c, x + 9.5, y + 8.5, 2.5, 1, bark);
+    // Twigs.
+    R(c, x + 1, y + 1, 1.5, 1, twig);
+    R(c, x + 3.5, y + 0.5, 0.5, 1.5, twig);
+    R(c, x + 13.5, y + 0.5, 1.5, 1, twig);
+    R(c, x + 11, y, 0.5, 1.5, twig);
+    R(c, x + 6, y, 1.5, 1, twig);
+    R(c, x + 9, y + 0, 0.5, 1, twig);
+    R(c, x + 1.5, y + 4.5, 1, 0.5, twig);
+    R(c, x + 13, y + 4, 1.5, 0.5, twig);
+    R(c, x + 2.5, y + 7.5, 1.5, 0.5, twig);
+    R(c, x + 12, y + 8, 1.5, 0.5, twig);
+    // Snow lying on the branches.
+    R(c, x + 2.5, y + 1.5, 2, 0.5, snow);
+    R(c, x + 11.5, y + 1, 2, 0.5, snow);
+    R(c, x + 7.5, y + 0.5, 1.5, 0.5, snow);
+    R(c, x + 3.5, y + 3.5, 1.5, 0.5, snow);
+    R(c, x + 10.5, y + 3, 1.5, 0.5, snow);
+    R(c, x + 4, y + 7.5, 1.5, 0.5, snow);
+    R(c, x + 10, y + 8, 1.5, 0.5, snow);
+}
+
+/** An evergreen pine in the snow: three tiers of needles, each with snow on its shoulders. */
+function pine(c: Ctx, x: number, y: number): void {
+    const rim = '#1c3f30';
+    const needles = '#2a5a44';
+    const light = '#3a7458';
+    const snow = '#f4f8fb';
+    R(c, x + 3, y + 14, 12, 2.5, 'rgba(0,0,0,.18)');
+    R(c, x + 7, y + 12, 2, 4, '#5a3d26');
+    R(c, x + 7, y + 12, 0.5, 4, '#7d5638');
+    // From the widest tier at the bottom to the tip.
+    const tiers: [number, number, number][] = [
+        [1, 8, 14],
+        [2.5, 4, 11],
+        [4.5, 0.5, 7],
+    ];
+    for (const [dx, dy, w] of tiers) {
+        R(c, x + dx + w / 2 - 1, y + dy, 2, 1, rim);
+        R(c, x + dx + 1.5, y + dy + 1, w - 3, 1.5, rim);
+        R(c, x + dx, y + dy + 2.5, w, 2, rim);
+        R(c, x + dx + 2, y + dy + 1, w - 4, 1.5, needles);
+        R(c, x + dx + 0.5, y + dy + 2.5, w - 1, 1.5, needles);
+        R(c, x + dx + 1, y + dy + 2.5, w / 2 - 1, 1, light);
+        // Snow on the left shoulder, where the light falls, and a little on the right.
+        R(c, x + dx + w / 2 - 1, y + dy, 1.5, 0.5, snow);
+        R(c, x + dx + 0.5, y + dy + 2.5, w / 2 - 1, 0.5, snow);
+        R(c, x + dx + w / 2 + 1.5, y + dy + 2.5, w / 4, 0.5, snow);
+    }
+}
+
 export function tree(c: Ctx, x: number, y: number, look: TreeLook = TREES.summer): void {
+    if (look === TREES.winter) {
+        if (isPine(x, y)) pine(c, x, y);
+        else bareTree(c, x, y);
+        return;
+    }
     // Shadow, trunk with bark and roots.
     R(c, x + 4, y + 13, 13, 3, 'rgba(0,0,0,.18)');
     R(c, x + 8, y + 12, 8, 1, 'rgba(0,0,0,.12)');
@@ -115,8 +195,14 @@ export function tree(c: Ctx, x: number, y: number, look: TreeLook = TREES.summer
                 [6.5, 6],
                 [9.5, 8],
                 [2, 7.5],
-            ] as const)
+                [6, 3.5],
+                [12.5, 6.5],
+                [4.5, 9],
+                [10, 1],
+            ] as const) {
                 R(c, x + bx, y + by, 1, 1, look.topping);
+                R(c, x + bx + 0.5, y + by + 0.5, 0.5, 0.5, '#fbe4ec');
+            }
         }
     }
 }
@@ -2780,4 +2866,34 @@ export function dozingTester(c: Ctx, x: number, y: number, t: number): void {
     person(c, x, y, '#3c5fa8', '#2a3550', {});
     R(c, x - 3, y + 9, 3, 2, '#d9b27a');
     snooze(c, x + 4, y - 2, t);
+}
+
+/** A little sparrow on the road, map pixels at (x, y) for its feet: pecking, hopping, or flying off with its wings up or down. */
+export function bird(c: Ctx, x: number, y: number, pose: 'stand' | 'peck' | 'wingsUp' | 'wingsDown', facing: 1 | -1): void {
+    const at = (dx: number, w: number): number => (facing === 1 ? x + dx : x - dx - w);
+    const body = '#8a6440';
+    const back = '#6a4a2e';
+    const belly = '#e2cfae';
+    if (pose === 'stand' || pose === 'peck') {
+        R(c, at(-2, 5), y + 0.5, 5, 0.5, 'rgba(0,0,0,.18)');
+        R(c, at(-0.5, 0.5), y - 1, 0.5, 1, '#c07a3a');
+        R(c, at(1, 0.5), y - 1, 0.5, 1, '#c07a3a');
+    }
+    const hy = pose === 'peck' ? y - 2.5 : y - 4.5;
+    // Body, tail and the darker back.
+    R(c, at(-2, 4), y - 3.5, 4, 2.5, body);
+    R(c, at(-3, 1.5), y - 4, 1.5, 1, back);
+    R(c, at(-1.5, 3), y - 3.5, 3, 1, back);
+    R(c, at(-1, 3), y - 2, 3, 1, belly);
+    // Head with an eye and a beak.
+    R(c, at(1.5, 2.5), hy, 2.5, 2, body);
+    R(c, at(2, 1.5), hy, 1.5, 0.5, back);
+    R(c, at(3, 0.5), hy + 0.5, 0.5, 0.5, '#2a2233');
+    R(c, at(4, 1), hy + 1, 1, 0.5, '#e0a020');
+    if (pose === 'wingsUp') {
+        R(c, at(-1, 2), y - 6, 2, 2.5, back);
+        R(c, at(-0.5, 1), y - 7, 1, 1, back);
+    } else if (pose === 'wingsDown') {
+        R(c, at(-1, 2.5), y - 1.5, 2.5, 2, back);
+    }
 }

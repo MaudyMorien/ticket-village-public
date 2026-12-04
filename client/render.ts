@@ -1,4 +1,4 @@
-// The canvas loop: background, sprites with outline and shadow, selection, night and snow.
+// The canvas loop: background, sprites with outline and shadow, selection, night, what falls in each season and a summer bird.
 // The canvas is as big as the part of the map you see. Every frame draws only what is in view, at the
 // zoom times the screen's pixel density, so pixel art stays sharp at every zoom and a big map stays light.
 import type { Animal } from './layout.js';
@@ -185,16 +185,82 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
     const lampAt = (x: number, y: number): number =>
         (((Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(y), 19349663)) >>> 0) % 1000) / 2000;
 
-    const winter = (): boolean => season === 'winter';
     const srnd = S.mulberry32(3);
-    // Snow falls over the view, in fractions of its width and height.
+    /** What falls over the view per season: snow, cherry blossom, autumn leaves; nothing in summer. */
+    const FALL: Record<Season, { count: number; colours: string[]; speed: number; sway: number }> = {
+        winter: { count: 90, colours: ['rgba(255,255,255,.85)'], speed: 1, sway: 1 },
+        spring: { count: 45, colours: ['#f9c9d8', '#f4a9c2', '#fde3ec'], speed: 0.6, sway: 2.5 },
+        autumn: { count: 35, colours: ['#d9662b', '#c0412b', '#e8a33a', '#9a5a2a', '#e0c040'], speed: 0.8, sway: 3 },
+        summer: { count: 0, colours: [], speed: 0, sway: 0 },
+    };
+    // Each in fractions of the view's width and height; a colour and a phase of its own, so they tumble out of step.
     const flakes = Array.from({ length: 90 }, () => ({
         x: srnd(),
         y: srnd(),
         v: 0.02 + srnd() * 0.03,
         p: srnd() * 6,
         s: srnd() < 0.25 ? 2 : 1,
+        k: srnd(),
     }));
+
+    // Now and then in summer a sparrow lands on the road, hops and pecks about, and flies off again.
+    const BIRD_EVERY: [number, number] = [25, 70];
+    let bird: { x: number; y: number; facing: 1 | -1; until: number; hop: number; flying: number } | null = null;
+    let nextBird = 8 + srnd() * 20;
+    /** A spot on a road in view, in map pixels, or null when no road is in sight. */
+    function roadSpot(cam: Camera): { x: number; y: number } | null {
+        const x0 = Math.max(cam.left / cam.zoom + 30, 8);
+        const x1 = Math.min((cam.left + cam.width) / cam.zoom - 30, M.LAND_COLS * M.T - 8);
+        const y0 = cam.top / cam.zoom + 30;
+        const y1 = (cam.top + cam.height) / cam.zoom - 10;
+        if (x1 <= x0) return null;
+        const rows = Array.from({ length: M.PLOT_ROWS }, (_, r) => M.roadRow(r)).filter(row => {
+            const y = (row + 1) * M.T;
+            return y > y0 && y < y1;
+        });
+        if (!rows.length) return null;
+        const row = rows[Math.floor(srnd() * rows.length)];
+        return { x: x0 + srnd() * (x1 - x0), y: row * M.T + 8 + srnd() * 16 };
+    }
+    function updateBird(dt: number, t: number): void {
+        if (bird) {
+            if (bird.flying) {
+                bird.flying += dt;
+                bird.x += bird.facing * 60 * dt;
+                bird.y -= 45 * dt;
+                if (bird.flying > 4) bird = null;
+            } else if (t > bird.until) bird.flying = 0.01;
+            else if (t > bird.hop) {
+                // A little hop, sometimes turning round.
+                if (srnd() < 0.3) bird.facing = bird.facing === 1 ? -1 : 1;
+                bird.x += bird.facing * (2 + srnd() * 3);
+                bird.hop = t + 0.6 + srnd() * 1.6;
+            }
+            return;
+        }
+        nextBird -= dt;
+        if (nextBird > 0 || season !== 'summer' || reduceMotion || sky().dark > 0.5) return;
+        nextBird = BIRD_EVERY[0] + srnd() * (BIRD_EVERY[1] - BIRD_EVERY[0]);
+        const cam = camera();
+        const spot = cam && roadSpot(cam);
+        if (spot) bird = { ...spot, facing: srnd() < 0.5 ? 1 : -1, until: t + 8 + srnd() * 10, hop: t + 1, flying: 0 };
+    }
+    function drawBird(t: number): void {
+        if (!bird) return;
+        const flap = Math.floor(t * 12) % 2 === 0;
+        const pose = bird.flying
+            ? flap
+                ? 'wingsUp'
+                : 'wingsDown'
+            : t > bird.hop - 0.4
+              ? 'stand'
+              : Math.sin(t * 9) > 0.3
+                ? 'peck'
+                : 'stand';
+        // Just after a hop it is a pixel up in the air.
+        const lift = !bird.flying && t > bird.hop - 0.15 ? 1 : 0;
+        S.bird(sctx, Math.round(bird.x), Math.round(bird.y) - lift, pose, bird.facing);
+    }
 
     /** The sprite layer onto the map with a drop shadow and an outline of one map pixel. */
     function composite(): void {
@@ -243,10 +309,12 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 }
             }
         }
-        if (winter())
-            for (const f of flakes) {
-                f.y += f.v * dt;
-                f.x += Math.sin(t + f.p) * 0.003 * dt;
+        updateBird(dt, t);
+        const fall = FALL[season];
+        if (fall.count)
+            for (const f of flakes.slice(0, fall.count)) {
+                f.y += f.v * fall.speed * dt;
+                f.x += Math.sin(t + f.p) * 0.003 * fall.sway * dt;
                 if (f.y > 1) {
                     f.y = 0;
                     f.x = srnd();
@@ -486,6 +554,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             if (brushing) S.brushFx(sctx, adopted.cx, adopted.cy, t);
             else if (adopted && !working) S.lead(sctx, helper.x + 5, helper.y - 4, adopted.cx + 12, adopted.cy + 5);
         }
+        drawBird(t);
         composite();
         onMap(mainCtx, cam);
 
@@ -539,11 +608,28 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             if (helper.session.state !== 'waiting' || helper.path.length) continue;
             S.bubble(mainCtx, helper.x - 4, helper.y - 25 + (reduceMotion ? 0 : Math.round(Math.sin(t * 5))), 'wait');
         }
-        if (winter() && !reduceMotion) {
+        const fall = FALL[season];
+        if (fall.count && !reduceMotion) {
             onScreen(mainCtx);
-            const dpr = window.devicePixelRatio || 1;
-            mainCtx.fillStyle = 'rgba(255,255,255,.85)';
-            for (const f of flakes) mainCtx.fillRect(Math.round(f.x * PW), Math.round(f.y * PH), f.s * dpr * 1.5, f.s * dpr * 1.5);
+            const px = (window.devicePixelRatio || 1) * 1.5;
+            for (const f of flakes.slice(0, fall.count)) {
+                mainCtx.fillStyle = fall.colours[Math.floor(f.k * fall.colours.length)];
+                const x = Math.round(f.x * PW);
+                const y = Math.round(f.y * PH);
+                if (season === 'winter') {
+                    mainCtx.fillRect(x, y, f.s * px, f.s * px);
+                    continue;
+                }
+                // A petal or leaf tumbles: flat, then on its edge, then flat the other way.
+                const turn = Math.sin(t * 2.5 + f.p * 3);
+                const w = (f.s + 1) * px;
+                if (turn > 0.35) mainCtx.fillRect(x, y, w, px);
+                else if (turn < -0.35) mainCtx.fillRect(x, y, px, w);
+                else {
+                    mainCtx.fillRect(x, y, px, px);
+                    mainCtx.fillRect(x + px, y + px, px, px);
+                }
+            }
         }
     }
 
