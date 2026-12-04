@@ -181,7 +181,7 @@ export function compose(cfg: Config) {
 
     // The clock tower's stand-up
     const standup = new GetStandup(
-        { sprint, moves: new ListMyStatusMoves(workItems), pullRequests, helpers: helpers.listHelpers, projects },
+        { sprint, moves: new ListMyStatusMoves(workItems), pullRequests, helpers: helpers.listHelpers, projects, testerAsks },
         clock,
     );
 

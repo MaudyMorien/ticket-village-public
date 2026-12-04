@@ -5,6 +5,7 @@ import type { PullRequestsResult } from '../../review/application/list-pull-requ
 import type { Clock } from '../../shared-kernel/clock.js';
 import type { MovesResult } from '../../work/application/list-my-status-moves.js';
 import type { SprintResult } from '../../work/application/list-sprint-work-items.js';
+import type { TesterAskStore } from '../../work/application/tester-asks.js';
 import { buildStandup, previousWorkdayStart } from './standup.js';
 
 /** The use cases of the other contexts the stand-up is made of. */
@@ -14,6 +15,8 @@ export interface StandupSources {
     pullRequests: { execute(): Promise<PullRequestsResult> };
     helpers: { execute(): { running: HelperSession[]; history: HelperSession[] } };
     projects: { execute(): Project[] };
+    /** Which testers you asked; without it every issue in Testing is one to ask. */
+    testerAsks?: Pick<TesterAskStore, 'all'>;
 }
 
 const TTL = 60 * 1000;
@@ -50,6 +53,8 @@ export class GetStandup {
             moves: moves.ok ? moves.moves : [],
             pullRequests: github.pullRequests.filter(pr => !privateRepos.has(pr.repo.toLowerCase())),
             helpers: [...running, ...history].filter(session => !session.project),
+            testerAsks: this.sources.testerAsks?.all() ?? {},
+            now: new Date(this.clock.now()),
             errors: [
                 ...(sprint.ok ? [] : [`Jira: ${sprint.error}`]),
                 ...(moves.ok || !sprint.ok ? [] : [`Jira history: ${moves.error}`]),

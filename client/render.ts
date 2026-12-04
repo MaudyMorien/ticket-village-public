@@ -7,7 +7,19 @@ import { context2d } from './map.js';
 import { PART_OF_DAY_HOUR, type Season, SEASONS, seasonOf, type Sky, skyAt, skyByClock } from './clock.js';
 import * as S from './sprites.js';
 import { liveSigns, type LiveSigns } from './live.js';
-import { allPrs, generatorShown, lampState, prefs, rectOf, reduceMotion, selected, st, towerRinging, unreadMail } from './state.js';
+import {
+    allPrs,
+    generatorShown,
+    lampState,
+    paperWaiting,
+    prefs,
+    rectOf,
+    reduceMotion,
+    selected,
+    st,
+    towerRinging,
+    unreadMail,
+} from './state.js';
 
 const { R } = S;
 const WALK_SPEED = 42; // map pixels per second
@@ -335,10 +347,10 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         }
     }
 
-    // Whether the bell rings changes by the minute; no need to ask every frame.
-    let ringing = { at: 0, value: false };
+    // Whether the bell rings and the paper lies there changes by the minute; no need to ask every frame.
+    let ringing = { at: 0, value: false, paper: false };
     const bell = (): boolean => {
-        if (Date.now() - ringing.at > 1000) ringing = { at: Date.now(), value: towerRinging() };
+        if (Date.now() - ringing.at > 1000) ringing = { at: Date.now(), value: towerRinging(), paper: paperWaiting() };
         return ringing.value;
     };
 
@@ -437,7 +449,11 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             }
             if (lay.barn) S.barnTally(sctx, lay.barn.hx - 26, lay.barn.hy + 44 * M.BARN_SCALE - 19, lay.barn.inside);
             if (lay.museum) S.museum(sctx, lay.museum.hx, lay.museum.hy, lay.museum.crystals.slice(-3), t, lights);
-            if (lay.tower) S.clockTower(sctx, lay.tower.hx, lay.tower.hy, new Date(), bell(), t, lights);
+            if (lay.tower) {
+                S.clockTower(sctx, lay.tower.hx, lay.tower.hy, new Date(), bell(), t, lights);
+                // This morning's paper on the step, until you read the stand-up (ADR 0037).
+                if (ringing.paper) S.newspaper(sctx, lay.tower.hx + 21, lay.tower.hy + 60);
+            }
             for (const b of lay.booths) {
                 if (!seen(b.hx, b.hy)) continue;
                 const pennants = b.apps.map(app => S.appColor(lay.accApps, app.app));

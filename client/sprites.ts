@@ -2897,3 +2897,15 @@ export function bird(c: Ctx, x: number, y: number, pose: 'stand' | 'peck' | 'win
         R(c, at(-1, 2.5), y - 1.5, 2.5, 2, back);
     }
 }
+
+/** A rolled-up newspaper with a band round it, lying on the ground; (x, y) is its top left, 7 by 4 pixels. */
+export function newspaper(c: Ctx, x: number, y: number): void {
+    R(c, x + 0.5, y + 3.5, 7, 1, 'rgba(0,0,0,.2)');
+    R(c, x, y + 0.5, 7, 3, '#b8b2a2');
+    R(c, x + 0.5, y, 6, 3, '#f2eee2');
+    R(c, x + 0.5, y + 2.5, 6, 0.5, '#d4cdbc');
+    // Lines of print showing at the end, and the red band.
+    R(c, x + 1.5, y + 1, 1.5, 0.5, '#7a7468');
+    R(c, x + 4.5, y + 1.5, 1.5, 0.5, '#7a7468');
+    R(c, x + 3, y, 1, 3.5, '#c2412b');
+}

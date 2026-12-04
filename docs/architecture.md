@@ -180,7 +180,7 @@ Jira does not know which comments you read, so the village decides what a letter
 
 ### The stand-up
 
-`GetStandup` is a second read model next to `GetVillage`. It looks back to the start of the previous workday (Friday on Monday) and combines the status changes in Jira's changelog (`ListMyStatusMoves`: your issues, and the ones you moved yourself), your merged and new pull requests and the helpers that worked on an issue. Private projects stay out: it is the work stand-up. The rules live in `village/application/standup.ts` as plain functions, and the result includes the text to paste. The bell is the page's: it rings on workdays from a quarter before `STANDUP_TIME` until you open the tower, remembered per day in the browser.
+`GetStandup` is a second read model next to `GetVillage`. It looks back to the start of the previous workday (Friday on Monday) and combines the status changes in Jira's changelog (`ListMyStatusMoves`: your issues, and the ones you moved yourself), your merged and new pull requests and the helpers that worked on an issue. Private projects stay out: it is the work stand-up. The rules live in `village/application/standup.ts` as plain functions, and the result includes the text to paste. The bell is the page's: it rings on workdays from a quarter before `STANDUP_TIME` until you open the tower, remembered per day in the browser. It also counts the reviews you gave, reminds you of testers to ask or poke and of your quiet issues, and has a part _In the paper_ with reviews of your pull requests and Jira comments to you, which stays out of the copied text; on workdays a paper lies by the tower's door until you open it ([ADR 0037](adr/0037-the-morning-paper-is-the-stand-up.md)).
 
 ### The library
 

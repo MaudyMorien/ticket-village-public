@@ -57,6 +57,8 @@ const facts = (fields: Partial<StandupFacts>): StandupFacts => ({
     moves: [],
     pullRequests: [],
     helpers: [],
+    testerAsks: {},
+    now: new Date('2026-12-01T09:00:00Z'),
     errors: [],
     ...fields,
 });
@@ -126,5 +128,98 @@ describe('buildStandup', () => {
     it('writes it as text to paste, with "Nothing" for an empty part', () => {
         const standup = buildStandup(facts({ sprint: [item('CAM-2')] }));
         assert.equal(standup.text, 'Yesterday\n- Nothing\n\nToday\n- CAM-2 Title CAM-2 (In Progress)\n\nBlockers\n- Nothing');
+    });
+
+    it('counts the reviews you gave as work of yesterday', () => {
+        const standup = buildStandup(
+            facts({
+                pullRequests: [
+                    pr(11, { relation: 'reviewedByMe', myReview: { state: 'approved', at: '2026-11-30T14:00:00Z' } }),
+                    pr(12, { relation: 'reviewedByMe', myReview: { state: 'changesRequested', at: '2026-11-20T14:00:00Z' } }),
+                ],
+            }),
+        );
+        assert.deepEqual(
+            standup.yesterday.map(i => i.text),
+            ['Reviewed shop-admin#11 PR 11 (approved)'],
+        );
+    });
+
+    it('reminds you of testers to ask or to poke, and of your issues gone quiet', () => {
+        const standup = buildStandup(
+            facts({
+                sprint: [
+                    item('CAM-1', { stage: 'acc', statusName: 'Testing', stakeholder: 'Andy', updatedAt: '2026-11-30T10:00:00Z' }),
+                    item('CAM-2', { stage: 'acc', statusName: 'Testing', updatedAt: '2026-11-30T10:00:00Z' }),
+                    item('CAM-3', { stage: 'acc', statusName: 'Testing', stakeholder: 'Sara', updatedAt: '2026-11-30T10:00:00Z' }),
+                    item('CAM-4', { stage: 'todo', updatedAt: '2026-11-24T10:00:00Z' }),
+                    item('CAM-5', { stage: 'staging', updatedAt: '2026-11-10T10:00:00Z' }),
+                ],
+                testerAsks: { 'CAM-2': '2026-11-30T10:00:00Z', 'CAM-3': '2026-11-25T10:00:00Z' },
+            }),
+        );
+        assert.deepEqual(
+            standup.today.map(i => i.text),
+            [
+                'CAM-1 Title CAM-1 (Testing)',
+                'CAM-2 Title CAM-2 (Testing)',
+                'CAM-3 Title CAM-3 (Testing)',
+                'Ask Andy to test CAM-1 Title CAM-1',
+                'Check whether Sara tested CAM-3 Title CAM-3',
+                'Pick up CAM-4 Title CAM-4: no change in 5 workdays',
+            ],
+        );
+    });
+
+    it('puts reviews of your pull requests and comments to you in the paper, not in the text for the chat', () => {
+        const comment = (id: string, name: string, createdAt: string, mentions: string[] = []) => ({
+            id,
+            author: { accountId: name.toLowerCase(), name },
+            createdAt,
+            text: 'Hello',
+            mentions,
+        });
+        const standup = buildStandup(
+            facts({
+                sprint: [
+                    item('CAM-1', {
+                        comments: [
+                            comment('1', 'Anna', '2026-11-30T09:00:00Z'),
+                            comment('2', 'Bob', '2026-11-30T10:00:00Z'),
+                            comment('3', 'Anna', '2026-11-30T11:00:00Z'),
+                            comment('4', 'Cas', '2026-11-20T11:00:00Z'),
+                        ],
+                    }),
+                    item('CAM-2', {
+                        assignee: { accountId: 'other', name: 'Other' },
+                        comments: [comment('5', 'Dirk', '2026-11-30T09:00:00Z', ['me']), comment('6', 'Eva', '2026-11-30T09:00:00Z')],
+                    }),
+                    item('CAM-3', {
+                        assignee: { accountId: 'other', name: 'Other' },
+                        comments: [comment('7', 'Eva', '2026-11-30T09:00:00Z')],
+                    }),
+                ],
+                pullRequests: [
+                    pr(20, {
+                        reviewers: [
+                            { login: 'anna', name: 'Anna', state: 'approved', at: '2026-11-30T12:00:00Z' },
+                            { login: 'bob', name: '', state: 'changesRequested', at: '2026-11-30T13:00:00Z' },
+                            { login: 'cas', name: 'Cas', state: 'requested', at: null },
+                            { login: 'dirk', name: 'Dirk', state: 'approved', at: '2026-11-20T12:00:00Z' },
+                        ],
+                    }),
+                ],
+            }),
+        );
+        assert.deepEqual(
+            standup.news.map(i => i.text),
+            [
+                'Anna approved shop-admin#20 PR 20',
+                'bob asked for changes on shop-admin#20 PR 20',
+                'Anna and Bob commented on CAM-1 Title CAM-1',
+                'Dirk mentioned you on CAM-2 Title CAM-2',
+            ],
+        );
+        assert.ok(!standup.text.includes('Anna'));
     });
 });

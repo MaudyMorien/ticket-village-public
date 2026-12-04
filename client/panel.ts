@@ -571,6 +571,7 @@ export function standupPanel(standup: Standup | null, error: string | null, time
             ${
                 standup
                     ? `<p class="muted">Since ${esc(since)}.</p>
+            ${standup.news.length ? standupSection('In the paper', standup.news) : ''}
             ${standupSection('Yesterday', standup.yesterday)}
             ${standupSection('Today', standup.today)}
             ${standupSection('Blockers', standup.blockers)}
@@ -583,6 +584,7 @@ export function standupPanel(standup: Standup | null, error: string | null, time
                 ${standup ? button('copy-standup', 'Copy for the team chat', true) : ''}
                 ${button('refresh-standup', 'Refresh')}
             </div>
+            ${standup?.news.length ? '<p class="hint">What is in the paper is for you: it stays out of the copy for the team chat.</p>' : ''}
             ${time ? '' : '<p class="hint">Set STANDUP_TIME in .env (such as 09:30) and the bell rings a quarter before it.</p>'}
         </div>`;
 }

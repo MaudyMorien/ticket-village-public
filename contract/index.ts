@@ -444,6 +444,8 @@ export interface StandupItem {
 export interface Standup {
     /** The start of the previous workday, as an ISO date; on Monday that is Friday. */
     since: string;
+    /** In the paper: reviews of your pull requests and Jira comments to you since then; not in `text` (ADR 0037). */
+    news: StandupItem[];
     yesterday: StandupItem[];
     today: StandupItem[];
     blockers: StandupItem[];

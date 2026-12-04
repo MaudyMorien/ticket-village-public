@@ -397,6 +397,13 @@ export function towerRinging(now = new Date()): boolean {
     return now.getHours() * 60 + now.getMinutes() >= h * 60 + m - BELL_BEFORE;
 }
 
+/** The hour the paper is delivered on a workday; it lies at the tower until you open the stand-up. */
+const PAPER_FROM = 6;
+export function paperWaiting(now = new Date()): boolean {
+    if (now.getDay() === 0 || now.getDay() === 6 || now.getHours() < PAPER_FROM) return false;
+    return prefs.get<string | null>('standupOpened', null) !== today(now);
+}
+
 /** Remembers that you opened today's stand-up, so the bell stops. */
 export const standupOpened = (now = new Date()): void => prefs.set('standupOpened', today(now));
 
