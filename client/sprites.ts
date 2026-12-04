@@ -2909,3 +2909,74 @@ export function newspaper(c: Ctx, x: number, y: number): void {
     R(c, x + 4.5, y + 1.5, 1.5, 0.5, '#7a7468');
     R(c, x + 3, y, 1, 3.5, '#c2412b');
 }
+
+/** The colours of the party: flags, lanterns, confetti and fireworks. */
+export const PARTY_COLOURS = ['#e0412b', '#f0c040', '#3d86c6', '#4b9a46', '#c060c0', '#f08a30'];
+
+/** A pole for the bunting, standing at (x, y) with its foot there, 22 pixels high. */
+export function partyPole(c: Ctx, x: number, y: number): void {
+    R(c, x - 1, y, 4, 1, 'rgba(0,0,0,.2)');
+    R(c, x, y - 22, 2, 22, '#8a5a3b');
+    R(c, x, y - 22, 0.5, 22, '#b07a50');
+    R(c, x - 0.5, y - 23, 3, 1.5, '#f0c040');
+}
+
+/**
+ * Bunting hanging from (x0, y0) to (x1, y1), sagging in the middle: little flags in turn, and a paper lantern
+ * every fourth, which goes into `lights` so it glows at night.
+ */
+export function bunting(c: Ctx, x0: number, y0: number, x1: number, y1: number, L: Lights, sway = 0): void {
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.max(2, Math.round(len));
+    const sag = Math.min(14, len / 8);
+    const at = (u: number): [number, number] => [
+        x0 + (x1 - x0) * u,
+        y0 + (y1 - y0) * u + sag * 4 * u * (1 - u) + sway * Math.sin(u * Math.PI),
+    ];
+    for (let i = 0; i <= steps; i++) {
+        const [x, y] = at(i / steps);
+        R(c, x, y, 1, 0.5, '#5a4a3a');
+    }
+    const flags = Math.floor(len / 6);
+    for (let i = 1; i < flags; i++) {
+        const [x, y] = at(i / flags);
+        if (i % 4 === 0) {
+            // A round paper lantern on a short string.
+            R(c, x, y, 0.5, 1.5, '#5a4a3a');
+            R(c, x - 1.5, y + 1.5, 3.5, 4, '#d8402c');
+            R(c, x - 1, y + 1.5, 2.5, 4, '#f05a3c');
+            R(c, x - 0.5, y + 2, 1, 2, '#ffb070');
+            R(c, x - 1, y + 1, 2.5, 0.5, '#2a2233');
+            R(c, x - 1, y + 5.5, 2.5, 0.5, '#2a2233');
+            L?.push([x - 1.5, y + 1.5, 3.5, 4, '#ffb050']);
+            continue;
+        }
+        const col = PARTY_COLOURS[i % PARTY_COLOURS.length] ?? '#e0412b';
+        R(c, x - 1.5, y + 0.5, 3, 1, col);
+        R(c, x - 1, y + 1.5, 2, 1, col);
+        R(c, x - 0.5, y + 2.5, 1, 1, col);
+        R(c, x - 1.5, y + 0.5, 1, 1, 'rgba(255,255,255,.3)');
+    }
+}
+
+/** Confetti left on the ground after the party: `count` bits scattered over the area, the same ones each time. */
+export function confetti(c: Ctx, x: number, y: number, w: number, h: number, count: number): void {
+    const rnd = mulberry32(2024);
+    for (let i = 0; i < 90; i++) {
+        const cx = x + rnd() * w;
+        const cy = y + rnd() * h;
+        const col = PARTY_COLOURS[Math.floor(rnd() * PARTY_COLOURS.length)] ?? '#f0c040';
+        const flat = rnd() < 0.5;
+        if (i >= count) continue;
+        R(c, cx, cy, flat ? 1 : 0.5, flat ? 0.5 : 1, col);
+    }
+}
+
+/** A broom held by someone sweeping at (x, y), the hands; `swish` from -1 to 1 moves the bristles to and fro. */
+export function broom(c: Ctx, x: number, y: number, swish: number): void {
+    const foot = x + 5 + swish * 2;
+    for (let i = 0; i <= 8; i++) R(c, x + ((foot - x) * i) / 8, y + i, 1, 1, '#a07040');
+    R(c, foot - 2, y + 8, 5, 2, '#d8b860');
+    R(c, foot - 2, y + 9.5, 5, 0.5, '#b09040');
+    R(c, foot - 2.5, y + 10, 1, 0.5, 'rgba(200,190,170,.6)');
+}

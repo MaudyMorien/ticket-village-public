@@ -6,6 +6,7 @@ import * as M from './map.js';
 import { context2d } from './map.js';
 import { PART_OF_DAY_HOUR, type Season, SEASONS, seasonOf, type Sky, skyAt, skyByClock } from './clock.js';
 import * as S from './sprites.js';
+import { festivity, type Festivity } from './festivity.js';
 import { liveSigns, type LiveSigns } from './live.js';
 import {
     allPrs,
@@ -274,6 +275,77 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         S.bird(sctx, Math.round(bird.x), Math.round(bird.y) - lift, pose, bird.facing);
     }
 
+    // The square on the sprint's last day and the morning after (ADR 0038): asked once a second, like the bell.
+    let fest: { at: number; value: Festivity } = { at: 0, value: null };
+    const festive = (): Festivity => {
+        if (Date.now() - fest.at > 1000) fest = { at: Date.now(), value: festivity(st.world?.sprint ?? null, new Date()) };
+        return fest.value;
+    };
+    /** The square in map pixels, or null when the map has none. */
+    const squareRect = (): { x: number; y: number; w: number; h: number } | null =>
+        M.SQUARE ? { x: M.SQUARE.vx * T, y: M.SQUARE.vy * T, w: M.SQUARE.w * T, h: M.SQUARE.h * T } : null;
+    // Fireworks: rockets go up from the square and burst into sparks that fall and fade.
+    const rockets: { x: number; y: number; vy: number; burstY: number; col: string }[] = [];
+    let sparks: { x: number; y: number; vx: number; vy: number; life: number; col: string }[] = [];
+    let nextRocket = 1;
+    const SPARK_LIFE = 1.4;
+    function updateFireworks(dt: number): void {
+        const sq = squareRect();
+        if (sq && !reduceMotion && festive()?.kind === 'party') {
+            nextRocket -= dt;
+            if (nextRocket <= 0) {
+                nextRocket = 0.8 + srnd() * 2;
+                rockets.push({
+                    x: sq.x + 30 + srnd() * (sq.w - 60),
+                    y: sq.y + sq.h - 16,
+                    vy: -95 - srnd() * 35,
+                    burstY: sq.y - 20 - srnd() * 60,
+                    col: S.PARTY_COLOURS[Math.floor(srnd() * S.PARTY_COLOURS.length)] ?? '#f0c040',
+                });
+            }
+        }
+        for (let i = rockets.length - 1; i >= 0; i--) {
+            const r = rockets[i];
+            if (!r) continue;
+            r.y += r.vy * dt;
+            if (r.y > r.burstY) continue;
+            rockets.splice(i, 1);
+            const n = 22;
+            for (let k = 0; k < n; k++) {
+                const a = (k / n) * Math.PI * 2 + srnd() * 0.2;
+                const v = 22 + srnd() * 16;
+                sparks.push({
+                    x: r.x,
+                    y: r.y,
+                    vx: Math.cos(a) * v,
+                    vy: Math.sin(a) * v,
+                    life: SPARK_LIFE,
+                    col: k % 5 === 0 ? '#fff4c0' : r.col,
+                });
+            }
+        }
+        for (const p of sparks) {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 28 * dt;
+            p.vx *= 1 - dt;
+            p.life -= dt;
+        }
+        sparks = sparks.filter(p => p.life > 0);
+    }
+    function drawFireworks(night: number): void {
+        for (const r of rockets) {
+            R(mainCtx, r.x, r.y, 1, 2, '#ffe9a0');
+            R(mainCtx, r.x, r.y + 2, 1, 2, 'rgba(255,200,120,.4)');
+        }
+        for (const p of sparks) {
+            mainCtx.globalAlpha = Math.min(1, p.life / (SPARK_LIFE * 0.5));
+            if (night > 0.3) R(mainCtx, p.x - 1, p.y - 1, 3, 3, 'rgba(255,230,170,.18)');
+            R(mainCtx, p.x, p.y, 1, 1, p.col);
+        }
+        mainCtx.globalAlpha = 1;
+    }
+
     /** The sprite layer onto the map with a drop shadow and an outline of one map pixel. */
     function composite(): void {
         onScreen(silctx);
@@ -322,6 +394,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             }
         }
         updateBird(dt, t);
+        updateFireworks(dt);
         const fall = FALL[season];
         if (fall.count)
             for (const f of flakes.slice(0, fall.count)) {
@@ -382,6 +455,11 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         mainCtx.fillRect(0, 0, PW, PH);
         onMap(mainCtx, cam);
         mainCtx.drawImage(bg.canvas, 0, 0, bg.canvas.width / M.BG_SCALE, bg.canvas.height / M.BG_SCALE);
+        const party = festive();
+        const sq = squareRect();
+        // The morning after: confetti on the cobbles, less of it as the sweeping goes on.
+        if (party?.kind === 'cleanup' && sq)
+            S.confetti(mainCtx, sq.x + 4, sq.y + 4, sq.w - 8, sq.h - 8, Math.round(90 * (1 - party.swept)));
         onScreen(sctx);
         sctx.clearRect(0, 0, PW, PH);
         onMap(sctx, cam);
@@ -453,6 +531,19 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 S.clockTower(sctx, lay.tower.hx, lay.tower.hy, new Date(), bell(), t, lights);
                 // This morning's paper on the step, until you read the stand-up (ADR 0037).
                 if (ringing.paper) S.newspaper(sctx, lay.tower.hx + 21, lay.tower.hy + 60);
+            }
+            if (party?.kind === 'party' && sq) {
+                S.partyPole(sctx, sq.x + 6, sq.y + 14);
+                S.partyPole(sctx, sq.x + sq.w - 8, sq.y + 14);
+            }
+            if (party?.kind === 'cleanup' && sq) {
+                // Someone sweeps the left half of the square, to and fro.
+                const span = sq.w / 2 - 50;
+                const along = reduceMotion ? 0.5 : (Math.sin(t * 0.25) + 1) / 2;
+                const x = sq.x + 24 + along * span;
+                const y = sq.y + sq.h - 30;
+                S.person(sctx, x, y, '#5a8ac0', '#3a3346', { step: reduceMotion ? 0 : Math.floor(t * 3) % 2 });
+                S.broom(sctx, x + 3, y + 7, reduceMotion ? 0 : Math.sin(t * 5));
             }
             for (const b of lay.booths) {
                 if (!seen(b.hx, b.hy)) continue;
@@ -573,6 +664,13 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         drawBird(t);
         composite();
         onMap(mainCtx, cam);
+        if (party?.kind === 'party' && sq && lay?.tower) {
+            // Bunting from the poles in the top corners to the clock tower.
+            const sway = reduceMotion ? 0 : Math.sin(t * 1.3) * 0.8;
+            const { hx, hy } = lay.tower;
+            S.bunting(mainCtx, sq.x + 7, sq.y - 8, hx + 5, hy + 22, lights, sway);
+            S.bunting(mainCtx, hx + 27, hy + 22, sq.x + sq.w - 7, sq.y - 8, lights, sway);
+        }
 
         const sel = selected();
         if (st.hover && st.hover !== sel) bracket(rectOf(st.hover), 'rgba(255,255,255,.85)', 0);
@@ -615,6 +713,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             mainCtx.globalAlpha = 1;
         }
         onMap(mainCtx, cam);
+        drawFireworks(night);
         for (const pr of allPrs()) {
             if (pr.draft || !['hungry', 'sick', 'restless', 'chatty'].includes(pr.mood)) continue;
             S.bubble(mainCtx, pr.cx + 3, pr.cy - 13 + (reduceMotion ? 0 : Math.round(Math.sin(t * 3 + pr.ph))), pr.mood);
