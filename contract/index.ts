@@ -43,6 +43,14 @@ export interface Issue {
     mail: Letter[];
     /** It has the deploy label: its pull request may be merged (ADR 0033). */
     deploy?: boolean;
+    /** Who tests it, from the stakeholder field (JIRA_STAKEHOLDER_FIELD); null when there is none. */
+    stakeholder?: string | null;
+    /** Your issue in Testing: when you said the tester was asked (ISO date), null while that still has to happen (ADR 0036). */
+    testerAskedAt?: string | null;
+    /** The tester was asked three workdays ago or more and it is still in Testing: time for a poke (ADR 0036). */
+    pokeTester?: boolean;
+    /** Weeds after workdays without a change in Jira: 1 grass, 2 nettles, 3 ivy; never in Staging or Done (ADR 0036). */
+    overgrown?: 1 | 2 | 3;
 }
 
 export interface PullRequest {

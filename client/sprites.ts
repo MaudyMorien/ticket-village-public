@@ -511,7 +511,8 @@ function beetle(c: Ctx, x: number, y: number, t: number): void {
     if (Math.floor(t * 12) % 2) R(c, bx, by - 1, 2, 1, 'rgba(255,255,255,.85)');
 }
 
-export function drawBuilding(c: Ctx, x: number, y: number, type: IssueType, stage: Stage, t: number, L: Lights): void {
+/** `tester`: in Testing, whether the tester walks in front of it; not while it still has to be asked (ADR 0036). */
+export function drawBuilding(c: Ctx, x: number, y: number, type: IssueType, stage: Stage, t: number, L: Lights, tester = true): void {
     if (stage === 'todo') {
         plot(c, x, y, type);
         return;
@@ -533,7 +534,7 @@ export function drawBuilding(c: Ctx, x: number, y: number, type: IssueType, stag
                 R(c, x + dx - 1, y + dy, 3, 1, '#ffffff');
             }
         });
-    } else if (stage === 'acc') {
+    } else if (stage === 'acc' && tester) {
         person(c, x + 24 + Math.sin(t * 0.8) * 15, y + 36, '#3c5fa8', '#2a3550', { clip: true, step: Math.floor(t * 4) % 2 });
     } else if (stage === 'staging') {
         // Wrapped up like a present, waiting to be handed over in the next release.
@@ -2677,4 +2678,97 @@ export function generator(c: Ctx, x: number, y: number, look: GeneratorLook, t: 
             R(c, wx + Math.cos(k * 1.7) * (5 + p * 5), wy - 3 - p * 6 + Math.sin(k * 2.3) * 2, 1, 1, p < 0.5 ? '#fff3a0' : '#f0a030');
         }
     }
+}
+
+/**
+ * Weeds around a house that has not changed in a while (ADR 0036): tufts of grass along the front, then
+ * nettles among them, then ivy climbing both walls. The seed keeps each house's weeds in their place.
+ */
+export function weeds(c: Ctx, x: number, y: number, level: 1 | 2 | 3, seed: number): void {
+    const rnd = mulberry32(seed);
+    const base = y + 46;
+    // Tall grass gone to seed, paler than the lawn so it shows, with a dandelion here and there.
+    const tufts = level === 1 ? 5 : 8;
+    for (let i = 0; i < tufts; i++) {
+        const tx = Math.round(x + 3 + rnd() * 40);
+        const ty = Math.round(base - 1 + rnd() * 3);
+        R(c, tx, ty - 5, 1, 5, '#8fa63a');
+        R(c, tx - 1, ty - 3, 1, 3, '#b8cc5a');
+        R(c, tx + 1, ty - 4, 1, 4, '#b8cc5a');
+        R(c, tx + 2, ty - 2, 1, 2, '#8fa63a');
+        R(c, tx, ty - 6, 1, 1, '#d9c98a');
+        if (i % 3 === 0) {
+            R(c, tx + 3, ty - 3, 1, 3, '#5f8a2a');
+            R(c, tx + 2, ty - 5, 3, 2, '#f0c838');
+            R(c, tx + 3, ty - 5, 1, 1, '#d89a20');
+        }
+    }
+    if (level >= 2) {
+        // Nettles: taller stalks with jagged dark leaves, against the wall and beside the door.
+        for (const nx of [x + 6 + Math.round(rnd() * 4), x + 33 + Math.round(rnd() * 6), x + 15 + Math.round(rnd() * 3)]) {
+            R(c, nx + 1, base - 9, 1, 9, '#3d6b2a');
+            for (const ly of [base - 8, base - 5, base - 2]) {
+                R(c, nx - 1, ly, 2, 2, '#2f5a22');
+                R(c, nx + 2, ly - 1, 2, 2, '#2f5a22');
+                R(c, nx - 1, ly, 1, 1, '#4f8a38');
+                R(c, nx + 3, ly - 1, 1, 1, '#4f8a38');
+            }
+        }
+    }
+    if (level === 3) {
+        // Ivy: a vine up each wall with leaves on both sides, the left one higher.
+        for (const [vx, top] of [
+            [x + 8, y + 18],
+            [x + 39, y + 26],
+        ] as const) {
+            for (let vy = base - 1; vy > top; vy -= 1) R(c, vx + Math.round(Math.sin(vy * 0.7)), vy, 1, 1, '#3d6b2a');
+            for (let vy = base - 3; vy > top; vy -= 3) {
+                const side = Math.round(vy / 3) % 2 ? -2 : 2;
+                R(c, vx + side, vy, 2, 2, '#2f6b2a');
+                R(c, vx + side + (side > 0 ? 1 : 0), vy, 1, 1, '#58a04a');
+            }
+        }
+    }
+}
+
+/**
+ * A little sign by the door of your house in Testing while the tester still has to be asked (ADR 0036): a board
+ * with a clipboard and a question mark that nods now and then.
+ */
+export function askTesterSign(c: Ctx, x: number, y: number, t: number): void {
+    const nod = Math.floor(t * 1.2) % 4 === 0 ? 1 : 0;
+    R(c, x + 4, y + 6, 1, 8, '#7a5434');
+    R(c, x - 0.5, y - 0.5 + nod, 10, 8, '#2a2233');
+    R(c, x, y + nod, 9, 7, '#f4efe2');
+    // A clipboard on the left, a red question mark on the right.
+    R(c, x + 1, y + 1 + nod, 3, 5, '#d9b27a');
+    R(c, x + 1.5, y + 2 + nod, 2, 0.5, '#ffffff');
+    R(c, x + 1.5, y + 3 + nod, 2, 0.5, '#ffffff');
+    R(c, x + 2, y + 0.5 + nod, 1, 1, '#8a6040');
+    R(c, x + 5, y + 1 + nod, 3, 1, '#d23b2b');
+    R(c, x + 7, y + 2 + nod, 1, 1, '#d23b2b');
+    R(c, x + 6, y + 3 + nod, 1, 1, '#d23b2b');
+    R(c, x + 6, y + 5 + nod, 1, 1, '#d23b2b');
+}
+
+/** Little z's rising and fading beside a head: someone dozing off, such as a tester that needs a poke (ADR 0036). */
+export function snooze(c: Ctx, x: number, y: number, t: number): void {
+    for (let i = 0; i < 3; i++) {
+        const f = (t * 0.5 + i / 3) % 1;
+        const zx = Math.round(x + f * 5);
+        const zy = Math.round(y - f * 9);
+        const size = i === 2 ? 3 : 2;
+        c.globalAlpha = 1 - f * 0.8;
+        R(c, zx, zy, size, 0.75, '#2a2233');
+        R(c, zx + size - 1, zy + 0.75, 1, size - 1.5, '#2a2233');
+        R(c, zx, zy + size - 0.75, size, 0.75, '#2a2233');
+        c.globalAlpha = 1;
+    }
+}
+
+/** The tester you asked, dozing at the door with the clipboard down: it has been a while, give them a poke. */
+export function dozingTester(c: Ctx, x: number, y: number, t: number): void {
+    person(c, x, y, '#3c5fa8', '#2a3550', {});
+    R(c, x - 3, y + 9, 3, 2, '#d9b27a');
+    snooze(c, x + 4, y - 2, t);
 }

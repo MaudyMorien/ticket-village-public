@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mayDeploy, workItemType } from './work-item.js';
+import { mayDeploy, stakeholderName, workItemType } from './work-item.js';
 
 describe('workItemType', () => {
     it('recognises bugs and spikes', () => {
@@ -25,5 +25,16 @@ describe('mayDeploy', () => {
         assert.equal(mayDeploy([]), false);
         assert.equal(mayDeploy(undefined), false);
         assert.equal(mayDeploy(['deployed', 'no-deploy']), false);
+    });
+});
+
+describe('stakeholderName', () => {
+    it('reads plain text, a user, an option or a list of those', () => {
+        assert.equal(stakeholderName(' Lotte Hansman '), 'Lotte Hansman');
+        assert.equal(stakeholderName({ displayName: 'Sara V' }), 'Sara V');
+        assert.equal(stakeholderName([{ value: 'KCC' }, 'Bas']), 'KCC, Bas');
+    });
+    it('is null when the field is empty or holds something else', () => {
+        for (const empty of [null, undefined, '', '  ', [], 42, {}]) assert.equal(stakeholderName(empty), null);
     });
 });

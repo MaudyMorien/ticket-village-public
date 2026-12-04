@@ -136,6 +136,7 @@ flowchart TB
 | Helpers    | `OpenInDesktopApp`                                                          | "Switch to the Claude app"                                 |
 | Projects   | `ListProjects`                                                              | `GetVillage`, and the helpers (through `ProjectDirectory`) |
 | Work       | `ListMyStatusMoves`                                                         | `GetStandup`                                               |
+| Work       | `AskTester`                                                                 | "<name> is testing" in a house in Testing                  |
 | Acceptance | `ReadAcceptance`                                                            | `GetVillage`                                               |
 | Hosting    | `CheckSites`, `CheckServers`, `PowerServer`                                 | `GetVillage`, in the background                            |
 | Library    | `ListShelves`, `ReadBook`                                                   | opening the library and a book                             |
@@ -168,6 +169,10 @@ A task for a pull request goes the same way, to the helper that has that pull re
 ### Where a pull request lives
 
 Each pull request animal is in one place, decided by `placeOf` in the Village domain ([ADR 0024](adr/0024-pull-requests-live-one-life.md), [ADR 0029](adr/0029-pets-at-home-farm-for-reviews.md)): yours at their house, open (each in front of its own kennel, inside it with a heart when approved) or merged since the start of the active sprint (grazing, [ADR 0028](adr/0028-a-merged-pr-stays-at-its-house.md)); other people's in the shelter, each in a kennel, while they wait for your review or you asked for changes; leaving the shelter for a day once you approved. The page sends yours without a house on the map to the farm, as farm animals. The sprint comes from the work item source (`Sprint.period`, read from Jira's sprint field); without one, every merged PR that was fetched stays. The walk out of the shelter, with the helper that adopted the PR on a lead, is played by the page.
+
+### Weeds and the tester
+
+A house grows weeds by the workdays since its issue last changed in Jira, never in Staging or Done (`work/domain/overgrowth.ts`). With `JIRA_STAKEHOLDER_FIELD` set the village knows who tests an issue; whether you asked them is your own mark, kept in `state/testers-asked.json` by `AskTester` and dropped when the issue leaves Testing; three workdays after an ask or a poke the village suggests a poke (`timeToPoke`). The village does not write it to Jira ([ADR 0036](adr/0036-weeds-and-asking-the-tester.md)).
 
 ### The mailbox
 
@@ -221,9 +226,9 @@ The village runs on the host, not in docker, because it drives tmux, the `claude
 src/
   shared-kernel/          IssueKey, ProjectId, Clock
   work/
-    domain/               WorkItem, Comment, Stage, StagePolicy, StatusMove
-    application/          ListSprintWorkItems, ListMyStatusMoves, WorkItemSource (port)
-    infrastructure/       JiraWorkItemSource, NotConnectedWorkItemSource
+    domain/               WorkItem, Comment, Stage, StagePolicy, StatusMove, Overgrowth
+    application/          ListSprintWorkItems, ListMyStatusMoves, AskTester, WorkItemSource and TesterAskStore (ports)
+    infrastructure/       JiraWorkItemSource, NotConnectedWorkItemSource, FileTesterAskStore
   review/
     domain/               PullRequest, Health, HealthPolicy
     application/          ListPullRequests, PullRequestSource (port)

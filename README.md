@@ -4,9 +4,9 @@ A cozy pixel village on top of Jira, GitHub and your Claude Code sessions.
 
 ![The whole village with sample data: your village, your private village and colleagues' villages, the shelter, the village square and the farm in the middle row, the epic district below and the acc island across the sea](docs/screenshot.png)
 
-- **Houses** are the Jira issues in your open sprint. The building shows the type (story house, bug with a leaky roof, spike tent), the build stage follows the lanes of your sprint board: To do, In progress, Review, Testing, Staging (wrapped like a present, waiting for the release) and Done.
+- **Houses** are the Jira issues in your open sprint. The building shows the type (story house, bug with a leaky roof, spike tent), the build stage follows the lanes of your sprint board: To do, In progress, Review, Testing, Staging (wrapped like a present, waiting for the release) and Done. A house that has not changed in Jira for a while grows **weeds**: tall grass after 3 workdays, nettles after 5, ivy up the walls after 10 (never in Staging or Done). In Testing a tester walks in front of your house once you asked them; until then a sign with a question mark stands by the door, and the house's details have a button "<name> is testing", with the name from Jira's stakeholder field (`JIRA_STAKEHOLDER_FIELD`). Three workdays later, still in Testing, the tester dozes off by the door: time for a poke ("Poked" in the details starts the count again). The bar above the map counts the testers to ask and to poke.
 
-  ![Houses in their build stage with helpers at the door, pets with their mood in a bubble, mailboxes and reviewers at the door with their verdict](docs/readme/houses.png)
+  ![Houses in their build stage with helpers at the door, pets with their mood in a bubble, mailboxes, reviewers at the door with their verdict, weeds around a quiet house and a sign where the tester still has to be asked](docs/readme/houses.png)
 
 - **Villages** are people. Yours comes first, then your private village, one per colleague with their open work (Staging and Done stay out), and **Up for grabs** for issues without an owner. A village is as many streets of six houses deep as it needs, so all its houses fit (up to eight streets); your private village starts with one street and grows with your projects. The map grows with the team; its second row holds the shelter, the village square and the farm, and what is left of the last row grows into woods. Below the villages lies the **epic district**: every epic with a story in the village is a flat with a floor per story, built from the bottom up as they get done. A **moving van** waits at a house whose issue has the `deploy` label, until its pull request is merged.
 
@@ -95,7 +95,7 @@ The village can run in the background: a LaunchAgent on macOS (`~/Library/Launch
 
 Create an API token at https://id.atlassian.com/manage-profile/security/api-tokens and put it in `.env` with your Jira site and e-mail address. `.env` is git-ignored.
 
-By default "your issues" are the ones assigned to you in an open sprint, the same set as your sprint board. Change `JIRA_JQL` to taste, or limit the sprint to some projects with `JIRA_PROJECTS`. Status names are matched to board lanes with `JIRA_REVIEW_STATUSES`, `JIRA_ACC_STATUSES` (Testing), `JIRA_STAGING_STATUSES` and `JIRA_DONE_STATUSES`; see `.env.example`.
+By default "your issues" are the ones assigned to you in an open sprint, the same set as your sprint board. Change `JIRA_JQL` to taste, or limit the sprint to some projects with `JIRA_PROJECTS`. Status names are matched to board lanes with `JIRA_REVIEW_STATUSES`, `JIRA_ACC_STATUSES` (Testing), `JIRA_STAGING_STATUSES` and `JIRA_DONE_STATUSES`; see `.env.example`. Point `JIRA_STAKEHOLDER_FIELD` at the field that says who tests an issue (a "Stakeholders" field, say `customfield_10044`) to see who to ask; whether you asked is kept in `state/testers-asked.json`, not in Jira.
 
 ### GitHub
 

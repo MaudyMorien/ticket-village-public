@@ -27,6 +27,7 @@ const book = {
 };
 const terminal: RuntimeTerminal = { id: 't1', key: null, project: null, title: 'Helper', alive: true, createdAt: 0 };
 const sent: unknown[] = [];
+const testers: [string, boolean][] = [];
 const written: [string, string][] = [];
 
 const helpers: HelperUseCases & TerminalUseCases = {
@@ -92,6 +93,8 @@ before(async () => {
         villageRoutes(
             { execute: async ({ fresh }) => ({ generatedAt: fresh ? 2 : 1 }) as World },
             { execute: async () => ({ text: 'Yesterday' }) as Standup },
+            { execute: (key, asked) => void testers.push([key, asked]) },
+            guard,
         ),
         helperRoutes(helpers, guard),
         libraryRoutes({
@@ -151,6 +154,17 @@ describe('HTTP interface', () => {
         assert.deepEqual(logged, [
             'Server of mtg-oracle: restarting Expensive Paper.',
             'Server of other: not restarted or started (404): That project has no server.',
+        ]);
+    });
+
+    it('marks the tester of an issue as asked, or not, only from the village', async () => {
+        assert.equal((await post('/api/issues/cam-7/tester', { asked: true })).status, 200);
+        assert.equal((await post('/api/issues/CAM-7/tester', {})).status, 200);
+        assert.equal((await post('/api/issues/nope/tester', { asked: true })).status, 400);
+        assert.equal((await post('/api/issues/CAM-7/tester', { asked: true }, 'http://evil.test')).status, 403);
+        assert.deepEqual(testers, [
+            ['CAM-7', true],
+            ['CAM-7', false],
         ]);
     });
 

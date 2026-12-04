@@ -28,6 +28,8 @@ import { CERT_WARN_DAYS } from '../../hosting/domain/site.js';
 import { type ServerCheck, UNCHECKED_SERVER } from '../../hosting/application/check-servers.js';
 import { IDLE_DAYS, IDLE_LIMIT, memoryCounts } from '../../hosting/domain/server.js';
 import type { DecorationStore } from './decoration-store.js';
+import type { TesterAskStore } from '../../work/application/tester-asks.js';
+import { overgrowth, timeToPoke } from '../../work/domain/overgrowth.js';
 import { lettersFor } from './mail.js';
 
 /** The use cases of the other contexts the village is made of. */
@@ -43,6 +45,8 @@ export interface VillageSources {
     environments?: { latest(urls: string[]): Record<string, EnvCheck> };
     /** Where your merged pull requests are remembered; without one, only the recent ones show. */
     decorations?: DecorationStore;
+    /** Which of your issues in Testing you asked a tester for (ADR 0036). */
+    testerAsks?: TesterAskStore;
     /** How your private projects' live sites are doing; checked in the background, so it never waits. */
     sites?: { latest(targets: SiteTarget[]): Record<string, SiteCheck> };
     /** Your servers in the cloud; missing when no cloud is set up. Read in the background. */
@@ -134,7 +138,7 @@ export class GetVillage {
                 ? { ok: true, error: null, configured: true, site: sprint.sprint.site, me: sprint.sprint.me }
                 : { ok: false, error: sprint.error, configured: sprint.site !== null, site: sprint.site, me: null },
             github: { ok: github.ok, error: github.error, configured: github.configured },
-            issues: sprint.ok ? sprint.sprint.items.map(item => this.house(item, sprint.sprint.me.accountId, now)) : [],
+            issues: sprint.ok ? this.houses(sprint.sprint.items, sprint.sprint.me.accountId, now) : [],
             prs: github.pullRequests.flatMap(pr => this.animal(pr, projects, now, sprintStart) ?? []),
             projects: projects.map(project => this.building(project, sites, servers)),
             decorations: sprint.ok ? this.decorations(sprint.sprint.items, sprint.sprint.me.accountId, sprint.sprint.site) : [],
@@ -148,9 +152,18 @@ export class GetVillage {
         };
     }
 
+    /** The work items as houses; asks for testers that no longer matter are forgotten on the way. */
+    private houses(items: WorkItem[], myAccountId: string, now: number): Issue[] {
+        const testing = new Set(items.filter(i => i.assignee?.accountId === myAccountId && i.stage === 'acc').map(i => i.key));
+        this.sources.testerAsks?.keepOnly(testing);
+        const asked = this.sources.testerAsks?.all() ?? {};
+        return items.map(item => this.house(item, myAccountId, now, testing.has(item.key) ? (asked[item.key] ?? null) : undefined));
+    }
+
     /** A work item as a house of yours or of a colleague. */
-    private house(item: WorkItem, myAccountId: string, now: number): Issue {
+    private house(item: WorkItem, myAccountId: string, now: number, testerAskedAt?: string | null): Issue {
         const yours = item.assignee?.accountId === myAccountId;
+        const weeds = overgrowth(item.stage, item.updatedAt, new Date(now));
         return {
             key: item.key,
             title: item.title,
@@ -163,6 +176,10 @@ export class GetVillage {
             updated: item.updatedAt,
             mail: lettersFor(item.comments, myAccountId, yours, now),
             ...(item.mayDeploy ? { deploy: true } : {}),
+            ...(item.stakeholder ? { stakeholder: item.stakeholder } : {}),
+            ...(testerAskedAt !== undefined && this.sources.testerAsks ? { testerAskedAt } : {}),
+            ...(testerAskedAt && timeToPoke(testerAskedAt, new Date(now)) ? { pokeTester: true } : {}),
+            ...(weeds ? { overgrown: weeds } : {}),
         };
     }
 

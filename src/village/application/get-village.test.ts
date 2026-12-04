@@ -115,6 +115,51 @@ function village(
 }
 
 describe('GetVillage', () => {
+    it('lets weeds grow on quiet houses, and asks who tests your issues in Testing (ADR 0036)', async () => {
+        const asks: Record<string, string> = {
+            'CAM-1': '2026-12-01T09:00:00.000Z',
+            'CAM-5': '2026-11-25T09:00:00.000Z',
+            'CAM-9': '2026-11-01T09:00:00.000Z',
+        };
+        const items: WorkItem[] = [
+            { ...item('CAM-1', 'a1'), stage: 'acc', stakeholder: 'Tess Ter' },
+            { ...item('CAM-2', 'a1'), stage: 'acc', updatedAt: '2026-11-10T10:00:00Z' },
+            { ...item('CAM-3', 'b2'), stage: 'acc' },
+            { ...item('CAM-4', 'a1'), stage: 'staging', updatedAt: '2026-10-01T10:00:00Z' },
+            { ...item('CAM-5', 'a1'), stage: 'acc' },
+        ];
+        const getVillage = new GetVillage(
+            {
+                sprint: { execute: async () => ({ ...sprint, sprint: { ...(sprint.ok ? sprint.sprint : ({} as never)), items } }) },
+                pullRequests: { execute: async () => prs },
+                projects: { execute: () => [] },
+                testerAsks: {
+                    all: () => ({ ...asks }),
+                    set: () => {},
+                    keepOnly: keys => {
+                        for (const key of Object.keys(asks)) if (!keys.has(key)) delete asks[key];
+                    },
+                },
+            },
+            { repos: [], standupTime: null },
+            { now: () => NOW },
+        );
+        const world = await getVillage.execute();
+        const view = Object.fromEntries(
+            world.issues.map(i => [i.key, [i.stakeholder ?? null, i.testerAskedAt, i.overgrown ?? 0, i.pokeTester ?? false]]),
+        );
+        assert.deepEqual(view, {
+            'CAM-1': ['Tess Ter', '2026-12-01T09:00:00.000Z', 0, false],
+            'CAM-2': [null, null, 3, false],
+            'CAM-3': [null, undefined, 0, false],
+            'CAM-4': [null, undefined, 0, false],
+            // Asked on Wednesday a week ago: four workdays without news, time for a poke.
+            'CAM-5': [null, '2026-11-25T09:00:00.000Z', 0, true],
+        });
+        // CAM-9 left Testing: a next round needs a new ask.
+        assert.deepEqual(Object.keys(asks), ['CAM-1', 'CAM-5']);
+    });
+
     it('makes houses of work items: yours, a colleague’s or up for grabs', async () => {
         const world = await village().getVillage.execute();
         assert.deepEqual(

@@ -96,6 +96,35 @@ export function drawLegend(): void {
             grass(x, 64, 54);
             S.drawBuilding(x, 8, 3, 'story', key, 0.6, null);
         });
+    // Testing: whether its tester was asked; weeds after workdays without a change in Jira (ADR 0036).
+    // Close up, like the animals: the figure is what tells them apart.
+    const TESTERS: [string, (x: CanvasRenderingContext2D) => void][] = [
+        ['Tester to ask', x => S.askTesterSign(x, 11, 9, 0.6)],
+        ['Tester asked', x => S.person(x, 16, 10, '#3c5fa8', '#2a3550', { clip: true })],
+        ['Tester to poke', x => S.dozingTester(x, 13, 12, 0.4)],
+    ];
+    for (const [label, draw] of TESTERS)
+        legendItem(
+            byId('legCare'),
+            label,
+            x => {
+                grass(x, 32, 30, '#93c96a');
+                draw(x);
+            },
+            32,
+            30,
+            'sm',
+        );
+    for (const [label, level] of [
+        ['Quiet 3 workdays', 1],
+        ['Quiet 5 workdays', 2],
+        ['Quiet 10 workdays', 3],
+    ] as const)
+        legendItem(byId('legCare'), label, x => {
+            grass(x, 64, 54);
+            S.drawBuilding(x, 8, 3, 'story', 'review', 0.6, null);
+            S.weeds(x, 8, 3, level, 7);
+        });
     for (const [label, state] of LAMPS)
         legendItem(
             byId('legLamp'),

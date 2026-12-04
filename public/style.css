@@ -820,6 +820,12 @@ button.stat {
 .box.deploy {
     border-left: 4px solid #4b9a46;
 }
+.box.tester {
+    border-left: 4px solid #3c5fa8;
+}
+.box.tester.ask {
+    border-left-color: #d23b2b;
+}
 .box {
     border: 1px solid var(--line);
     border-radius: 6px;

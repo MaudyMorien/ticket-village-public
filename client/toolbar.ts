@@ -130,6 +130,18 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
         // Your houses with the deploy label: their pull request may be merged (ADR 0033).
         const ready = lay.moving.filter(h => h.owner === 'me');
         if (ready.length) chip(`<b>${ready.length}</b> ready to merge`, '#4b9a46', () => deps.focus(ready[0]!), 'wait');
+        // Your houses in Testing whose tester still has to be asked (ADR 0036).
+        const ask = lay.houses.filter(h => h.testerAskedAt === null);
+        if (ask.length)
+            chip(`<b>${ask.length}</b> ${ask.length === 1 ? 'tester' : 'testers'} to ask`, '#d23b2b', () => deps.focus(ask[0]!), 'wait');
+        const poke = lay.houses.filter(h => h.pokeTester);
+        if (poke.length)
+            chip(
+                `<b>${poke.length}</b> ${poke.length === 1 ? 'tester' : 'testers'} to poke`,
+                '#3c5fa8',
+                () => deps.focus(poke[0]!),
+                'wait',
+            );
         const waiting = [...st.helpers.values()].filter(h => h.session.state === 'waiting');
         if (waiting.length)
             chip(

@@ -89,6 +89,8 @@ interface TaskRequest {
 /** What the details need from the page: a wake-up wants the generator read more often. */
 export interface DetailsDeps {
     generatorBusy(): void;
+    /** Something changed in Jira terms: read the world again. */
+    worldChanged(): void;
 }
 
 export function createDetails(dock: Dock, deps: DetailsDeps): Details {
@@ -323,8 +325,27 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         }
     }
 
+    /** You asked the tester, or take it back: shown at once, saved on the server (ADR 0036). */
+    async function askTester(b: HTMLButtonElement, house: House, asked: boolean): Promise<void> {
+        b.disabled = true;
+        try {
+            await api.askTester(house.key, asked);
+            const at = asked ? new Date().toISOString() : null;
+            house.testerAskedAt = at;
+            house.pokeTester = false;
+            const issue = st.world?.issues.find(i => i.key === house.key);
+            if (issue) Object.assign(issue, { testerAskedAt: at, pokeTester: false });
+            changed();
+            deps.worldChanged();
+        } catch (err) {
+            b.disabled = false;
+            toast(`Could not save it: ${(err as Error).message}`, 'error');
+        }
+    }
+
     function issueAction(b: HTMLButtonElement, house: House): void {
         const act = b.dataset.act;
+        if (act === 'tester-asked') void askTester(b, house, b.dataset.asked === '1');
         if (act === 'copy-key') copy(house.key, house.key);
         if (act === 'copy-prompt')
             copy(fill(st.tasks?.issue[0]?.prompt || HELPER_PROMPT(house.key), { key: house.key, title: house.title }), 'Helper prompt');

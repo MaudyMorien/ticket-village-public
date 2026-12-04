@@ -19,7 +19,7 @@ const SESSIONS_EVERY = 4 * 1000;
 let view: Viewport | null = null;
 const renderer = createRenderer(byId<HTMLCanvasElement>('cv'), () => view?.camera() ?? null);
 const dock = createDock({ toast, onChange: changed });
-const details = createDetails(dock, { generatorBusy: () => void refreshGenerator() });
+const details = createDetails(dock, { generatorBusy: () => void refreshGenerator(), worldChanged: () => void refreshWorld(true) });
 const viewport = createViewport(renderer.canvas, { open: details.open, redraw: renderer.redraw, modalOpen: details.isOpen });
 view = viewport;
 const labels = createLabels({ open: details.open, dragged: viewport.dragged });

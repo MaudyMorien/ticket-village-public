@@ -53,6 +53,8 @@ import { systemClock } from '../shared-kernel/clock.js';
 import { GetStandup } from '../village/application/get-standup.js';
 import { GetVillage } from '../village/application/get-village.js';
 import { FileDecorationStore } from '../village/infrastructure/file-decoration-store.js';
+import { AskTester } from '../work/application/tester-asks.js';
+import { FileTesterAskStore } from '../work/infrastructure/file-tester-ask-store.js';
 import { ListMyStatusMoves } from '../work/application/list-my-status-moves.js';
 import { ListSprintWorkItems } from '../work/application/list-sprint-work-items.js';
 import { StagePolicy } from '../work/domain/stage-policy.js';
@@ -66,7 +68,7 @@ export function compose(cfg: Config) {
     const clock = systemClock;
 
     // Work
-    const { site, email, token, jql, projects: jiraProjects, sprintField } = cfg.jira;
+    const { site, email, token, jql, projects: jiraProjects, sprintField, stakeholderField } = cfg.jira;
     const stages = new StagePolicy({
         review: cfg.jira.reviewWords,
         acc: cfg.jira.accWords,
@@ -75,7 +77,7 @@ export function compose(cfg: Config) {
     });
     const workItems =
         site && email && token
-            ? new JiraWorkItemSource({ site, email, token, jql, projects: jiraProjects, sprintField }, stages)
+            ? new JiraWorkItemSource({ site, email, token, jql, projects: jiraProjects, sprintField, stakeholderField }, stages)
             : new NotConnectedWorkItemSource();
 
     // Projects: read again on every use, so a change in projects.json shows without a restart.
@@ -111,12 +113,15 @@ export function compose(cfg: Config) {
     const powerServer =
         cloud && servers ? new PowerServer(cloud, servers, id => projects.execute().find(p => p.id === id)?.site?.server ?? null) : null;
 
+    const testerAsks = new FileTesterAskStore(STATE_DIR);
+    const askTester = new AskTester(testerAsks, clock);
     const village = new GetVillage(
         {
             sprint,
             pullRequests,
             projects,
             decorations: new FileDecorationStore(STATE_DIR),
+            testerAsks,
             sites,
             ...(servers ? { servers } : {}),
             ...(acceptance && environments && vpn ? { acceptance, environments, vpn } : {}),
@@ -193,7 +198,7 @@ export function compose(cfg: Config) {
     // HTTP
     const guard = originGuard([`http://localhost:${cfg.port}`, `http://127.0.0.1:${cfg.port}`]);
     const handle = router([
-        villageRoutes(village, standup),
+        villageRoutes(village, standup, askTester, guard),
         libraryRoutes({ listShelves: new ListShelves(books), readBook: new ReadBook(books) }),
         helperRoutes(helpers, guard),
         generatorRoutes(generator, guard),

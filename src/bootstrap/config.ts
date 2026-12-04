@@ -20,6 +20,8 @@ export interface Config {
         projects: string[];
         /** The Jira field that holds an issue's sprints; empty for the Jira Cloud default. */
         sprintField: string;
+        /** The Jira field that says who tests an issue; empty when there is none. */
+        stakeholderField: string;
         reviewWords: string[];
         accWords: string[];
         stagingWords: string[];
@@ -144,6 +146,7 @@ export function config(env: NodeJS.ProcessEnv = process.env): Config {
             jql: env.JIRA_JQL || DEFAULT_JQL,
             projects: list(env.JIRA_PROJECTS || '').map(key => key.toUpperCase()),
             sprintField: (env.JIRA_SPRINT_FIELD || '').trim(),
+            stakeholderField: (env.JIRA_STAKEHOLDER_FIELD || '').trim(),
             reviewWords: list(env.JIRA_REVIEW_STATUSES || 'review,beoordel'),
             accWords: list(env.JIRA_ACC_STATUSES || 'acc,accept,test'),
             stagingWords: list(env.JIRA_STAGING_STATUSES || 'staging'),

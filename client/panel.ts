@@ -292,6 +292,8 @@ export function issuePanel(it: House, ctx: IssueContext): string {
         <div class="p-body">
             <h2>${esc(it.title)}</h2>
             ${deployBox(it, ctx.prs)}
+            ${testerBox(it)}
+            ${weedsBox(it)}
             <dl class="meta">
                 <dt>Epic</dt><dd>${it.epic ? `${esc(it.epic.name)} <span class="muted">${esc(it.epic.key)}</span>` : '<span class="muted">none</span>'}</dd>
                 <dt>Resident</dt><dd>${person ? avatar(person) : 'Nobody yet, plot for sale'}</dd>
@@ -628,6 +630,30 @@ function deployBox(it: House, prs: Animal[]): string {
     return `<div class="box deploy"><p><b>Deploy:</b> the pull request may be merged; the moving van waits at the door.</p>${
         links ? `<div class="actions">${links}</div>` : '<p class="muted">No pull request of it is in the village.</p>'
     }</div>`;
+}
+
+/** Your issue in Testing: whether its tester was asked, with the button to say so (ADR 0036). */
+function testerBox(it: House): string {
+    if (it.testerAskedAt === undefined) return '';
+    const who = it.stakeholder ? esc(it.stakeholder) : null;
+    if (it.testerAskedAt && it.pokeTester)
+        return `<div class="box tester ask"><p><b>Testing:</b> ${who ?? 'the tester'} was asked ${esc(ago(Date.parse(it.testerAskedAt)))} and it is still in Testing: time for a poke?</p>
+            <div class="actions">${button('tester-asked', 'Poked', true, ' data-asked="1"')}${button('tester-asked', 'Not asked after all', false, ' data-asked="0"')}</div></div>`;
+    if (it.testerAskedAt)
+        return `<div class="box tester"><p><b>Testing:</b> ${who ?? 'the tester'} is testing, asked ${esc(ago(Date.parse(it.testerAskedAt)))}.</p>
+            <div class="actions">${button('tester-asked', 'Not asked after all', false, ' data-asked="0"')}</div></div>`;
+    return `<div class="box tester ask"><p><b>Testing:</b> ${who ? `${who} has` : 'nobody has'} not been asked to test yet.${
+        who ? '' : ' <span class="muted">No stakeholder in Jira.</span>'
+    }</p>
+        <div class="actions">${button('tester-asked', who ? `${who} is testing` : 'The tester is testing', true, ' data-asked="1"')}</div></div>`;
+}
+
+/** Why there are weeds around the house (ADR 0036). */
+function weedsBox(it: House): string {
+    if (!it.overgrown) return '';
+    const what = ['', 'Grass grows', 'Nettles grow', 'Ivy climbs the walls'][it.overgrown];
+    const since = ['', '3', '5', '10'][it.overgrown];
+    return `<p class="hint">${what}: nothing changed in Jira for ${since} workdays or more (updated ${esc(ago(Date.parse(it.updated)))}).</p>`;
 }
 
 /** An epic's flat (ADR 0032): its stories from the top floor down, who has each and where it stands. */

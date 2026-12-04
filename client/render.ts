@@ -328,7 +328,11 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 .filter(it => seen(it.hx, it.hy))
                 .sort((a, b) => a.hy - b.hy)
                 .forEach(it => {
-                    S.drawBuilding(sctx, it.hx, it.hy, it.type, it.status, t, lights);
+                    S.drawBuilding(sctx, it.hx, it.hy, it.type, it.status, t, lights, it.testerAskedAt !== null && !it.pokeTester);
+                    // Weeds on a house that has not changed in a while; a sign while its tester is not asked yet (ADR 0036).
+                    if (it.overgrown) S.weeds(sctx, it.hx, it.hy, it.overgrown, Number(it.key.split('-').pop()) || 1);
+                    if (it.testerAskedAt === null) S.askTesterSign(sctx, it.hx + 9, it.hy + 34, t);
+                    if (it.pokeTester) S.dozingTester(sctx, it.hx + 14, it.hy + 36, t);
                     if (it.owner) S.lamp(sctx, it.hx + 49, it.hy + 10, lay.people[it.owner].color, lampState(it), t, lights);
                     else S.forSale(sctx, it.hx, it.hy);
                     // Your mailbox always stands; someone else's only when a letter there mentions you.
@@ -462,6 +466,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             if (!seen(v.hx, v.hy)) continue;
             S.person(sctx, v.hx, v.hy - 9, v.color, '#3a3346', { step: Math.floor(t * 1.5 + v.hx) % 2 });
         }
+
         for (const helper of st.helpers.values()) {
             if (!seen(helper.x, helper.y)) continue;
             const walking = helper.path.length > 0;

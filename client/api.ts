@@ -46,6 +46,7 @@ export const api = {
     powerServer: (project: string): Promise<PowerServerResponse> => post(`/api/projects/${encodeURIComponent(project)}/server/power`),
     wake: (name: string | null = null): Promise<GeneratorStatus> => post('/api/generator/wake', { name } satisfies WakeRequest),
     sendTask: (task: SendTaskRequest): Promise<SendTaskResponse> => post('/api/tasks/send', task),
+    askTester: (key: string, asked: boolean): Promise<OkResponse> => post(`/api/issues/${encodeURIComponent(key)}/tester`, { asked }),
     linkSession: (id: string, link: LinkSessionRequest): Promise<OkResponse> => post(`/api/sessions/${encodeURIComponent(id)}/link`, link),
 
     /** Also resolves when the app did not open: the answer then carries the command to run yourself. */

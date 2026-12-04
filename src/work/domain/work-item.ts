@@ -42,6 +42,8 @@ export interface WorkItem {
     comments: Comment[];
     /** It has the deploy label: its pull request may be merged (ADR 0033). */
     mayDeploy?: boolean;
+    /** Who tests it, from the stakeholder field when one is set (JIRA_STAKEHOLDER_FIELD). */
+    stakeholder?: string;
 }
 
 /** The Jira label that says a work item's pull request may be merged. */
@@ -50,6 +52,23 @@ export const DEPLOY_LABEL = 'deploy';
 /** Whether the labels say the pull request may be merged: the deploy label, in any case. */
 export function mayDeploy(labels: readonly string[] = []): boolean {
     return labels.some(label => label.trim().toLowerCase() === DEPLOY_LABEL);
+}
+
+/**
+ * The name in a stakeholder field: plain text, a user, an option, or a list of those. Null when it is empty
+ * or holds something else.
+ */
+export function stakeholderName(value: unknown): string | null {
+    const one = (v: unknown): string => {
+        if (typeof v === 'string') return v.trim();
+        if (v && typeof v === 'object') {
+            const o = v as { displayName?: unknown; value?: unknown; name?: unknown };
+            for (const name of [o.displayName, o.value, o.name]) if (typeof name === 'string' && name.trim()) return name.trim();
+        }
+        return '';
+    };
+    const names = (Array.isArray(value) ? value.map(one) : [one(value)]).filter(Boolean);
+    return names.length ? names.join(', ') : null;
 }
 
 /** Bugs and spikes get their own kind of house; everything else is a story. */

@@ -1,6 +1,6 @@
 import { findIssueKey, type IssueKey } from '../../shared-kernel/issue-key.js';
 import { type BoardStatus, StagePolicy } from '../domain/stage-policy.js';
-import { type Comment, type Epic, mayDeploy, type WorkItem, workItemType } from '../domain/work-item.js';
+import { type Comment, type Epic, mayDeploy, stakeholderName, type WorkItem, workItemType } from '../domain/work-item.js';
 import type { Sprint, SprintPeriod, WorkItemSource } from '../application/work-item-source.js';
 import type { StatusMove } from '../domain/status-move.js';
 
@@ -13,6 +13,8 @@ export interface JiraSettings {
     projects: string[];
     /** The field that holds an issue's sprints; customfield_10020 on Jira Cloud. */
     sprintField?: string;
+    /** The field that says who tests an issue, such as a "Stakeholders" field; none when empty. */
+    stakeholderField?: string;
 }
 
 type Fetch = typeof globalThis.fetch;
@@ -104,7 +106,7 @@ export class JiraWorkItemSource implements WorkItemSource {
         return {
             site: this.site,
             me: { accountId: me.accountId, name: me.displayName },
-            items: issues.flatMap(issue => toWorkItem(issue, this.policy) ?? []),
+            items: issues.flatMap(issue => toWorkItem(issue, this.policy, this.settings.stakeholderField) ?? []),
             period: activeSprintOf(issues, this.sprintField),
         };
     }
@@ -154,7 +156,7 @@ export class JiraWorkItemSource implements WorkItemSource {
         do {
             const page = await this.call<JiraSearchPage>('/rest/api/3/search/jql', {
                 jql,
-                fields: [...FIELDS, this.sprintField],
+                fields: [...FIELDS, this.sprintField, ...(this.settings.stakeholderField ? [this.settings.stakeholderField] : [])],
                 maxResults: PAGE_SIZE,
                 ...(nextPageToken ? { nextPageToken } : {}),
             });
@@ -211,12 +213,13 @@ function epicOf(parent: JiraIssue['fields']['parent']): Epic | null {
 }
 
 /** Translates a Jira issue to a work item; null for the odd issue without a usable key. */
-export function toWorkItem(issue: JiraIssue, policy: StagePolicy): WorkItem | null {
+export function toWorkItem(issue: JiraIssue, policy: StagePolicy, stakeholderField?: string): WorkItem | null {
     const key: IssueKey | null = findIssueKey(issue.key);
     if (!key) {
         return null;
     }
     const f = issue.fields;
+    const stakeholder = stakeholderField ? stakeholderName(f[stakeholderField]) : null;
     return {
         key,
         title: f.summary,
@@ -229,6 +232,7 @@ export function toWorkItem(issue: JiraIssue, policy: StagePolicy): WorkItem | nu
         ...(f.statuscategorychangedate ? { categoryChangedAt: f.statuscategorychangedate } : {}),
         comments: (f.comment?.comments ?? []).map(toComment),
         ...(mayDeploy(f.labels) ? { mayDeploy: true } : {}),
+        ...(stakeholder ? { stakeholder } : {}),
     };
 }
 
