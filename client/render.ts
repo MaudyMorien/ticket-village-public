@@ -45,7 +45,7 @@ const species = (pr: Animal): S.Species => (pr.place === 'house' && !pr.house ? 
 const inKennel = (pr: Animal): boolean => pr.place === 'house' && !!pr.house && pr.mood === 'asleep' && !pr.draft;
 const prId = (pr: Animal): string => `${pr.repo}#${pr.num}`;
 
-// An animal you approved walks out of the shelter once, with the helper that held its lead; after that it is gone.
+// An animal you approved walks out of the shelter once, with the helper that held its lead or else its author; after that it is gone.
 const LEAVE_SPEED = 22;
 const gone = new Set(prefs.get<string[]>('leftShelter', []));
 const leavingSince = new Map<string, number>();
@@ -440,16 +440,17 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 S.animal(sctx, species(pr), pose.x, pose.y, { ...pose, wag: Math.floor(t * 6 + pr.ph) % 2, sick: pr.mood === 'sick' });
                 S.moodFx(sctx, pr.mood, pose.x, pose.y, t);
                 if (pr.place === 'leaving') {
-                    // The helper that prepared the review walks it out on its lead; you approved alone: it goes alone.
+                    // The helper that prepared the review walks it out on its lead; when you approved alone, its
+                    // author comes to fetch it, in their own colour.
                     const helped = [...st.sessions, ...st.history].some(
                         s => s.pr && `${s.pr.repo}#${s.pr.num}`.toLowerCase() === prId(pr).toLowerCase(),
                     );
-                    if (helped) {
-                        // Behind the animal, whichever way it walks.
-                        const hx = pose.flip ? pose.x + 16 : pose.x - 12;
-                        S.person(sctx, hx, pose.y - 7, '#e07a3c', '#f3d35c', { step: Math.floor(t * 6) % 2 });
-                        S.lead(sctx, hx + 5, pose.y - 2, pose.x + (pose.flip ? 2 : 12), pose.y + 5);
-                    }
+                    const author = lay.people[pr.author];
+                    const [shirt, hair] = helped ? ['#e07a3c', '#f3d35c'] : [author?.color ?? '#5a6f8f', '#3a3346'];
+                    // Behind the animal, whichever way it walks.
+                    const hx = pose.flip ? pose.x + 16 : pose.x - 12;
+                    S.person(sctx, hx, pose.y - 7, shirt, hair, { step: Math.floor(t * 6) % 2 });
+                    S.lead(sctx, hx + 5, pose.y - 2, pose.x + (pose.flip ? 2 : 12), pose.y + 5);
                 }
                 if (pr.house && pr.idleDays >= 3 && pr.mood !== 'asleep' && pr.mood !== 'merged')
                     S.cobweb(sctx, pr.house.hx + 54, pr.house.hy + 19);
