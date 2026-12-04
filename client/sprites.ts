@@ -2980,3 +2980,48 @@ export function broom(c: Ctx, x: number, y: number, swish: number): void {
     R(c, foot - 2, y + 9.5, 5, 0.5, '#b09040');
     R(c, foot - 2.5, y + 10, 1, 0.5, 'rgba(200,190,170,.6)');
 }
+
+/**
+ * A food bowl on the ground, 7 by 3 pixels from (x, y): full, half, empty, or empty with flies buzzing over it
+ * (ADR 0039). `t` moves the flies.
+ */
+export function foodBowl(c: Ctx, x: number, y: number, hunger: 0 | 1 | 2 | 3, t = 0): void {
+    R(c, x, y + 3, 7, 0.5, 'rgba(0,0,0,.2)');
+    const kibble = (dots: [number, number][]): void => {
+        for (const [dx, dy] of dots) R(c, x + dx, y + dy, 1, 1, '#9a6a34');
+        R(c, x + dots[0]![0], y + dots[0]![1], 0.5, 0.5, '#c8925a');
+    };
+    // A heap of kibble above the rim when full, a few bits when half; empty shows the dark inside.
+    R(c, x, y, 7, 1, '#e8584a');
+    R(c, x + 1, y, 5, 1, hunger >= 2 ? '#4a2020' : '#7a4e22');
+    if (hunger === 0)
+        kibble([
+            [2, -1.5],
+            [3, -2],
+            [4, -1.5],
+            [1.5, -0.5],
+            [2.5, -0.5],
+            [3.5, -1],
+            [4.5, -0.5],
+        ]);
+    if (hunger === 1)
+        kibble([
+            [2, -0.5],
+            [4, -0.5],
+        ]);
+    R(c, x + 0.5, y + 1, 6, 1.5, '#c2412b');
+    R(c, x + 1, y + 2.5, 5, 0.5, '#8a2a20');
+    R(c, x + 1, y + 1, 1.5, 0.5, 'rgba(255,255,255,.35)');
+    if (hunger === 3) {
+        for (const [ph, r] of [
+            [0, 3.5],
+            [2.1, 2.5],
+        ] as const) {
+            const fx = Math.round(x + 3 + Math.cos(t * 4 + ph) * r);
+            const fy = Math.round(y - 4 + Math.sin(t * 6 + ph) * 1.5);
+            R(c, fx, fy, 1, 1, '#2a2233');
+            R(c, fx - 0.5, fy - 1, 1, 0.5, 'rgba(230,240,255,.9)');
+            R(c, fx + 0.5, fy - 1, 1, 0.5, 'rgba(230,240,255,.9)');
+        }
+    }
+}

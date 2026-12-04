@@ -75,6 +75,8 @@ export interface PullRequest {
     myReview: { state: 'approved' | 'changesRequested' | 'commented' | 'requested'; at: string | null } | null;
     place: PrPlace;
     mood: Mood;
+    /** Hungry for a review: how empty its bowl is by the workdays without a change, 0 full to 3 with flies (ADR 0039). */
+    hunger?: 0 | 1 | 2 | 3;
     /** The private project whose repository it is in; it then lives at that project instead of at an issue. */
     project: string | null;
     /** Who reviews it: for your own pull requests. */

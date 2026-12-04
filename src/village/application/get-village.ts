@@ -29,6 +29,7 @@ import { type ServerCheck, UNCHECKED_SERVER } from '../../hosting/application/ch
 import { IDLE_DAYS, IDLE_LIMIT, memoryCounts } from '../../hosting/domain/server.js';
 import type { DecorationStore } from './decoration-store.js';
 import type { TesterAskStore } from '../../work/application/tester-asks.js';
+import { hungerOf } from '../../review/domain/hunger.js';
 import { overgrowth, timeToPoke } from '../../work/domain/overgrowth.js';
 import { lettersFor } from './mail.js';
 
@@ -269,6 +270,8 @@ export class GetVillage {
     private animal(pr: PullRequest, projects: Project[], now: number, sprintStart: number | null): PullRequestView | null {
         const place = placeOf(pr, sprintStart, now);
         if (!place) return null;
+        // One you reviewed without approving waits for its author: it talks, not hungry for you.
+        const mood: Mood = pr.relation === 'reviewedByMe' ? 'chatty' : MOOD[pr.health];
         const repo = this.settings.repos.find(r => r.repo === pr.repo);
         const project = projects.find(p => p.repo?.toLowerCase() === pr.repo.toLowerCase()) ?? null;
         return {
@@ -284,8 +287,8 @@ export class GetVillage {
             idleDays: pr.updatedAt ? Math.floor((now - Date.parse(pr.updatedAt)) / DAY) : 0,
             ...(pr.author ? { author: `gh:${pr.author.login}`, authorName: pr.author.name } : { author: 'me' }),
             place,
-            // One you reviewed without approving waits for its author: it talks, not hungry for you.
-            mood: pr.relation === 'reviewedByMe' ? 'chatty' : MOOD[pr.health],
+            mood,
+            ...(mood === 'hungry' && !pr.draft ? { hunger: hungerOf(pr.updatedAt, new Date(now)) } : {}),
             mergedAt: pr.mergedAt,
             openedAt: pr.createdAt,
             myReview: pr.myReview,

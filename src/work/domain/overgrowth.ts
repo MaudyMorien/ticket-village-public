@@ -1,4 +1,7 @@
+import { workdaysBetween } from '../../shared-kernel/workdays.js';
 import type { Stage } from './stage-policy.js';
+
+export { workdaysBetween };
 
 /** How overgrown a house is: 0 tidy, 1 grass, 2 nettles, 3 ivy up the wall (ADR 0036). */
 export type Overgrowth = 0 | 1 | 2 | 3;
@@ -8,17 +11,6 @@ export const OVERGROWN_AFTER: readonly [number, number, number] = [3, 5, 10];
 
 /** Staging waits for the release and Done is done: no weeds there, whatever the date. */
 const GROWS: ReadonlySet<Stage> = new Set<Stage>(['todo', 'progress', 'review', 'acc']);
-
-/** Whole workdays (Monday to Friday) from one moment to another, in local time; 0 when `to` comes first. */
-export function workdaysBetween(from: Date, to: Date): number {
-    const day = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    let count = 0;
-    for (let d = day(from); d < day(to); d.setDate(d.getDate() + 1)) {
-        const weekday = d.getDay();
-        if (weekday !== 0 && weekday !== 6) count++;
-    }
-    return count;
-}
 
 /** Workdays after asking (or poking) a tester before the village suggests another poke. */
 export const POKE_AFTER = 3;

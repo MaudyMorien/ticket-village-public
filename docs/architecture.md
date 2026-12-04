@@ -172,7 +172,7 @@ Each pull request animal is in one place, decided by `placeOf` in the Village do
 
 ### Weeds and the tester
 
-A house grows weeds by the workdays since its issue last changed in Jira, never in Staging or Done (`work/domain/overgrowth.ts`). With `JIRA_STAKEHOLDER_FIELD` set the village knows who tests an issue; whether you asked them is your own mark, kept in `state/testers-asked.json` by `AskTester` and dropped when the issue leaves Testing; three workdays after an ask or a poke the village suggests a poke (`timeToPoke`). The village does not write it to Jira ([ADR 0036](adr/0036-weeds-and-asking-the-tester.md)).
+A house grows weeds by the workdays since its issue last changed in Jira, never in Staging or Done (`work/domain/overgrowth.ts`). With `JIRA_STAKEHOLDER_FIELD` set the village knows who tests an issue; whether you asked them is your own mark, kept in `state/testers-asked.json` by `AskTester` and dropped when the issue leaves Testing; three workdays after an ask or a poke the village suggests a poke (`timeToPoke`). The village does not write it to Jira ([ADR 0036](adr/0036-weeds-and-asking-the-tester.md)). In the same way a pull request waiting for review gets a food bowl that empties by the workdays since it last changed on GitHub (`review/domain/hunger.ts`, [ADR 0039](adr/0039-an-emptying-food-bowl-for-pull-requests-waiting-for-review.md)); counting workdays lives in `shared-kernel/workdays.ts`.
 
 ### The mailbox
 

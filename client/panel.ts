@@ -203,6 +203,7 @@ function prCard(pr: Animal, ctx: PanelContext): string {
         <p class="prtitle">${esc(pr.title)}</p>
         ${reviewerList(pr)}
         ${pr.idleDays >= 3 && pr.mood !== 'asleep' ? `<p class="hint">Untouched for ${pr.idleDays} days.</p>` : ''}
+        ${pr.hunger && pr.hunger >= 2 ? `<p class="hint">${pr.author === 'me' ? 'Its bowl is empty: time to poke the reviewers.' : 'Its bowl is empty: it has waited for your review for days.'}</p>` : ''}
         <div class="actions">
             ${pr.draft ? '' : prTask(pr, pr.mood, ctx.tasks)}
             ${link(pr.url, 'Open PR')}

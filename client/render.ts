@@ -617,6 +617,12 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 pr.cx = pose.x;
                 pr.cy = pose.y;
                 if (!seen(pose.x, pose.y)) continue;
+                // Waiting for a review: its food bowl, emptier by the workdays (ADR 0039). In front of its nose at
+                // its house, where it stands still; below its spot elsewhere, where it wanders.
+                if (pr.hunger !== undefined && pr.place !== 'leaving') {
+                    const [bx, by] = pr.house ? [pr.bx - 8, pr.by + 7] : [pr.bx + 4, pr.by + 12];
+                    S.foodBowl(sctx, bx, by, pr.hunger, reduceMotion ? 0 : t + pr.ph);
+                }
                 S.animal(sctx, species(pr), pose.x, pose.y, { ...pose, wag: Math.floor(t * 6 + pr.ph) % 2, sick: pr.mood === 'sick' });
                 S.moodFx(sctx, pr.mood, pose.x, pose.y, t);
                 if (pr.place === 'leaving') {

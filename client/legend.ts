@@ -96,6 +96,13 @@ const ANIMALS: [string, S.Species, Mood | null][] = [
     ['Merged: grazes at its house', 'dog', 'merged'],
 ];
 
+const BOWLS: [string, 0 | 1 | 2 | 3][] = [
+    ['Bowl full: review asked today', 0],
+    ['Half empty: a workday', 1],
+    ['Empty: 3 workdays, poke', 2],
+    ['Flies: 5 workdays', 3],
+];
+
 /** The signs beside a private project's building for its live site, each drawn on its own. */
 const LIVE: [string, (x: Ctx) => void][] = [
     ['Deploy went live', x => S.deployFlag(x, 12, 3, 'live', 0.4)],
@@ -280,6 +287,20 @@ function paint(): void {
                 S.animal(x, species, 9, 16, { graze: mood === 'merged', sick: mood === 'sick' });
                 S.moodFx(x, mood, 9, 16, 0.4);
                 if (mood === 'hungry' || mood === 'sick' || mood === 'restless' || mood === 'chatty') S.bubble(x, 12, 3, mood);
+            },
+            32,
+            30,
+            'sm',
+        );
+    // The food bowl of an animal waiting for a review, emptier by the workdays (ADR 0039).
+    for (const [label, hunger] of BOWLS)
+        legendItem(
+            byId('legPr'),
+            label,
+            x => {
+                grass(x, 32, 30, 'meadow');
+                S.animal(x, 'dog', 13, 13, { flip: true });
+                S.foodBowl(x, 5, 20, hunger, 0.6);
             },
             32,
             30,
