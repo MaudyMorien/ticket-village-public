@@ -1533,7 +1533,7 @@ export function library(c: Ctx, x: number, y: number, L: Lights): void {
  * A moving van at the door (ADR 0033): the issue has the deploy label, so its pull request may be merged.
  * 34 by 20 pixels from (x, y), the cab to the right, the back open with boxes, and a puff from the exhaust.
  */
-export function movingVan(c: Ctx, x: number, y: number, t: number, L: Lights): void {
+export function movingVan(c: Ctx, x: number, y: number, t: number, L: Lights, driving = false): void {
     R(c, x + 1, y + 18, 33, 2, 'rgba(0,0,0,.22)');
     // The cargo box: white with a green band and a box on it.
     R(c, x, y + 1, 22, 15, '#4a3f35');
@@ -1543,12 +1543,18 @@ export function movingVan(c: Ctx, x: number, y: number, t: number, L: Lights): v
     R(c, x + 9, y + 3, 5, 4, '#c49a62');
     R(c, x + 9, y + 4.5, 5, 0.5, '#8a6a3e');
     R(c, x + 11.25, y + 3, 0.5, 1.5, '#8a6a3e');
-    // The open back: boxes stacked inside, one on the ramp.
-    R(c, x - 1, y + 1, 1.5, 15, '#cfc5b2');
-    R(c, x - 6, y + 13, 6, 3, '#9aa3a8');
-    R(c, x - 6, y + 13, 6, 0.5, '#c4ccd0');
-    R(c, x - 5, y + 9, 4, 4, '#c49a62');
-    R(c, x - 5, y + 10.5, 4, 0.5, '#8a6a3e');
+    if (driving) {
+        // Loaded and closed: the back doors shut.
+        R(c, x - 0.5, y + 1, 1.5, 15, '#d8d0be');
+        R(c, x - 0.5, y + 8, 1.5, 1, '#8a8070');
+    } else {
+        // The open back: boxes stacked inside, one on the ramp.
+        R(c, x - 1, y + 1, 1.5, 15, '#cfc5b2');
+        R(c, x - 6, y + 13, 6, 3, '#9aa3a8');
+        R(c, x - 6, y + 13, 6, 0.5, '#c4ccd0');
+        R(c, x - 5, y + 9, 4, 4, '#c49a62');
+        R(c, x - 5, y + 10.5, 4, 0.5, '#8a6a3e');
+    }
     // The cab, with its window and a light.
     R(c, x + 22, y + 5, 11, 11, '#4a3f35');
     R(c, x + 22.5, y + 5.5, 10, 10, '#3d86c6');
@@ -1557,10 +1563,20 @@ export function movingVan(c: Ctx, x: number, y: number, t: number, L: Lights): v
     R(c, x + 31.5, y + 12, 1.5, 1.5, '#ffd77a');
     if (L) L.push([x + 31.5, y + 12, 1.5, 1.5]);
     R(c, x + 22.5, y + 13, 10, 1, '#2f6a9a');
-    // Wheels.
+    // Wheels; driving, the hubs turn.
+    const spoke = driving ? Math.floor(t * 12) % 2 : 0;
     for (const wx of [4, 26]) {
         R(c, x + wx, y + 15, 5, 5, '#2a2a2a');
         R(c, x + wx + 1.5, y + 16.5, 2, 2, '#9aa3a8');
+        R(c, x + wx + 1.5 + spoke, y + 16.5 + spoke, 1, 1, '#5a6066');
+    }
+    if (driving) {
+        // Exhaust left behind at the back as it pulls away.
+        for (let i = 0; i < 3; i++) {
+            const p = (t * 1.5 + i / 3) % 1;
+            R(c, x - 3 - p * 10, y + 15 - p * 4, 2 + p * 3, 2 + p * 3, `rgba(220,220,220,${(0.6 * (1 - p)).toFixed(2)})`);
+        }
+        return;
     }
     // A puff of exhaust now and then: the engine runs, it is ready to go.
     const puff = (t * 0.8) % 1;

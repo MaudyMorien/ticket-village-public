@@ -304,6 +304,10 @@ describe('layoutWorld', () => {
         assert.equal(movingOut(ready, [pr(1, { key: 'CAM-1', mood: 'hungry' })]), true);
         assert.equal(movingOut(ready, [pr(1, { key: 'CAM-1', mood: 'merged' })]), false);
         assert.equal(movingOut({ ...ready, status: 'staging' }, []), false);
+        // On Staging before the merge: the van waits while its pull request is open.
+        assert.equal(movingOut({ ...ready, status: 'staging' }, [pr(1, { key: 'CAM-1', mood: 'asleep' })]), true);
+        assert.equal(movingOut({ ...ready, status: 'staging' }, [pr(1, { key: 'CAM-1', mood: 'merged' })]), false);
+        assert.equal(movingOut({ ...ready, status: 'done' }, [pr(1, { key: 'CAM-1', mood: 'asleep' })]), false);
         assert.equal(movingOut(issue('CAM-2'), []), false);
         const lay = layoutWorld(world([ready, issue('CAM-2')]));
         assert.deepEqual(

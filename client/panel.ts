@@ -26,6 +26,7 @@ import type {
     DeployRunInfo,
 } from '../contract/index.js';
 import type { Animal, Barn, Booth, Flat, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
+import { movingOut } from './layout.js';
 import { type Crystal, CRYSTAL_STEPS, crystalSize, DECORATION_NAMES, MINERALS, toNextSize } from './decorations.js';
 import { appColor, crystalImage, ENV_COLORS } from './sprites.js';
 import { STAGE_COLOR } from './sprites.js';
@@ -626,8 +627,7 @@ export function barnPanel(barn: Barn, sprint: string | null): string {
 /** The deploy label (ADR 0033): the pull request may be merged, with a way to it; or it is merged and on its way. */
 function deployBox(it: House, prs: Animal[]): string {
     if (!it.deploy) return '';
-    if (it.status === 'staging' || it.status === 'done' || prs.some(pr => pr.mood === 'merged'))
-        return '<div class="box deploy"><p><b>Deploy:</b> merged, the moving van has left.</p></div>';
+    if (!movingOut(it, prs)) return '<div class="box deploy"><p><b>Deploy:</b> merged, the moving van has left.</p></div>';
     const open = prs.filter(pr => pr.mood !== 'merged');
     const links = open.map(pr => link(pr.url, `Open PR #${pr.num}`, true)).join('');
     return `<div class="box deploy"><p><b>Deploy:</b> the pull request may be merged; the moving van waits at the door.</p>${

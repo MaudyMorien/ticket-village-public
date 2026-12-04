@@ -536,11 +536,15 @@ export function layoutWorld(world: World): Layout {
  * already has is skipped while there are unused ones, so the island stays varied.
  */
 /**
- * Whether a moving van waits at a house: it has the deploy label, is not on staging or done yet, and none of its
- * pull requests is merged.
+ * Whether a moving van waits at a house: it has the deploy label and is not done, and its pull request is still
+ * open. An issue can go to Staging before its pull request is merged; with an open pull request in the village the
+ * van waits there too. Without any pull request known for it, Staging counts as merged (ADR 0040).
  */
 export function movingOut(house: Issue, prs: PullRequest[]): boolean {
-    return !!house.deploy && !CLOSED.has(house.status) && !prs.some(pr => pr.key === house.key && pr.mood === 'merged');
+    if (!house.deploy || house.status === 'done') return false;
+    const own = prs.filter(pr => pr.key === house.key);
+    if (own.some(pr => pr.mood === 'merged')) return false;
+    return own.length > 0 || !CLOSED.has(house.status);
 }
 
 /** The epics with at least one story in a house, each with its floors; in order of their key. */

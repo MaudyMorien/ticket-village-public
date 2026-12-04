@@ -1,6 +1,6 @@
 # 0033. The deploy label parks a moving van at the house
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0040](0040-the-moving-van-waits-on-staging-too.md)
 - **Date:** 2026-12-03
 
 ## Context

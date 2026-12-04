@@ -346,6 +346,42 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         mainCtx.globalAlpha = 1;
     }
 
+    // A van that was parked and whose pull request is now merged drives off, once (ADR 0041). The vans are
+    // remembered across reloads, so one that left while the page was closed still drives off when you come back.
+    let parked = new Set(prefs.get<string[]>('vansParked', []));
+    const departing = new Map<string, { x: number; y: number; since: number }>();
+    let vansOf: unknown = null;
+    const DRIVE_OFF = 7;
+    function trackVans(lay: NonNullable<typeof st.lay>, t: number): void {
+        if (vansOf === lay) return;
+        vansOf = lay;
+        const now = new Set(lay.moving.map(house => house.key));
+        for (const key of parked) {
+            if (now.has(key)) continue;
+            const house = lay.houses.find(h => h.key === key);
+            const merged = (st.world?.prs ?? []).some(pr => pr.key === key && pr.mood === 'merged');
+            if (house && merged && !reduceMotion) departing.set(key, { x: house.hx + 10, y: house.hy + 60, since: t });
+        }
+        if (now.size !== parked.size || [...now].some(key => !parked.has(key))) {
+            parked = now;
+            prefs.set('vansParked', [...now]);
+        }
+    }
+    function drawDeparting(t: number): void {
+        for (const [key, van] of departing) {
+            const e = t - van.since;
+            if (e > DRIVE_OFF) {
+                departing.delete(key);
+                continue;
+            }
+            // The engine starts, then it pulls away, faster and faster, and is gone down the street.
+            const go = Math.max(0, e - 1);
+            sctx.globalAlpha = e > DRIVE_OFF - 1.5 ? Math.max(0, (DRIVE_OFF - e) / 1.5) : 1;
+            S.movingVan(sctx, Math.round(van.x + 6 * go * go), van.y, t, null, true);
+            sctx.globalAlpha = 1;
+        }
+    }
+
     /** The sprite layer onto the map with a drop shadow and an outline of one map pixel. */
     function composite(): void {
         onScreen(silctx);
@@ -502,6 +538,8 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 if (!seen(it.hx, it.hy)) continue;
                 S.movingVan(sctx, it.hx + 10, it.hy + 60, t, lights);
             }
+            trackVans(lay, t);
+            drawDeparting(t);
             // The epic district: a flat per epic (ADR 0032).
             for (const f of lay.flats) {
                 if (!seen(f.hx, f.hy - 60)) continue;
