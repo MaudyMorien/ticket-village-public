@@ -8,8 +8,16 @@ import { TREES, type TreeLook } from './seasons.js';
 
 /** The season the sprites are drawn for: snow on the roofs in winter. */
 let season: Season = 'summer';
+const seasonWatchers: ((s: Season) => void)[] = [];
 export const setSeason = (s: Season): void => {
+    if (s === season) return;
     season = s;
+    for (const watch of seasonWatchers) watch(s);
+};
+export const currentSeason = (): Season => season;
+/** Calls back whenever the season changes, so things drawn once (like the legend) can follow it. */
+export const onSeasonChange = (watch: (s: Season) => void): void => {
+    seasonWatchers.push(watch);
 };
 
 type Ctx = CanvasRenderingContext2D;
@@ -2757,11 +2765,12 @@ export function snooze(c: Ctx, x: number, y: number, t: number): void {
         const f = (t * 0.5 + i / 3) % 1;
         const zx = Math.round(x + f * 5);
         const zy = Math.round(y - f * 9);
-        const size = i === 2 ? 3 : 2;
+        // A z on whole pixels: a bar, a diagonal, a bar; the last one a size bigger.
+        const size = i === 2 ? 4 : 3;
         c.globalAlpha = 1 - f * 0.8;
-        R(c, zx, zy, size, 0.75, '#2a2233');
-        R(c, zx + size - 1, zy + 0.75, 1, size - 1.5, '#2a2233');
-        R(c, zx, zy + size - 0.75, size, 0.75, '#2a2233');
+        R(c, zx, zy, size, 1, '#2a2233');
+        for (let d = 1; d < size - 1; d++) R(c, zx + size - 1 - d, zy + d, 1, 1, '#2a2233');
+        R(c, zx, zy + size - 1, size, 1, '#2a2233');
         c.globalAlpha = 1;
     }
 }

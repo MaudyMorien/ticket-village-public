@@ -3,9 +3,38 @@ import type { Mood } from '../contract/index.js';
 import { byId } from './dom.js';
 import { context2d } from './map.js';
 import { BUILDING_NAMES, STAGES } from './panel.js';
+import { GROUND } from './seasons.js';
 import * as S from './sprites.js';
 
 type Ctx = CanvasRenderingContext2D;
+
+/** A legend item blown up in a dialog of its own, pixels kept sharp; a click or Esc closes it. */
+function enlarge(source: HTMLCanvasElement, label: string, group: string): void {
+    let dialog = document.getElementById('legendZoom') as HTMLDialogElement | null;
+    if (!dialog) {
+        dialog = document.createElement('dialog');
+        dialog.id = 'legendZoom';
+        dialog.className = 'legend-zoom';
+        dialog.setAttribute('aria-label', 'Legend item, enlarged');
+        dialog.addEventListener('click', () => dialog?.close());
+        document.body.appendChild(dialog);
+    }
+    const big = document.createElement('canvas');
+    big.width = source.width;
+    big.height = source.height;
+    context2d(big).drawImage(source, 0, 0);
+    // As large as fits: whole steps of the drawing's own pixels, at most about 480 by 360.
+    const scale = Math.max(2, Math.min(8, Math.floor(Math.min(480 / source.width, 360 / source.height))));
+    big.style.width = `${source.width * scale}px`;
+    const title = document.createElement('p');
+    title.className = 'legend-zoom-group';
+    title.textContent = group;
+    const caption = document.createElement('p');
+    caption.className = 'legend-zoom-label';
+    caption.textContent = label;
+    dialog.replaceChildren(title, big, caption);
+    dialog.showModal();
+}
 
 function legendItem(parent: HTMLElement, label: string, drawFn: (x: Ctx) => void, width = 64, height = 54, cls = ''): void {
     const figure = document.createElement('figure');
@@ -18,11 +47,24 @@ function legendItem(parent: HTMLElement, label: string, drawFn: (x: Ctx) => void
     const caption = document.createElement('figcaption');
     caption.textContent = label;
     figure.appendChild(caption);
+    // Click (or Enter) to see it larger.
+    figure.tabIndex = 0;
+    figure.setAttribute('role', 'button');
+    figure.title = 'Click to enlarge';
+    const open = (): void => enlarge(c, label, parent.parentElement?.querySelector('h3')?.textContent ?? '');
+    figure.addEventListener('click', open);
+    figure.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            open();
+        }
+    });
     parent.appendChild(figure);
 }
 
-const grass = (x: Ctx, w: number, h: number, col = '#86bd62'): void => {
-    x.fillStyle = col;
+/** The ground of the village in the current season; `meadow` is the lighter grass of the pens. */
+const grass = (x: Ctx, w: number, h: number, kind: 'village' | 'meadow' = 'village'): void => {
+    x.fillStyle = GROUND[S.currentSeason()][kind];
     x.fillRect(0, 0, w, h);
 };
 
@@ -72,7 +114,16 @@ const LIVE: [string, (x: Ctx) => void][] = [
     ],
 ];
 
+const ROWS = ['legType', 'legStage', 'legCare', 'legLamp', 'legPack', 'legPr', 'legFlat', 'legLive'];
+
+/** Draws the legend in the current season, and again whenever the season changes. */
 export function drawLegend(): void {
+    paint();
+    S.onSeasonChange(paint);
+}
+
+function paint(): void {
+    for (const row of ROWS) byId(row).replaceChildren();
     const types = byId('legType');
     legendItem(types, 'Story: house', x => {
         grass(x, 64, 54);
@@ -108,7 +159,7 @@ export function drawLegend(): void {
             byId('legCare'),
             label,
             x => {
-                grass(x, 32, 30, '#93c96a');
+                grass(x, 32, 30, 'meadow');
                 draw(x);
             },
             32,
@@ -195,7 +246,7 @@ export function drawLegend(): void {
             byId('legLive'),
             label,
             x => {
-                grass(x, 32, 30, '#93c96a');
+                grass(x, 32, 30, 'meadow');
                 drawSign(x);
             },
             32,
@@ -208,7 +259,7 @@ export function drawLegend(): void {
             byId('legPr'),
             'Deploy: may be merged',
             x => {
-                grass(x, 48, 30, '#93c96a');
+                grass(x, 48, 30, 'meadow');
                 S.movingVan(x, 10, 6, 0.3, null);
             },
             48,
@@ -220,7 +271,7 @@ export function drawLegend(): void {
             byId('legPr'),
             label,
             x => {
-                grass(x, 32, 30, '#93c96a');
+                grass(x, 32, 30, 'meadow');
                 if (mood === 'asleep') {
                     S.kennel(x, 9, 14, '#b24e37', c => S.animal(c, species, 6, 17, { lie: true }));
                     S.heart(x, 14, 10, 0.3);

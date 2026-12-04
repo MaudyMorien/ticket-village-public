@@ -528,6 +528,47 @@ button.stat {
 .legend canvas.sm {
     width: 56px;
 }
+.legend figure[role='button'] {
+    cursor: zoom-in;
+    border-radius: 6px;
+}
+.legend figure[role='button']:hover canvas,
+.legend figure[role='button']:focus-visible canvas {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+.legend-zoom {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 20px 12px;
+    background: var(--panel);
+    color: inherit;
+    text-align: center;
+    cursor: zoom-out;
+}
+.legend-zoom::backdrop {
+    background: rgba(12, 16, 28, 0.55);
+}
+.legend-zoom[open] {
+    animation: pop 0.14s ease-out;
+}
+.legend-zoom canvas {
+    display: block;
+    height: auto;
+    image-rendering: pixelated;
+    border-radius: 6px;
+}
+.legend-zoom-group {
+    margin: 0 0 10px;
+    font: 600 13px var(--f-display);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+}
+.legend-zoom-label {
+    margin: 10px 0 0;
+    font-size: 15px;
+}
 .legend canvas.lamp {
     width: 30px;
 }
