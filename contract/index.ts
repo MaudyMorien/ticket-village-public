@@ -373,6 +373,8 @@ export interface Tasks {
     grab?: PrTask;
     /** Testing an issue from the laboratory (ADR 0047); {key}, {title}. */
     lab?: PrTask;
+    /** Writing out a new issue from the mayor's form (ADR 0048); {type}, {title}, {description}. */
+    draft?: PrTask;
 }
 
 export interface OpenSessionRequest {

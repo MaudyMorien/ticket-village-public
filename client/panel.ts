@@ -642,7 +642,7 @@ const boardSection = (title: string, list: 'mine' | 'others', items: BoardItem[]
     }</ul>`;
 
 /** The mayor puts up a new issue: into the sprint without a resident, for grabs (ADR 0045). */
-const newIssueBox = (): string => `<div class="box">
+const newIssueBox = (draft: boolean): string => `<div class="box">
                 <p class="section-title">Put up a new issue</p>
                 <div class="new-issue">
                     <select id="newIssueType" aria-label="Type">
@@ -653,12 +653,12 @@ const newIssueBox = (): string => `<div class="box">
                     <input id="newIssueTitle" type="text" maxlength="255" placeholder="Title" aria-label="Title">
                 </div>
                 <textarea id="newIssueText" class="prompt" rows="4" maxlength="20000" placeholder="What is it about? (optional)" aria-label="Description"></textarea>
-                <div class="actions">${button('new-issue', 'Put it up for grabs', true)}</div>
-                <p class="hint">It goes into the sprint without a resident, so it stands in Up for grabs.</p>
+                <div class="actions">${draft ? button('draft-issue', 'Write it out with a helper', true) : ''}${button('new-issue', draft ? 'Put it up as it is' : 'Put it up for grabs', !draft)}</div>
+                <p class="hint">${draft ? 'A helper looks in the code what it is about, writes it out with acceptance criteria and makes it once you agree. ' : ''}It goes into the sprint without a resident, so it stands in Up for grabs.</p>
             </div>`;
 
 /** The mayor's house (ADR 0044): what is up to you and what waits for others, and what to do about it. */
-export function boardPanel(board: Board | null): string {
+export function boardPanel(board: Board | null, draft = false): string {
     return `
         <div class="p-head"><span>The mayor</span><span class="type t-tower">Mayor's house</span></div>
         <div class="p-body">
@@ -669,7 +669,7 @@ export function boardPanel(board: Board | null): string {
             ${boardSection('Waiting for others', 'others', board.others, 'Nobody to wait for.')}`
                     : '<p>Loading the village…</p>'
             }
-            ${newIssueBox()}
+            ${newIssueBox(draft)}
         </div>`;
 }
 

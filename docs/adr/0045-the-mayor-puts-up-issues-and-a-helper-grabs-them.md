@@ -1,6 +1,6 @@
 # 0045. The mayor puts up issues, and a helper grabs them
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0048](0048-a-helper-writes-out-a-new-issue.md)
 - **Date:** 2026-12-07
 
 ## Context

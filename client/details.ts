@@ -56,7 +56,7 @@ import { ask, copy, toast } from './toast.js';
 const HELPER_PROMPT = (key: string): string => `Pak ${key} op`;
 const REVIEW_PROMPT = (pr: Animal): string => `Review ${pr.url}`;
 // Actions that open a helper terminal close the modal, so the terminal is in view.
-const TERMINAL_ACTIONS = ['open-term', 'task', 'grab', 'lab-start', 'pr-task', 'project-task', 'resume-helper', 'mayor-act'];
+const TERMINAL_ACTIONS = ['open-term', 'task', 'grab', 'lab-start', 'draft-issue', 'pr-task', 'project-task', 'resume-helper', 'mayor-act'];
 
 export interface Details {
     /** Selects a thing and shows its details. */
@@ -169,7 +169,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         else if (sel.kind === 'barn') html = barnPanel(sel, st.world?.sprint?.name ?? null);
         else if (sel.kind === 'flat') html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []));
         else if (sel.kind === 'tower') html = standupPanel(st.standup, st.standupError, st.world?.standupTime ?? null);
-        else if (sel.kind === 'mayor') html = boardPanel(mayorBoard());
+        else if (sel.kind === 'mayor') html = boardPanel(mayorBoard(), Boolean(st.tasks?.draft));
         else if (sel.kind === 'lab') html = labPanel(Boolean(st.tasks?.lab), st.worktree);
         else html = helperPanel(sel, choices, dock.live());
         if (html !== lastHtml) {
@@ -243,6 +243,28 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         });
         field.value = '';
         note.value = '';
+    }
+
+    /** A new helper writes the issue out from what you typed, and makes it once you agree (ADR 0048). */
+    function draftIssue(b: HTMLButtonElement): void {
+        const task = st.tasks?.draft;
+        const type = byId<HTMLSelectElement>('newIssueType');
+        const title = byId<HTMLInputElement>('newIssueTitle');
+        const text = byId<HTMLTextAreaElement>('newIssueText');
+        if (!task) return;
+        if (!title.value.trim() && !text.value.trim()) {
+            toast('Say in a few words what the issue is about.');
+            title.focus();
+            return;
+        }
+        const prompt = fill(task.prompt, {
+            type: type.selectedOptions[0]?.text ?? type.value,
+            title: title.value.trim() || '(none yet)',
+            description: text.value.trim() || '(none yet)',
+        });
+        sendTask(b, { key: null, title: 'New issue', prompt, label: task.label.toLowerCase(), forceNew: true });
+        title.value = '';
+        text.value = '';
     }
 
     /** The mayor puts up a new issue (ADR 0045), then shows its house once the village has it. */
@@ -672,6 +694,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         } else if (act === 'copy-book-path' && st.book) copy(st.book.path, 'The path');
         else if (act === 'give-book') giveBook(b);
         else if (act === 'new-issue') void newIssue(b);
+        else if (act === 'draft-issue') draftIssue(b);
         else if (act === 'lab-start') startTest(b);
         else if (act === 'board-go' || act === 'mayor-act') {
             const board = mayorBoard();

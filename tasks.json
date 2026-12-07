@@ -47,5 +47,9 @@
   "lab": {
     "label": "Test it",
     "prompt": "Test {key}: {title}. Read the issue, its comments and its test cases, work out what has to be tested and where, test it, and report what passed and what did not. Do not change the code."
+  },
+  "draft": {
+    "label": "Write it out with a helper",
+    "prompt": "Write out a new {type} for Jira from this idea. Title: {title}. What I wrote: {description}. First find out in the code what it is about and where it belongs, then write it out: the context, what should change and why, and acceptance criteria, in the style of the other issues in the project. Show me the draft here and make the issue only after I agree: in the project and the active sprint of the other sprint issues, without an assignee, so it stands in Up for grabs. Tell me its key when it is made. Do not change any code."
   }
 }
