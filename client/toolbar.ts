@@ -236,12 +236,20 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
             const letters = withMail.reduce((n, h) => n + unreadMail(h).length, 0);
             chip(letters === 1 ? '1 letter for you' : `${letters} letters for you`, null, () => deps.focus(withMail[0]), 'alert', 'letter');
         }
-        const attention = lay.housePrs.filter(p => !p.draft && ['sick', 'restless', 'chatty', 'asleep'].includes(p.mood));
+        // Your pull requests to fix, and those whose issue may be merged (a moving van at the door), as on the mayor's
+        // board (ADR 0044). Approved ones still waiting for the deploy label wait for someone else.
+        const merging = new Set(lay.moving.map(h => h.key));
+        const attention = [...lay.housePrs, ...lay.farm].filter(
+            p =>
+                p.author === 'me' &&
+                !p.draft &&
+                (['sick', 'restless', 'chatty'].includes(p.mood) || (p.mood !== 'merged' && p.key !== null && merging.has(p.key))),
+        );
         if (attention.length)
             chip(
                 attention.length === 1 ? '1 PR needs you' : `${attention.length} PRs need you`,
                 null,
-                () => deps.focus(attention[0].house),
+                () => deps.focus(attention[0].house ?? attention[0]),
                 'alert',
                 'paw',
             );
