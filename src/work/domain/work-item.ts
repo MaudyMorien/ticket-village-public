@@ -44,6 +44,12 @@ export interface WorkItem {
     mayDeploy?: boolean;
     /** Who tests it, from the stakeholder field when one is set (JIRA_STAKEHOLDER_FIELD). */
     stakeholder?: string;
+    /** Open issues that block it, from Jira's "blocks" links (ADR 0051). */
+    blockedBy?: IssueKey[];
+    /** Issues it blocks. */
+    blocks?: IssueKey[];
+    /** Issues it relates to. */
+    relates?: IssueKey[];
 }
 
 /** The Jira label that says a work item's pull request may be merged. */

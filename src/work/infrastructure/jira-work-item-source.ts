@@ -29,7 +29,18 @@ export interface JiraSettings {
 
 type Fetch = typeof globalThis.fetch;
 
-const FIELDS = ['summary', 'status', 'issuetype', 'assignee', 'parent', 'updated', 'statuscategorychangedate', 'comment', 'labels'];
+const FIELDS = [
+    'summary',
+    'status',
+    'issuetype',
+    'assignee',
+    'parent',
+    'updated',
+    'statuscategorychangedate',
+    'comment',
+    'labels',
+    'issuelinks',
+];
 const DEFAULT_SPRINT_FIELD = 'customfield_10020';
 const PAGE_SIZE = 100;
 // A sprint of a few hundred issues is a handful of pages; this keeps a runaway query in check.
@@ -56,9 +67,20 @@ export interface JiraIssue {
         statuscategorychangedate?: string | null;
         comment?: { comments?: JiraComment[] };
         labels?: string[];
+        issuelinks?: JiraLink[];
         /** The sprint field and any other field asked for. */
         [field: string]: unknown;
     };
+}
+
+/**
+ * A link to another issue. Read from this issue: the other one is `outwardIssue` when this issue does the
+ * outward thing to it ("blocks"), and `inwardIssue` when this issue gets the inward one ("is blocked by").
+ */
+export interface JiraLink {
+    type?: { name?: string; inward?: string; outward?: string };
+    inwardIssue?: { key: string; fields?: { status?: JiraStatus } };
+    outwardIssue?: { key: string; fields?: { status?: JiraStatus } };
 }
 
 /** A sprint as Jira Cloud's sprint field holds it. */
@@ -353,6 +375,32 @@ export function toWorkItem(issue: JiraIssue, policy: StagePolicy, stakeholderFie
         comments: (f.comment?.comments ?? []).map(toComment),
         ...(mayDeploy(f.labels) ? { mayDeploy: true } : {}),
         ...(stakeholder ? { stakeholder } : {}),
+        ...linksOf(f.issuelinks),
+    };
+}
+
+/**
+ * The blocks and relates-to links of an issue (ADR 0051). Blockers that are done no longer block, so only open
+ * ones count; the issues it blocks and relates to are all kept.
+ */
+export function linksOf(links: JiraLink[] | undefined): Pick<WorkItem, 'blockedBy' | 'blocks' | 'relates'> {
+    const blockedBy: IssueKey[] = [];
+    const blocks: IssueKey[] = [];
+    const relates: IssueKey[] = [];
+    for (const link of links ?? []) {
+        const kind = `${link.type?.name ?? ''} ${link.type?.outward ?? ''}`.toLowerCase();
+        const other = link.outwardIssue ?? link.inwardIssue;
+        const key = other ? findIssueKey(other.key) : null;
+        if (!key) continue;
+        if (kind.includes('block')) {
+            if (link.outwardIssue) blocks.push(key);
+            else if (boardStatus(link.inwardIssue?.fields?.status).category !== 'done') blockedBy.push(key);
+        } else if (kind.includes('relat')) relates.push(key);
+    }
+    return {
+        ...(blockedBy.length ? { blockedBy } : {}),
+        ...(blocks.length ? { blocks } : {}),
+        ...(relates.length ? { relates } : {}),
     };
 }
 

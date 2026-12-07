@@ -201,6 +201,9 @@ export class GetVillage {
             ...(testerAskedAt !== undefined && this.sources.testerAsks ? { testerAskedAt } : {}),
             ...(testerAskedAt && timeToPoke(testerAskedAt, new Date(now)) ? { pokeTester: true } : {}),
             ...(weeds ? { overgrown: weeds } : {}),
+            ...(item.blockedBy ? { blockedBy: item.blockedBy } : {}),
+            ...(item.blocks ? { blocks: item.blocks } : {}),
+            ...(item.relates ? { relates: item.relates } : {}),
         };
     }
 

@@ -303,6 +303,7 @@ export function issuePanel(it: House, ctx: IssueContext): string {
                 <dt>Epic</dt><dd>${it.epic ? `${esc(it.epic.name)} <span class="muted">${esc(it.epic.key)}</span>` : '<span class="muted">none</span>'}</dd>
                 <dt>Resident</dt><dd>${person ? avatar(person) : 'Nobody yet, plot for sale'}</dd>
                 <dt>Jira status</dt><dd>${esc(it.statusName)}</dd>
+                ${it.blockedBy?.length || it.blocks?.length || it.relates?.length ? `<dt>Links</dt><dd>${linksLine(it, it.status === 'done').replace(/^<br>/, '')}</dd>` : ''}
             </dl>
             <ol class="stages" aria-label="Build stage">
                 ${STAGES.map(([_key, label], i) => `<li class="${i < index ? 'past' : i === index ? 'now' : ''}" style="--sc:${STAGE_COLOR[it.status]}"><span class="bar"></span>${label}</li>`).join('')}
@@ -799,6 +800,16 @@ function weedsBox(it: House): string {
 }
 
 /** An epic's flat (ADR 0032): its stories from the top floor down, who has each and where it stands. */
+/** Which issues block it, which it blocks and which it relates to (ADR 0051); empty without links. */
+export function linksLine(links: { blockedBy?: string[]; blocks?: string[]; relates?: string[] }, done = false): string {
+    const parts = [
+        ...(links.blockedBy?.length && !done ? [`<span class="blocked">blocked by ${esc(links.blockedBy.join(', '))}</span>`] : []),
+        ...(links.blocks?.length ? [`blocks ${esc(links.blocks.join(', '))}`] : []),
+        ...(links.relates?.length ? [`relates to ${esc(links.relates.join(', '))}`] : []),
+    ];
+    return parts.length ? `<br><span class="links">${parts.join(' · ')}</span>` : '';
+}
+
 export function flatPanel(f: Flat, people: People, site: string | null, housed: Set<string>, foreman: string | null = null): string {
     const stageName = (stage: Stage): string => STAGES.find(([key]) => key === stage)?.[1] ?? stage;
     const url = site ? `${site}/browse/${encodeURIComponent(f.key)}` : null;
@@ -808,7 +819,7 @@ export function flatPanel(f: Flat, people: People, site: string | null, housed: 
             const person = floor.owner ? people[floor.owner] : undefined;
             const who = person ? avatar(person) : '<span class="muted">nobody yet</span>';
             const show = housed.has(floor.key) ? ` ${button('show-house', 'Show the house', false, ` data-key="${esc(floor.key)}"`)}` : '';
-            return `<li>${pip(STAGE_COLOR[floor.status])}<b>${esc(floor.key)}</b> ${esc(floor.title)}<br><span class="muted">${esc(stageName(floor.status))}</span> · ${who}${show}</li>`;
+            return `<li>${pip(STAGE_COLOR[floor.status])}<b>${esc(floor.key)}</b> ${esc(floor.title)}<br><span class="muted">${esc(stageName(floor.status))}</span> · ${who}${show}${linksLine(floor, floor.status === 'done')}</li>`;
         })
         .join('');
     const more = f.hidden

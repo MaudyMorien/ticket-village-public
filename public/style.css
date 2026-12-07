@@ -1596,3 +1596,13 @@ button.stat:active {
     box-sizing: border-box;
     margin-bottom: 6px;
 }
+
+/* Blocks and relates-to links of a story (ADR 0051). */
+.links {
+    font-size: 13px;
+    color: var(--muted);
+}
+.links .blocked {
+    color: #b3261e;
+    font-weight: 600;
+}

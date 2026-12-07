@@ -1659,6 +1659,8 @@ export function movingVan(c: Ctx, x: number, y: number, t: number, L: Lights, dr
 export interface FlatFloor {
     stage: Stage;
     color: string | null;
+    /** An open story blocks it (ADR 0051): a red and white barrier across the floor. */
+    blocked?: boolean;
 }
 
 export const FLAT_W = 48;
@@ -1694,6 +1696,14 @@ export function flat(c: Ctx, x: number, ground: number, floors: FlatFloor[], loo
     }
     // The floors that are built.
     const spots = look.windows === 3 ? [5, 20, 35] : [8, 32];
+    // A barrier on a blocked floor: red and white, on two posts, in front of the right half.
+    const barrier = (y: number): void => {
+        const bx = x + w - 20;
+        const by = y + FLOOR_H - 5;
+        R(c, bx + 1, by + 1, 1, 4, '#4a3f35');
+        R(c, bx + 16, by + 1, 1, 4, '#4a3f35');
+        for (let k = 0; k < 18; k += 2) R(c, bx + k, by, 2, 1.5, k % 4 ? '#f4f0e6' : '#d23b2b');
+    };
     floors.forEach((floor, i) => {
         const y = ground - LOBBY_H - (i + 1) * FLOOR_H;
         if (floor.stage === 'todo') {
@@ -1702,6 +1712,7 @@ export function flat(c: Ctx, x: number, ground: number, floors: FlatFloor[], loo
             R(c, x + w - 2.5, y, 1.5, FLOOR_H, '#a8754a');
             R(c, x, y + FLOOR_H - 1.5, w, 1.5, '#c49a62');
             for (let k = 0; k < 8; k++) R(c, x + 3 + k * 5.4, y + 1 + k * 0.85, 2, 1, '#8a5a3b');
+            if (floor.blocked) barrier(y);
             return;
         }
         R(c, x, y, w, FLOOR_H, look.wall);
@@ -1733,6 +1744,7 @@ export function flat(c: Ctx, x: number, ground: number, floors: FlatFloor[], loo
             R(c, x - 2, y, 1.5, FLOOR_H, '#a8754a');
             R(c, x - 3, y + FLOOR_H - 1, 4, 1, '#c49a62');
         }
+        if (floor.blocked && floor.stage !== 'done') barrier(y);
     });
     const top = ground - LOBBY_H - floors.length * FLOOR_H;
     const open = floors.some(f => f.stage === 'todo' || f.stage === 'progress');

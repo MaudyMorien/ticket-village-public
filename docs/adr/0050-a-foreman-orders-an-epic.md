@@ -1,6 +1,6 @@
 # 0050. A foreman orders an epic
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0051](0051-floors-show-what-blocks-them.md)
 - **Date:** 2026-12-07
 
 ## Context

@@ -46,6 +46,10 @@ export interface Floor {
     title: string;
     status: Stage;
     owner: string | null;
+    /** Open issues that block this story, and the ones it blocks or relates to (ADR 0051). */
+    blockedBy?: string[];
+    blocks?: string[];
+    relates?: string[];
 }
 
 /** An epic as a flat in the epic district (ADR 0032): a floor per story, from the bottom up as they get done. */
@@ -595,7 +599,15 @@ export function epicsOf(issues: Issue[], housed: Set<string>): Omit<Flat, 'hx' |
                 kind: 'flat' as const,
                 key,
                 name,
-                floors: shown.map(story => ({ key: story.key, title: story.title, status: story.status, owner: story.owner })),
+                floors: shown.map(story => ({
+                    key: story.key,
+                    title: story.title,
+                    status: story.status,
+                    owner: story.owner,
+                    ...(story.blockedBy ? { blockedBy: story.blockedBy } : {}),
+                    ...(story.blocks ? { blocks: story.blocks } : {}),
+                    ...(story.relates ? { relates: story.relates } : {}),
+                })),
                 hidden: stories.length - shown.length,
                 done: stories.filter(story => story.status === 'done').length,
                 total: stories.length,

@@ -51,6 +51,12 @@ export interface Issue {
     pokeTester?: boolean;
     /** Weeds after workdays without a change in Jira: 1 grass, 2 nettles, 3 ivy; never in Staging or Done (ADR 0036). */
     overgrown?: 1 | 2 | 3;
+    /** Open issues that block it, from Jira's "blocks" links (ADR 0051). */
+    blockedBy?: string[];
+    /** Issues it blocks. */
+    blocks?: string[];
+    /** Issues it relates to. */
+    relates?: string[];
 }
 
 export interface PullRequest {

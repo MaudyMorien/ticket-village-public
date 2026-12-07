@@ -560,6 +560,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 const floors = f.floors.map(floor => ({
                     stage: floor.status,
                     color: floor.owner ? (lay.people[floor.owner]?.color ?? null) : null,
+                    blocked: Boolean(floor.blockedBy?.length),
                 }));
                 S.flat(sctx, f.hx, f.hy, floors, f.look, t, lights);
                 // The foreman of an epic with work left (ADR 0050).

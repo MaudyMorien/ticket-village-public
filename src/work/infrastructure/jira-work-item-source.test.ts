@@ -6,6 +6,7 @@ import {
     activeSprintOf,
     adfOf,
     issueTypeFor,
+    linksOf,
     transitionTo,
     inProjects,
     type JiraIssue,
@@ -137,6 +138,25 @@ describe('new work items', () => {
                 { type: 'paragraph', content: [{ type: 'text', text: 'Drie' }] },
             ],
         });
+    });
+});
+
+describe('linksOf', () => {
+    const blocks = { name: 'Blocks', inward: 'is blocked by', outward: 'blocks' };
+    const open = { status: { name: 'Nog doen', statusCategory: { key: 'new' } } };
+    const done = { status: { name: 'Gereed', statusCategory: { key: 'done' } } };
+    it('reads which open issues block it, which it blocks and which it relates to', () => {
+        assert.deepEqual(
+            linksOf([
+                { type: blocks, inwardIssue: { key: 'CAM-1', fields: open } },
+                { type: blocks, inwardIssue: { key: 'CAM-2', fields: done } },
+                { type: blocks, outwardIssue: { key: 'CAM-3', fields: open } },
+                { type: { name: 'Relates', inward: 'relates to', outward: 'relates to' }, outwardIssue: { key: 'CAM-4' } },
+                { type: { name: 'Duplicate', inward: 'is duplicated by', outward: 'duplicates' }, outwardIssue: { key: 'CAM-5' } },
+            ]),
+            { blockedBy: ['CAM-1'], blocks: ['CAM-3'], relates: ['CAM-4'] },
+        );
+        assert.deepEqual(linksOf(undefined), {});
     });
 });
 
