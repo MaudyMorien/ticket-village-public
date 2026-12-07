@@ -615,6 +615,7 @@ function boardAction(item: BoardItem, data: string): string {
     const a = item.action;
     if (!a) return '';
     if (a.kind === 'open') return link(a.url, 'Open PR');
+    if (a.kind === 'stage') return button('mayor-act', 'Move to Testing', true, `${data} data-kind="stage"`);
     const label =
         a.kind === 'pr'
             ? PR_ACTION[a.task]

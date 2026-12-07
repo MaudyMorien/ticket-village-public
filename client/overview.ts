@@ -1,9 +1,10 @@
 // The mayor's board (ADR 0044): everything the village shows here and there, gathered in one list. What is up to
 // you, and what waits for someone else, each with what the mayor can do about it. A plain function, so it can be
 // tested without a page.
-import type { QueuedHelperInfo, Session } from '../contract/index.js';
+import type { MoveIssueRequest, QueuedHelperInfo, Session } from '../contract/index.js';
 import type { Animal, House, Layout, Place, Tower } from './layout.js';
 import { liveProblems } from './live.js';
+import { APPROVALS_FOR_TESTING, nextStep } from './next-stage.js';
 
 /** What the mayor can do about a line: send a helper with a task, open its terminal or page, or note the tester. */
 export type BoardAction =
@@ -11,7 +12,8 @@ export type BoardAction =
     | { kind: 'issue'; task: string; key: string }
     | { kind: 'terminal'; id: string }
     | { kind: 'open'; url: string }
-    | { kind: 'tester'; key: string };
+    | { kind: 'tester'; key: string }
+    | { kind: 'stage'; key: string; to: MoveIssueRequest['to'] };
 
 /** One line on the board: what it is about, where it is, what a click on it shows, and what can be done. */
 export interface BoardItem {
@@ -93,6 +95,22 @@ export function boardOf({ lay, helpers, queued, unread, standup }: BoardInput): 
             target: house,
             ...(open ? { action: { kind: 'open', url: open.url } as const } : {}),
         });
+    }
+    // Approved enough to go to Testing (ADR 0046). Testing to Staging is left out: that you asked the tester
+    // does not say the testing is done.
+    for (const house of yours) {
+        if (house.status !== 'review') continue;
+        const step = nextStep(
+            house,
+            lay.housePrs.filter(pr => pr.key === house.key),
+        );
+        if (step && !step.blocked)
+            mine.push({
+                text: `${APPROVALS_FOR_TESTING} approvals: ${house.title} may go to Testing`,
+                where: house.key,
+                target: house,
+                action: { kind: 'stage', key: house.key, to: step.to },
+            });
     }
     for (const pr of lay.shelter)
         if (pr.place === 'shelter' && !pr.myReview && !pr.draft)

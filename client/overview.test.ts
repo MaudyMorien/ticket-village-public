@@ -119,4 +119,24 @@ describe('boardOf', () => {
         assert.deepEqual(board.mine[2]?.action, { kind: 'pr', task: 'review', repo: 'acme/ticket-village', num: 5 });
         assert.deepEqual(board.mine[6]?.action, { kind: 'issue', task: 'pickup', key: 'CAM-5' });
     });
+
+    it('says when a house of yours may go to Testing, and only then (ADR 0046)', () => {
+        const approved = (login: string) => ({ login, name: login, state: 'approved' as const, at: '2026-12-07T09:00:00Z' });
+        const two = layoutWorld(
+            world(
+                [issue('CAM-7', { status: 'review' }), issue('CAM-8', { status: 'review' })],
+                [
+                    pr(7, { key: 'CAM-7', mood: 'asleep', reviewers: [approved('a'), approved('b')] }),
+                    pr(8, { key: 'CAM-8', mood: 'asleep', reviewers: [approved('a')] }),
+                ],
+            ),
+        );
+        const lines = boardOf({ lay: two, helpers: [], queued: [], unread: () => 0, standup: null }).mine.filter(
+            item => item.action?.kind === 'stage',
+        );
+        assert.deepEqual(
+            lines.map(item => [item.where, item.action]),
+            [['CAM-7', { kind: 'stage', key: 'CAM-7', to: 'acc' }]],
+        );
+    });
 });

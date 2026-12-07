@@ -625,7 +625,10 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         if (!a) return;
         if (a.kind === 'pr') prTask(b, a.repo, a.num, a.task);
         else if (a.kind === 'terminal') dock.show(a.id);
-        else if (a.kind === 'issue' || a.kind === 'tester') {
+        else if (a.kind === 'stage') {
+            const house = st.lay?.houses.find(h => h.key === a.key);
+            if (house) void moveHouse(b, house, a.to, 'Move to Testing');
+        } else if (a.kind === 'issue' || a.kind === 'tester') {
             const house = st.lay?.houses.find(h => h.key === a.key);
             if (!house) return;
             if (a.kind === 'tester') {
@@ -667,7 +670,8 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             toast('Tell the helper what to do first.');
             return;
         }
-        if (TERMINAL_ACTIONS.includes(act)) setTimeout(() => modal.close(), 0);
+        // Moving a house on asks first, in the details of that house: the modal stays.
+        if (TERMINAL_ACTIONS.includes(act) && b.dataset.kind !== 'stage') setTimeout(() => modal.close(), 0);
         if (act === 'pr-task') prAction(b);
         else if (act === 'open-session' && b.dataset.id) void openSession(b.dataset.id, b);
         else if (act === 'open-term' && b.dataset.id) dock.show(b.dataset.id);
