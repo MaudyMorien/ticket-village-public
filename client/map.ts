@@ -101,6 +101,11 @@ export const FLAT_STEP = 5;
 export const flatGroundRow = (vy: number): number => vy + PLOT_H - 2;
 const SQUARE_W = 15;
 const SQUARE_H = 7;
+/**
+ * Where things stand along the bottom of the square, in pixels from its left edge: a bench, the clock tower,
+ * the mayor's house (ADR 0044) and a bench, spread evenly between the flower tubs.
+ */
+export const SQUARE_ROW = { benches: [14, 198], tower: 67, mayor: 126 } as const;
 
 export const plotPos = (index: number): { vx: number; vy: number } => ({
     vx: 1 + (index % PLOT_COLS) * COL_STRIDE,
@@ -608,12 +613,12 @@ export function buildBackground(season: Season = 'summer'): Background {
     R(c, troughX + 2, ty0 + 8, 22, 3, '#4d8fc0');
 
     if (SQUARE) {
-        // Benches on either side of the tower and flower tubs on the corners.
+        // Benches at both ends of the row (SQUARE_ROW) and flower tubs on the corners.
         const sx = SQUARE.vx * T,
             sy = SQUARE.vy * T,
             sw = SQUARE.w * T,
             sh = SQUARE.h * T;
-        for (const bx of [sx + 20, sx + sw - 48]) {
+        for (const bx of SQUARE_ROW.benches.map(b => sx + b)) {
             const by = sy + sh - 30;
             R(c, bx, by + 7, 28, 2, 'rgba(0,0,0,.18)');
             R(c, bx, by, 28, 3, '#9a6b3f');

@@ -3062,3 +3062,76 @@ export function postman(c: Ctx, x: number, y: number, step: number, carrying: bo
         R(c, px + 7.5, py + 7.5, 1, 0.5, '#c2412b');
     }
 }
+
+/**
+ * The mayor's house on the square (ADR 0044): white walls under a slate-blue roof with a flag, columns by the door,
+ * and a notice board on the wall with a note for every thing up to you (at most six). 44 by 46 pixels from (x, y).
+ */
+export function mayorHouse(c: Ctx, x: number, y: number, notes: number, L: Lights): void {
+    R(c, x + 2, y + 45, 44, 3, 'rgba(0,0,0,.2)');
+    // The flag on the roof.
+    R(c, x + 21, y - 6, 1, 10, '#4a4048');
+    R(c, x + 22, y - 6, 6, 4, '#d23b2b');
+    R(c, x + 22, y - 4, 6, 1, '#ffffff');
+    // Roof: slate blue, lighter on the left.
+    for (let i = 0; i < 12; i++) R(c, x + 10 - i * 0.9 + 1, y + 2 + i, 22 + i * 1.8, 1, i < 2 ? '#5a74a8' : '#3c5590');
+    R(c, x, y + 14, 44, 1.5, '#2a3c6a');
+    R(c, x + 4, y + 4, 4, 6, '#3c5590');
+    R(c, x + 18, y + 6, 8, 5, '#f4efe2');
+    R(c, x + 19, y + 7, 6, 3, '#9fd0ea');
+    // Walls, light on the left.
+    R(c, x + 2, y + 15, 40, 30, '#f2ede0');
+    R(c, x + 2, y + 15, 3, 30, '#ffffff');
+    R(c, x + 36, y + 15, 6, 30, '#d8d0bc');
+    R(c, x + 2, y + 42, 40, 3, '#b8ae98');
+    // Two windows with a light at night.
+    for (const wx of [6, 30]) {
+        R(c, x + wx, y + 19, 8, 9, '#5a4a3a');
+        R(c, x + wx + 1, y + 20, 6, 7, '#9fd0ea');
+        R(c, x + wx + 1, y + 23, 6, 0.5, '#5a4a3a');
+        R(c, x + wx + 3.75, y + 20, 0.5, 7, '#5a4a3a');
+        if (L) L.push([x + wx + 1, y + 20, 6, 7]);
+    }
+    // The door between two columns, with steps.
+    R(c, x + 16, y + 30, 2, 13, '#ffffff');
+    R(c, x + 26, y + 30, 2, 13, '#d8d0bc');
+    R(c, x + 15, y + 29, 14, 1.5, '#b8ae98');
+    R(c, x + 18, y + 31, 8, 12, '#3c5590');
+    R(c, x + 18, y + 31, 4, 12, '#4a64a0');
+    R(c, x + 24, y + 37, 1, 1, '#f0c040');
+    R(c, x + 16, y + 43, 12, 1.5, '#c8c0aa');
+    R(c, x + 15, y + 44.5, 14, 1.5, '#b0a890');
+    // The notice board on the wall: cork, with a note pinned on for every thing up to you.
+    R(c, x + 4, y + 30, 10, 10, '#6b4a2f');
+    R(c, x + 5, y + 31, 8, 8, '#c8a070');
+    const spots: [number, number, string][] = [
+        [5.5, 31.5, '#fff4a8'],
+        [9, 31.5, '#ffffff'],
+        [5.5, 35, '#a8d8f0'],
+        [9, 35, '#f8c8d8'],
+        [7, 33, '#c8f0b0'],
+        [10, 33.5, '#fff4a8'],
+    ];
+    for (const [dx, dy, col] of spots.slice(0, Math.min(notes, spots.length))) {
+        R(c, x + dx, y + dy, 3, 3, col);
+        R(c, x + dx + 1, y + dy, 1, 0.5, '#d23b2b');
+    }
+}
+
+/** The mayor: a dark coat with a red sash, a gold chain of office and a top hat; (x, y) as for a person. */
+export function mayor(c: Ctx, x: number, y: number, t: number): void {
+    person(c, x, y, '#2e2a3a', '#1a1822', {});
+    const px = Math.round(x) - 3;
+    const py = Math.round(y);
+    // A top hat on the cap.
+    R(c, px + 1.5, py - 3, 4, 3, '#1a1822');
+    R(c, px + 1.5, py - 1, 4, 0.5, '#8a2a2a');
+    R(c, px + 0.5, py, 6, 0.5, '#1a1822');
+    // The sash and the chain with its medal.
+    for (let i = 0; i < 4; i++) R(c, px + 1 + i, py + 5 + i, 1, 0.5, '#d23b2b');
+    R(c, px + 1.5, py + 5, 4, 0.5, '#f0c040');
+    R(c, px + 2.5, py + 5.5, 2, 0.5, '#f0c040');
+    R(c, px + 3, py + 6, 1, 1, '#f0c040');
+    // Now and then he lifts his hat a little.
+    if (Math.sin(t * 0.7) > 0.96) R(c, px + 1.5, py - 4, 4, 1, '#1a1822');
+}

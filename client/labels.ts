@@ -4,7 +4,7 @@ import type { Layout } from './layout.js';
 import { BARN_SCALE, epicSlots, H, ISLAND, LIGHTHOUSE, PENS, plotPos, SQUARE, T, W } from './map.js';
 import { esc, MOODS, prMoodLabel, STAGES } from './panel.js';
 import { appColor, STAGE_COLOR } from './sprites.js';
-import { generatorShown, type Selectable, selected, st } from './state.js';
+import { generatorShown, mayorBoard, type Selectable, selected, st } from './state.js';
 
 export interface Labels {
     rebuild(lay: Layout): void;
@@ -147,6 +147,16 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
                     lay.tower.hy + 70,
                     `Stand-up${time ? ` ${esc(time)}` : ''}`,
                     'Clock tower: your stand-up',
+                );
+            }
+            if (lay.mayor) {
+                const n = mayorBoard()?.mine.length ?? 0;
+                label(
+                    lay.mayor,
+                    lay.mayor.hx + 22,
+                    lay.mayor.hy + 50,
+                    `Mayor${n ? ` · ${n} to do` : ''}`,
+                    "Mayor's house: what is up to you, and a helper sent from there",
                 );
             }
             for (const it of lay.houses) {

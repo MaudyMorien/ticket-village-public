@@ -1522,3 +1522,44 @@ button.stat:active {
 .pack-full .memory-bar i {
     background: #d23b2b;
 }
+
+/* The mayor (ADR 0044): every line a button that shows it on the map, with an action beside it. */
+.list.board {
+    list-style: none;
+    padding-left: 0;
+    gap: 2px;
+}
+.list.board li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.list.board li .btn {
+    flex: none;
+}
+.board-line {
+    all: unset;
+    display: block;
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--ink);
+}
+.board-line b {
+    color: var(--muted);
+    margin-right: 4px;
+}
+.board-line:hover,
+.board-line:focus-visible {
+    background: var(--chip);
+    outline: 1px solid var(--line);
+}
+.board-line:disabled {
+    cursor: default;
+    background: none;
+    outline: none;
+}

@@ -5,6 +5,7 @@ import type { Dock } from './dock.js';
 import { byId } from './dom.js';
 import { type Cue, sound } from './sound.js';
 import type { Animal, House, ProjectHouse } from './layout.js';
+import type { BoardItem } from './overview.js';
 import {
     bookPanel,
     boothPanel,
@@ -24,6 +25,7 @@ import {
     projectPanel,
     setupPanel,
     standupPanel,
+    boardPanel,
 } from './panel.js';
 import {
     allPrs,
@@ -37,6 +39,7 @@ import {
     markMailRead,
     myIssues,
     myProjects,
+    mayorBoard,
     prefs,
     type Selectable,
     select,
@@ -51,7 +54,7 @@ import { ask, copy, toast } from './toast.js';
 const HELPER_PROMPT = (key: string): string => `Pak ${key} op`;
 const REVIEW_PROMPT = (pr: Animal): string => `Review ${pr.url}`;
 // Actions that open a helper terminal close the modal, so the terminal is in view.
-const TERMINAL_ACTIONS = ['open-term', 'task', 'pr-task', 'project-task', 'resume-helper'];
+const TERMINAL_ACTIONS = ['open-term', 'task', 'pr-task', 'project-task', 'resume-helper', 'mayor-act'];
 
 export interface Details {
     /** Selects a thing and shows its details. */
@@ -70,6 +73,7 @@ const OPEN_CUE: Partial<Record<Selectable['kind'], Cue>> = {
     library: 'page',
     museum: 'crystal',
     tower: 'ding',
+    mayor: 'ding',
     generator: 'hum',
 };
 
@@ -89,6 +93,8 @@ interface TaskRequest {
 /** What the details need from the page: a wake-up wants the generator read more often. */
 export interface DetailsDeps {
     generatorBusy(): void;
+    /** Shows something on the map and opens it. */
+    focus(obj: Selectable): void;
     /** Something changed in Jira terms: read the world again. */
     worldChanged(): void;
 }
@@ -160,6 +166,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         else if (sel.kind === 'barn') html = barnPanel(sel, st.world?.sprint?.name ?? null);
         else if (sel.kind === 'flat') html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []));
         else if (sel.kind === 'tower') html = standupPanel(st.standup, st.standupError, st.world?.standupTime ?? null);
+        else if (sel.kind === 'mayor') html = boardPanel(mayorBoard());
         else html = helperPanel(sel, choices, dock.live());
         if (html !== lastHtml) {
             panel.innerHTML = html;
@@ -465,8 +472,12 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     }
 
     function prAction(b: HTMLButtonElement): void {
-        const pr = allPrs().find(p => p.repo === b.dataset.repo && p.num === Number(b.dataset.num));
-        const task = st.tasks?.pr[b.dataset.task as keyof NonNullable<typeof st.tasks>['pr']];
+        prTask(b, b.dataset.repo, Number(b.dataset.num), b.dataset.task);
+    }
+
+    function prTask(b: HTMLButtonElement, repo: string | undefined, num: number, name: string | undefined): void {
+        const pr = allPrs().find(p => p.repo === repo && p.num === num);
+        const task = st.tasks?.pr[name as keyof NonNullable<typeof st.tasks>['pr']];
         if (!pr || !task) return;
         sendTask(b, {
             key: pr.key,
@@ -478,6 +489,32 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                 .replace(/ with a helper$/, '')
                 .toLowerCase(),
         });
+    }
+
+    /** What the mayor does about a line on his board (ADR 0044): send a helper, open a terminal, or note the tester. */
+    function mayorAct(b: HTMLButtonElement, item: BoardItem): void {
+        const a = item.action;
+        if (!a) return;
+        if (a.kind === 'pr') prTask(b, a.repo, a.num, a.task);
+        else if (a.kind === 'terminal') dock.show(a.id);
+        else if (a.kind === 'issue' || a.kind === 'tester') {
+            const house = st.lay?.houses.find(h => h.key === a.key);
+            if (!house) return;
+            if (a.kind === 'tester') {
+                void askTester(b, house, true);
+                return;
+            }
+            const task = st.tasks?.issue.find(t => t.id === a.task);
+            if (!task) {
+                toast(`There is no task "${a.task}" in tasks.json.`);
+                return;
+            }
+            sendTask(b, {
+                key: house.key,
+                prompt: fill(task.prompt, { key: house.key, title: house.title }),
+                label: task.label.toLowerCase(),
+            });
+        }
     }
 
     panel.addEventListener('change', e => {
@@ -528,7 +565,12 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             changed();
         } else if (act === 'copy-book-path' && st.book) copy(st.book.path, 'The path');
         else if (act === 'give-book') giveBook(b);
-        else if (act === 'show-house') {
+        else if (act === 'board-go' || act === 'mayor-act') {
+            const board = mayorBoard();
+            const item = (b.dataset.list === 'others' ? board?.others : board?.mine)?.[Number(b.dataset.i)];
+            if (item && act === 'mayor-act') mayorAct(b, item);
+            if (item?.target) deps.focus(item.target);
+        } else if (act === 'show-house') {
             const house = st.lay?.houses.find(h => h.key === b.dataset.key);
             if (house) select(house);
         } else if (act === 'refresh-standup') {

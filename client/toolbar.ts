@@ -3,7 +3,7 @@ import { byId } from './dom.js';
 import { icon, type IconName, withIcon } from './icons.js';
 import { liveProblems } from './live.js';
 import { esc, hhmm, lineReason } from './panel.js';
-import { changed, prefs, type Selectable, st, type TimeMode, towerRinging, unreadMail, villageAsleep } from './state.js';
+import { changed, mayorBoard, prefs, type Selectable, st, type TimeMode, towerRinging, unreadMail, villageAsleep } from './state.js';
 import { type NatureNow, sound } from './sound.js';
 import { PART_OF_DAY_HOUR, skyAt, skyByClock } from './clock.js';
 import { currentSeason } from './sprites.js';
@@ -148,6 +148,10 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
             );
         const lay = st.lay;
         if (!lay) return;
+        // The mayor: everything that is up to you, in one list (ADR 0044).
+        const todo = mayorBoard()?.mine.length ?? 0;
+        if (lay.mayor)
+            chip(todo ? `<b>${todo}</b> to do` : 'Nothing to do', null, () => deps.focus(lay.mayor), todo ? 'wait' : '', 'clock');
         if (lay.tower && towerRinging())
             chip(`Stand-up at ${st.world?.standupTime ?? ''}`, null, () => deps.focus(lay.tower), 'wait', 'bell');
         // Your houses with the deploy label: their pull request may be merged (ADR 0033).

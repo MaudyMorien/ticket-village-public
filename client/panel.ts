@@ -27,6 +27,7 @@ import type {
 } from '../contract/index.js';
 import type { Animal, Barn, Booth, Flat, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
 import { movingOut } from './layout.js';
+import type { Board, BoardItem } from './overview.js';
 import { type Crystal, CRYSTAL_STEPS, crystalSize, DECORATION_NAMES, MINERALS, toNextSize } from './decorations.js';
 import { appColor, crystalImage, ENV_COLORS } from './sprites.js';
 import { STAGE_COLOR } from './sprites.js';
@@ -563,6 +564,59 @@ const standupSection = (title: string, items: StandupItem[]): string => `
                   .join('')
             : '<li class="muted">Nothing</li>'
     }</ul>`;
+
+const PR_ACTION: Record<'sick' | 'restless' | 'chatty' | 'review', string> = {
+    sick: 'Fix CI',
+    restless: 'Resolve conflict',
+    chatty: 'Work the review',
+    review: 'Prepare the review',
+};
+
+/** The button beside a line: what the mayor can do about it (ADR 0044). */
+function boardAction(item: BoardItem, data: string): string {
+    const a = item.action;
+    if (!a) return '';
+    if (a.kind === 'open') return link(a.url, 'Open PR');
+    const label =
+        a.kind === 'pr'
+            ? PR_ACTION[a.task]
+            : a.kind === 'issue'
+              ? 'Pick it up'
+              : a.kind === 'terminal'
+                ? 'Open terminal'
+                : item.text.startsWith('Poke')
+                  ? 'Poked'
+                  : 'Asked';
+    return button('mayor-act', label, a.kind === 'pr' || a.kind === 'issue', data);
+}
+
+const boardSection = (title: string, list: 'mine' | 'others', items: BoardItem[], empty: string): string => `
+    <p class="section-title">${title} <span class="muted">(${items.length})</span></p>
+    <ul class="list board">${
+        items.length
+            ? items
+                  .map((item, i) => {
+                      const data = ` data-list="${list}" data-i="${i}"`;
+                      return `<li><button class="board-line" type="button" data-act="board-go"${data}${item.target ? '' : ' disabled'}><b>${esc(item.where)}</b> ${esc(item.text)}</button>${boardAction(item, data)}</li>`;
+                  })
+                  .join('')
+            : `<li class="muted">${empty}</li>`
+    }</ul>`;
+
+/** The mayor's house (ADR 0044): what is up to you and what waits for others, and what to do about it. */
+export function boardPanel(board: Board | null): string {
+    return `
+        <div class="p-head"><span>The mayor</span><span class="type t-tower">Mayor's house</span></div>
+        <div class="p-body">
+            ${
+                board
+                    ? `<p>${board.mine.length ? `Good day! ${board.mine.length === 1 ? 'One thing is' : `${board.mine.length} things are`} up to you. Pick one and I will send a helper, or click a line to see it.` : 'Good day! Nothing is up to you right now.'}</p>
+            ${boardSection('Up to you', 'mine', board.mine, 'Nothing: all done for now.')}
+            ${boardSection('Waiting for others', 'others', board.others, 'Nobody to wait for.')}`
+                    : '<p>Loading the village…</p>'
+            }
+        </div>`;
+}
 
 /** The clock tower: what to say in the stand-up, ready to copy. */
 export function standupPanel(standup: Standup | null, error: string | null, time: string | null): string {

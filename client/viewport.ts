@@ -87,6 +87,7 @@ export function createViewport(
         return (
             [...st.helpers.values()].find(h => inside(rectOf(h))) ||
             (st.lay.tower && inside(rectOf(st.lay.tower)) ? st.lay.tower : null) ||
+            (st.lay.mayor && inside(rectOf(st.lay.mayor)) ? st.lay.mayor : null) ||
             (st.lay.library && inside(rectOf(st.lay.library)) ? st.lay.library : null) ||
             (st.lay.museum && inside(rectOf(st.lay.museum)) ? st.lay.museum : null) ||
             (st.lay.barn && inside(rectOf(st.lay.barn)) ? st.lay.barn : null) ||

@@ -13,6 +13,7 @@ import {
     allPrs,
     generatorShown,
     lampState,
+    mayorBoard,
     paperWaiting,
     prefs,
     rectOf,
@@ -465,6 +466,13 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         return ringing.value;
     };
 
+    // How many notes hang on the mayor's board: what is up to you, counted once a second (ADR 0044).
+    let notes = { at: 0, n: 0 };
+    const boardNotes = (): number => {
+        if (Date.now() - notes.at > 1000) notes = { at: Date.now(), n: mayorBoard()?.mine.length ?? 0 };
+        return notes.n;
+    };
+
     // Reading the read marks from storage every frame is wasteful; once a second is plenty.
     let unread = { at: 0, counts: new Map<string, number>() };
     const unreadCounts = (): Map<string, number> => {
@@ -575,6 +583,10 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 S.clockTower(sctx, lay.tower.hx, lay.tower.hy, new Date(), bell(), t, lights);
                 // This morning's paper on the step, until you read the stand-up (ADR 0037).
                 if (ringing.paper) S.newspaper(sctx, lay.tower.hx + 21, lay.tower.hy + 60);
+            }
+            if (lay.mayor) {
+                S.mayorHouse(sctx, lay.mayor.hx, lay.mayor.hy, boardNotes(), lights);
+                S.mayor(sctx, lay.mayor.hx + 36, lay.mayor.hy + 35, reduceMotion ? 0 : t);
             }
             if (party?.kind === 'party' && sq) {
                 S.partyPole(sctx, sq.x + 6, sq.y + 14);

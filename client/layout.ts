@@ -23,6 +23,7 @@ import {
     roadRow,
     shelterKennels,
     SQUARE,
+    SQUARE_ROW,
     T,
     villageSlots,
 } from './map.js';
@@ -109,6 +110,16 @@ export interface ProjectHouse extends Project {
     pathY: number;
     gateX: number;
     roadY: number;
+}
+
+/**
+ * The mayor's house on the square, right of the clock tower (ADR 0044): everything that waits, in one list, and
+ * a helper sent from there. The house is 44 by 46 pixels from `hx, hy`; the mayor stands in front of it.
+ */
+export interface MayorHouse {
+    kind: 'mayor';
+    hx: number;
+    hy: number;
 }
 
 /** The clock tower on the village square: the stand-up. `hx, hy` is the top left of its 32 by 66 pixels. */
@@ -217,6 +228,7 @@ export interface Layout {
     farm: Animal[];
     hidden: { shelter: number; farm: number };
     tower: Tower | null;
+    mayor: MayorHouse | null;
     /** The acc island, when acceptance is set up; booths that did not fit are left out. */
     acc: AccIsland | null;
     booths: Booth[];
@@ -527,7 +539,8 @@ export function layoutWorld(world: World): Layout {
                 return at ? [{ ...booth, kind: 'booth' as const, look: looks[i]!, hx: at.x, hy: at.y }] : [];
             });
         })(),
-        tower: SQUARE ? { kind: 'tower', hx: (SQUARE.vx + SQUARE.w / 2) * T - 16, hy: (SQUARE.vy + SQUARE.h) * T - 74 } : null,
+        tower: SQUARE ? { kind: 'tower', hx: SQUARE.vx * T + SQUARE_ROW.tower, hy: (SQUARE.vy + SQUARE.h) * T - 74 } : null,
+        mayor: SQUARE ? { kind: 'mayor', hx: SQUARE.vx * T + SQUARE_ROW.mayor, hy: (SQUARE.vy + SQUARE.h) * T - 62 } : null,
     };
 }
 

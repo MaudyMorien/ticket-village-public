@@ -11,6 +11,7 @@ import type {
     Tasks,
     World,
 } from '../contract/index.js';
+import { type Board, boardOf } from './overview.js';
 import { api } from './api.js';
 import {
     type Animal,
@@ -25,6 +26,7 @@ import {
     type Museum,
     type Ornament,
     type Place,
+    type MayorHouse,
     type Tower,
 } from './layout.js';
 import { BARN_SCALE, crossroads, roadCol, T } from './map.js';
@@ -48,9 +50,10 @@ export interface Helper {
 }
 
 /** Anything you can click on the map. */
-export type Selectable = Place | Animal | Helper | Tower | Booth | Ornament | Library | Museum | GeneratorHouse | Flat | Barn;
+export type Selectable = Place | Animal | Helper | Tower | MayorHouse | Booth | Ornament | Library | Museum | GeneratorHouse | Flat | Barn;
 type SelectionRef =
     | { kind: 'tower' }
+    | { kind: 'mayor' }
     | { kind: 'library' }
     | { kind: 'museum' }
     | { kind: 'barn' }
@@ -147,6 +150,7 @@ export const allPrs = (): Animal[] => (st.lay ? [...st.lay.housePrs, ...st.lay.s
 function resolve(ref: SelectionRef | null): Selectable | null {
     if (!ref || !st.lay) return null;
     if (ref.kind === 'tower') return st.lay.tower;
+    if (ref.kind === 'mayor') return st.lay.mayor;
     if (ref.kind === 'library') return st.lay.library;
     if (ref.kind === 'museum') return st.lay.museum;
     if (ref.kind === 'barn') return st.lay.barn;
@@ -164,8 +168,8 @@ export const selected = (): Selectable | null => resolve(st.selRef);
 export function select(obj: Selectable | null): void {
     st.selRef = !obj
         ? null
-        : obj.kind === 'tower'
-          ? { kind: 'tower' }
+        : obj.kind === 'tower' || obj.kind === 'mayor'
+          ? { kind: obj.kind }
           : obj.kind === 'library'
             ? { kind: 'library' }
             : obj.kind === 'museum' || obj.kind === 'barn'
@@ -201,6 +205,7 @@ export function rectOf(obj: Selectable): [number, number, number, number] {
     if (obj.kind === 'issue' || obj.kind === 'project') return [obj.hx - 3, obj.hy - 1, obj.hx + 64, obj.hy + 50];
     if (obj.kind === 'flat') return [obj.hx - 3, obj.hy - flatHeight(obj.floors.length), obj.hx + FLAT_W + 3, obj.hy + 2];
     if (obj.kind === 'tower') return [obj.hx - 2, obj.hy - 8, obj.hx + 34, obj.hy + 66];
+    if (obj.kind === 'mayor') return [obj.hx - 2, obj.hy - 8, obj.hx + 46, obj.hy + 60];
     if (obj.kind === 'library' || obj.kind === 'museum') return [obj.hx, obj.hy + 2, obj.hx + 48, obj.hy + 48];
     if (obj.kind === 'barn') return [obj.hx, obj.hy - 8, obj.hx + 52 * BARN_SCALE, obj.hy + 44 * BARN_SCALE];
     if (obj.kind === 'generator') return [obj.hx, obj.hy, obj.hx + 40, obj.hy + 34];
@@ -402,6 +407,18 @@ const PAPER_FROM = 6;
 export function paperWaiting(now = new Date()): boolean {
     if (now.getDay() === 0 || now.getDay() === 6 || now.getHours() < PAPER_FROM) return false;
     return prefs.get<string | null>('standupOpened', null) !== today(now);
+}
+
+/** The mayor's board: what is up to you and what waits for others, from what the village knows now (ADR 0044). */
+export function mayorBoard(): Board | null {
+    if (!st.lay) return null;
+    return boardOf({
+        lay: st.lay,
+        helpers: [...st.helpers.values()],
+        queued: st.queued,
+        unread: house => unreadMail(house).length,
+        standup: towerRinging() ? (st.world?.standupTime ?? null) : null,
+    });
 }
 
 /** Remembers that you opened today's stand-up, so the bell stops. */
