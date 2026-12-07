@@ -19,7 +19,13 @@ const SESSIONS_EVERY = 4 * 1000;
 // The renderer draws what the viewport shows; the viewport is made right after it.
 let view: Viewport | null = null;
 const renderer = createRenderer(byId<HTMLCanvasElement>('cv'), () => view?.camera() ?? null);
-const dock = createDock({ toast, onChange: changed });
+const dock = createDock({
+    toast,
+    onChange: () => {
+        st.testing = dock.live().filter(t => t.alive && t.purpose === 'test').length;
+        changed();
+    },
+});
 const details = createDetails(dock, {
     generatorBusy: () => void refreshGenerator(),
     worldChanged: () => refreshWorld(true),

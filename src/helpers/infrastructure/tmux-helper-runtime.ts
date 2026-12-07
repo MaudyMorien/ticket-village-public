@@ -4,7 +4,14 @@ import type { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { type IssueKey, parseIssueKey } from '../../shared-kernel/issue-key.js';
 import { parseProjectId, type ProjectId } from '../../shared-kernel/project-id.js';
-import type { HelperRuntime, RuntimeTerminal, StartInTerminal, TerminalConsole, TerminalListener } from '../application/ports.js';
+import type {
+    HelperPurpose,
+    HelperRuntime,
+    RuntimeTerminal,
+    StartInTerminal,
+    TerminalConsole,
+    TerminalListener,
+} from '../application/ports.js';
 
 // In-village terminals. Every helper runs in its own tmux session on the village's own tmux server
 // (socket "village"), so it keeps running when the server restarts. The server only attaches a tmux
@@ -25,6 +32,7 @@ interface Terminal {
     key: IssueKey | null;
     project: ProjectId | null;
     title: string;
+    purpose: HelperPurpose | null;
     createdAt: number;
     alive: boolean;
     proc: ChildProcess | null;
@@ -50,6 +58,7 @@ const info = (t: Terminal): RuntimeTerminal => ({
     key: t.key,
     project: t.project,
     title: t.title,
+    purpose: t.purpose,
     alive: t.alive,
     createdAt: t.createdAt,
 });
@@ -73,7 +82,7 @@ export class TmuxHelperRuntime implements HelperRuntime, TerminalConsole {
     }
 
     start(request: StartInTerminal): RuntimeTerminal {
-        const { key, project, title, cwd, prompt, resume, worktree, size } = request;
+        const { key, project, title, cwd, prompt, resume, worktree, size, purpose = null } = request;
         const id = randomUUID();
         const name = `village-${(project || key || 'helper').toLowerCase()}-${id.slice(0, 6)}`;
         const args = [...(resume ? ['--resume', resume] : []), ...(worktree ? ['-w', worktree] : []), ...(prompt ? [prompt] : [])];
@@ -107,10 +116,11 @@ export class TmuxHelperRuntime implements HelperRuntime, TerminalConsole {
             ['@village-key', key || ''],
             ['@village-project', project || ''],
             ['@village-title', title],
+            ['@village-purpose', purpose || ''],
         ] as const) {
             this.tmux(['set-option', '-t', name, option, value]);
         }
-        const t = this.entry({ id, name, key, project, title, createdAt: Date.now(), ...size });
+        const t = this.entry({ id, name, key, project, title, purpose, createdAt: Date.now(), ...size });
         this.attach(t);
         return info(t);
     }
@@ -140,14 +150,14 @@ export class TmuxHelperRuntime implements HelperRuntime, TerminalConsole {
         const listed = this.tmux([
             'list-sessions',
             '-F',
-            '#{session_name}|#{@village-id}|#{@village-key}|#{@village-project}|#{session_created}|#{@village-title}',
+            '#{session_name}|#{@village-id}|#{@village-key}|#{@village-project}|#{session_created}|#{@village-purpose}|#{@village-title}',
         ]);
         if (listed.status !== 0) return 0;
         let restored = 0;
         for (const line of listed.stdout.trim().split('\n').filter(Boolean)) {
             // tmux turns tabs into underscores, so the fields are separated by |.
             // The title goes last: it is the one field that may hold a |.
-            const [name = '', id, key, project, created, ...title] = line.split('|');
+            const [name = '', id, key, project, created, purpose, ...title] = line.split('|');
             if (!id || this.terminals.has(id)) continue;
             this.entry({
                 id,
@@ -155,6 +165,7 @@ export class TmuxHelperRuntime implements HelperRuntime, TerminalConsole {
                 key: parseIssueKey(key),
                 project: parseProjectId(project),
                 title: title.join('|') || name,
+                purpose: purpose === 'test' ? 'test' : null,
                 createdAt: Number(created) * 1000,
             });
             restored++;
@@ -207,7 +218,7 @@ export class TmuxHelperRuntime implements HelperRuntime, TerminalConsole {
     }
 
     private entry(
-        fields: Pick<Terminal, 'id' | 'name' | 'key' | 'project' | 'title' | 'createdAt'> & { cols?: number; rows?: number },
+        fields: Pick<Terminal, 'id' | 'name' | 'key' | 'project' | 'title' | 'purpose' | 'createdAt'> & { cols?: number; rows?: number },
     ): Terminal {
         const t: Terminal = {
             ...fields,

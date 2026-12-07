@@ -1,5 +1,5 @@
 // The details modal: what you clicked on the map, and its buttons.
-import type { IssueTask, IssueType, MoveIssueRequest, SendTaskRequest, StartTerminalResponse } from '../contract/index.js';
+import type { HelperPurpose, IssueTask, IssueType, MoveIssueRequest, SendTaskRequest, StartTerminalResponse } from '../contract/index.js';
 import { api } from './api.js';
 import type { Dock } from './dock.js';
 import { byId } from './dom.js';
@@ -14,6 +14,7 @@ import {
     libraryPanel,
     generatorPanel,
     labPanel,
+    type LabTest,
     museumPanel,
     flatPanel,
     barnPanel,
@@ -91,6 +92,8 @@ interface TaskRequest {
     forceNew?: boolean;
     /** The pull request it is about: a helper already on it gets the task. */
     pr?: { repo: string; num: number };
+    /** What a new helper is for, such as testing from the laboratory. */
+    purpose?: HelperPurpose | null;
 }
 
 /** What the details need from the page: a wake-up wants the generator read more often. */
@@ -170,7 +173,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         else if (sel.kind === 'flat') html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []));
         else if (sel.kind === 'tower') html = standupPanel(st.standup, st.standupError, st.world?.standupTime ?? null);
         else if (sel.kind === 'mayor') html = boardPanel(mayorBoard(), Boolean(st.tasks?.draft));
-        else if (sel.kind === 'lab') html = labPanel(Boolean(st.tasks?.lab), st.worktree);
+        else if (sel.kind === 'lab') html = labPanel(Boolean(st.tasks?.lab), st.worktree, labTests());
         else html = helperPanel(sel, choices, dock.live());
         if (html !== lastHtml) {
             const kept = typedFields();
@@ -221,6 +224,21 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         }
     }
 
+    /** The tests that run: helpers from the laboratory whose terminal is still open, newest first. */
+    function labTests(): LabTest[] {
+        const helpers = [...st.helpers.values()];
+        return dock
+            .live()
+            .filter(t => t.alive && t.purpose === 'test')
+            .sort((a, b) => b.createdAt - a.createdAt)
+            .map(t => ({
+                id: t.id,
+                key: t.key ?? t.title,
+                since: t.createdAt,
+                state: helpers.find(h => h.session.terminalId === t.id)?.session.state ?? null,
+            }));
+    }
+
     /** The laboratory sends a new helper to test the issue you gave (ADR 0047). */
     function startTest(b: HTMLButtonElement): void {
         const task = st.tasks?.lab;
@@ -240,6 +258,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             prompt: labPrompt(task.prompt, key, title, note.value),
             label: task.label.toLowerCase(),
             forceNew: true,
+            purpose: 'test',
         });
         field.value = '';
         note.value = '';
@@ -315,8 +334,8 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     }
 
     /** The server routes a task to the helper that already knows the work item (see the task router). */
-    async function routeTask({ key, project, prompt, title, label, forceNew = false, pr }: TaskRequest): Promise<void> {
-        const request: SendTaskRequest = { key, project: project?.id ?? null, pr, title, prompt, forceNew, worktree: st.worktree };
+    async function routeTask({ key, project, prompt, title, label, forceNew = false, pr, purpose = null }: TaskRequest): Promise<void> {
+        const request: SendTaskRequest = { key, project: project?.id ?? null, pr, title, prompt, forceNew, worktree: st.worktree, purpose };
         const result = await api.sendTask(request);
         const at = project?.name ?? key;
         if (result.outcome === 'app') {

@@ -1440,9 +1440,9 @@ export function crystalImage(look: Crystal): string {
 
 /**
  * The laboratory (ADR 0047): white tiles under a glass dome, flasks in the window and a big flask beside the
- * door that bubbles. 40 by 36 pixels from (x, y).
+ * door that bubbles while a helper tests. 40 by 36 pixels from (x, y).
  */
-export function laboratory(c: Ctx, x: number, y: number, t: number, L: Lights): void {
+export function laboratory(c: Ctx, x: number, y: number, t: number, L: Lights, busy = false): void {
     R(c, x + 2, y + 34, 36, 2, 'rgba(0,0,0,.2)');
     // The glass dome, with its ribs and a shine.
     c.fillStyle = '#a9d8e6';
@@ -1494,7 +1494,8 @@ export function laboratory(c: Ctx, x: number, y: number, t: number, L: Lights): 
     R(c, fx - 4, fy, 8, 1.5, '#4fc06a');
     if (L) L.push([fx - 3, fy - 1, 6, 4, '#7df59a']);
     R(c, fx - 2.5, fy - 3, 1.5, 1.5, 'rgba(255,255,255,.8)');
-    for (let k = 0; k < 3; k++) {
+    // Bubbles rise while a helper tests.
+    for (let k = 0; busy && k < 3; k++) {
         const p = (t * 0.6 + k / 3) % 1;
         R(
             c,

@@ -98,6 +98,8 @@ export const st = {
     history: [] as Session[],
     tasks: null as Tasks | null,
     worktree: Boolean(prefs.get('worktree', false)),
+    /** Helpers from the laboratory whose terminal still runs (ADR 0047): its flask bubbles while there are any. */
+    testing: 0,
     helpers: new Map<string, Helper>(),
     selRef: null as SelectionRef | null,
     hover: null as Selectable | null,

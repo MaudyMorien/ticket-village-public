@@ -97,6 +97,7 @@ export const helperRoutes =
                 forceNew: Boolean(body.forceNew),
                 pr: pullRequestFrom(body.pr),
                 worktree: Boolean(body.worktree),
+                purpose: body.purpose === 'test' ? 'test' : null,
                 size: sizeOf(body),
             });
             sendJson(res, 200, result);

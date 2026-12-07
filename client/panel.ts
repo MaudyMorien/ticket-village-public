@@ -1,6 +1,7 @@
 // HTML for the details modal. All text from Jira, GitHub and sessions goes through esc().
 import type {
     BookInfo,
+    SessionState,
     BookResponse,
     DockerEnvironmentStatus,
     GeneratorStatus,
@@ -351,11 +352,39 @@ const stepBox = (step: NextStep | null): string =>
         : '';
 
 /** The laboratory (ADR 0047): a helper tests the issue you give it. */
-export function labPanel(ready: boolean, worktree: boolean): string {
+/** A helper from the laboratory at work (ADR 0047). */
+export interface LabTest {
+    /** Its terminal. */
+    id: string;
+    key: string;
+    since: number;
+    state: SessionState | null;
+}
+
+const LAB_STATE: Record<SessionState, string> = {
+    working: 'testing',
+    waiting: 'waits for you',
+    idle: 'done: read the report',
+    ended: 'ended',
+};
+
+const labTestsBox = (tests: LabTest[]): string =>
+    tests.length
+        ? `<p class="section-title">Tests running <span class="muted">(${tests.length})</span></p>
+            <ul class="list board">${tests
+                .map(
+                    test =>
+                        `<li><span class="board-line"><b>${esc(test.key)}</b> ${test.state ? LAB_STATE[test.state] : 'starting'} <span class="muted">· ${ago(test.since)}</span></span>${button('open-term', 'Open terminal', test.state === 'waiting' || test.state === 'idle', ` data-id="${esc(test.id)}"`)}</li>`,
+                )
+                .join('')}</ul>`
+        : '';
+
+export function labPanel(ready: boolean, worktree: boolean, tests: LabTest[] = []): string {
     return `
         <div class="p-head"><span>Laboratory</span><span class="type t-tower">Testing</span></div>
         <div class="p-body">
             <p>A helper tests an issue for you: it reads the issue, its comments and test cases, and tests it.</p>
+            ${labTestsBox(tests)}
             ${
                 ready
                     ? `<p class="section-title">What do you want to test?</p>

@@ -28,9 +28,14 @@ export interface TerminalSize {
 }
 
 /** A helper in a village terminal, as the page lists it. */
+/** What a helper was started for, when the village needs to know: `test`, from the laboratory (ADR 0047). */
+export type HelperPurpose = 'test';
+
 export interface RuntimeTerminal extends VillageTerminal {
     title: string;
     createdAt: number;
+    /** What the helper is for, when it is special. */
+    purpose?: HelperPurpose | null;
 }
 
 export interface StartInTerminal {
@@ -45,6 +50,8 @@ export interface StartInTerminal {
     /** The name of a git worktree to create for the helper. */
     worktree: string | null;
     size: TerminalSize;
+    /** What the helper is for; kept with its terminal. */
+    purpose?: HelperPurpose | null;
 }
 
 /** Where helpers run that the village started: terminals that keep running when the server stops. */

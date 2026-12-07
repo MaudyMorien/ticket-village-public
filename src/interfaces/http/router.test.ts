@@ -224,8 +224,14 @@ describe('HTTP interface', () => {
             forceNew: false,
             pr: null,
             worktree: false,
+            purpose: null,
             size: { cols: 90, rows: 32 },
         });
+        // A test from the laboratory says so; anything else is no purpose.
+        await post('/api/tasks/send', { key: 'CAM-1', prompt: 'Test CAM-1', forceNew: true, purpose: 'test' });
+        assert.equal((sent.at(-1) as { purpose: string }).purpose, 'test');
+        await post('/api/tasks/send', { key: 'CAM-1', prompt: 'x', purpose: 'rm -rf' });
+        assert.equal((sent.at(-1) as { purpose: null }).purpose, null);
     });
 
     it('sends a task about a pull request and refuses one that is not', async () => {

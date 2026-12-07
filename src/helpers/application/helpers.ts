@@ -8,6 +8,7 @@ import type { TaskCatalog } from '../domain/task.js';
 import { type Home, routeTask } from '../domain/task-router.js';
 import {
     type DesktopApp,
+    type HelperPurpose,
     HelperRequestError,
     type HelperRuntime,
     type ProjectDirectory,
@@ -73,6 +74,8 @@ export interface StartHelperRequest {
     /** Let Claude Code make a git worktree for the helper. */
     worktree: boolean;
     size: TerminalSize;
+    /** What the helper is for, such as testing from the laboratory. */
+    purpose?: HelperPurpose | null;
 }
 
 /**
@@ -92,7 +95,7 @@ export class StartHelper {
         this.clock = clock;
     }
 
-    execute({ key, project, title, prompt, worktree, size }: StartHelperRequest): StartResult {
+    execute({ key, project, title, prompt, worktree, size, purpose = null }: StartHelperRequest): StartResult {
         if (!prompt.trim()) {
             throw new HelperRequestError('invalid', 'Send a prompt for the new helper.');
         }
@@ -110,6 +113,7 @@ export class StartHelper {
             resume: null,
             worktree: worktree ? `village-${(project || key || 'helper').toLowerCase()}-${this.clock.now().toString(36)}` : null,
             size,
+            purpose,
         });
     }
 }

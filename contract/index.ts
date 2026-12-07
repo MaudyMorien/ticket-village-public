@@ -327,6 +327,8 @@ export interface TerminalInfo {
     key: string | null;
     project: string | null;
     title: string;
+    /** What the helper was started for, when it is special: `test` for one from the laboratory (ADR 0047). */
+    purpose?: HelperPurpose | null;
     alive: boolean;
     createdAt: number;
 }
@@ -433,6 +435,9 @@ export interface ErrorResponse {
 }
 
 /** A task for a work item or pull request; the server routes it to the helper that already knows the work item. */
+/** What a helper was started for, when the village needs to know: `test`, from the laboratory. */
+export type HelperPurpose = 'test';
+
 export interface SendTaskRequest {
     /** The work item, or null for a pull request without one or a private project. */
     key: string | null;
@@ -447,6 +452,8 @@ export interface SendTaskRequest {
     pr?: PullRequestRef | null;
     /** Let Claude Code make a git worktree for a new helper. */
     worktree?: boolean;
+    /** What a new helper is for, such as testing from the laboratory. */
+    purpose?: HelperPurpose | null;
     cols?: number;
     rows?: number;
 }
