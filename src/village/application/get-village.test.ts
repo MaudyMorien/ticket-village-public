@@ -119,6 +119,7 @@ describe('GetVillage', () => {
         const asks: Record<string, string> = {
             'CAM-1': '2026-12-01T09:00:00.000Z',
             'CAM-5': '2026-11-25T09:00:00.000Z',
+            'CAM-8': '2026-12-01T08:00:00.000Z',
             'CAM-9': '2026-11-01T09:00:00.000Z',
         };
         const items: WorkItem[] = [
@@ -127,6 +128,7 @@ describe('GetVillage', () => {
             { ...item('CAM-3', 'b2'), stage: 'acc' },
             { ...item('CAM-4', 'a1'), stage: 'staging', updatedAt: '2026-10-01T10:00:00Z' },
             { ...item('CAM-5', 'a1'), stage: 'acc' },
+            { ...item('CAM-9', 'a1'), stage: 'staging' },
         ];
         const getVillage = new GetVillage(
             {
@@ -136,8 +138,8 @@ describe('GetVillage', () => {
                 testerAsks: {
                     all: () => ({ ...asks }),
                     set: () => {},
-                    keepOnly: keys => {
-                        for (const key of Object.keys(asks)) if (!keys.has(key)) delete asks[key];
+                    forget: keys => {
+                        for (const key of Object.keys(asks)) if (keys.has(key)) delete asks[key];
                     },
                 },
             },
@@ -155,9 +157,15 @@ describe('GetVillage', () => {
             'CAM-4': [null, undefined, 0, false],
             // Asked on Wednesday a week ago: four workdays without news, time for a poke.
             'CAM-5': [null, '2026-11-25T09:00:00.000Z', 0, true],
+            'CAM-9': [null, undefined, 0, false],
         });
-        // CAM-9 left Testing: a next round needs a new ask.
-        assert.deepEqual(Object.keys(asks), ['CAM-1', 'CAM-5']);
+        // CAM-9 left Testing: a next round needs a new ask. CAM-8 is missing from Jira's answer for a moment: kept.
+        assert.deepEqual(Object.keys(asks), ['CAM-1', 'CAM-5', 'CAM-8']);
+        // Asked after the village was read: shows at once, from the cache too.
+        asks['CAM-2'] = '2026-12-02T09:00:00.000Z';
+        const again = await getVillage.execute();
+        assert.equal(again.issues.find(i => i.key === 'CAM-2')?.testerAskedAt, '2026-12-02T09:00:00.000Z');
+        assert.equal(again.issues.find(i => i.key === 'CAM-3')?.testerAskedAt, undefined);
     });
 
     it('makes houses of work items: yours, a colleague’s or up for grabs', async () => {

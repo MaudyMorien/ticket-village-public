@@ -16,8 +16,20 @@ const MOST = 4;
 /** A message that starts with "Could not" is an error, unless the caller says otherwise. */
 const kindOf = (message: string): ToastKind => (/^(could not|couldn't|can't|cannot)\b/i.test(message) ? 'error' : 'info');
 
+/**
+ * Where the signs go. An open modal dialog covers the page and makes the rest of it inert, so while one is
+ * open the signs move inside it, and back when it closes: a question from the details must be seen and answered.
+ */
 function stack(): HTMLElement | null {
-    return document.getElementById('toasts');
+    const host = document.getElementById('toasts');
+    if (!host) return null;
+    const modal = document.querySelector<HTMLDialogElement>('dialog[open]:modal');
+    if (modal && host.parentElement !== modal) {
+        const home = host.parentElement;
+        modal.append(host);
+        modal.addEventListener('close', () => home?.append(host), { once: true });
+    }
+    return host;
 }
 
 /** A sign with an icon, the text and a close button; it goes by itself after `stays` milliseconds, unless null. */

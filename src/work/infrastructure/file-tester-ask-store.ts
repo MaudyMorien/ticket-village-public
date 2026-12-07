@@ -28,9 +28,9 @@ export class FileTesterAskStore implements TesterAskStore {
         this.write(all);
     }
 
-    keepOnly(keys: ReadonlySet<string>): void {
+    forget(keys: ReadonlySet<string>): void {
         const all = this.all();
-        const kept = Object.fromEntries(Object.entries(all).filter(([key]) => keys.has(key)));
+        const kept = Object.fromEntries(Object.entries(all).filter(([key]) => !keys.has(key)));
         if (Object.keys(kept).length !== Object.keys(all).length) this.write(kept);
     }
 

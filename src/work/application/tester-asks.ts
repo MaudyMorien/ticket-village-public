@@ -7,8 +7,11 @@ export interface TesterAskStore {
     all(): Record<string, string>;
     /** Remembers that you asked, or forgets it with null. */
     set(key: IssueKey, at: string | null): void;
-    /** Forgets every issue that is not among these: it left Testing, and a next round needs a new ask. */
-    keepOnly(keys: ReadonlySet<string>): void;
+    /**
+     * Forgets these issues: they were seen outside Testing, and a next round needs a new ask. Only issues seen
+     * elsewhere: Jira's search lags a little behind a change, so an issue missing for a moment keeps its ask.
+     */
+    forget(keys: ReadonlySet<string>): void;
 }
 
 /** You say the tester was asked, or take it back. */

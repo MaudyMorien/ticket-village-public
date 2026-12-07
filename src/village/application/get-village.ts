@@ -100,7 +100,7 @@ export class GetVillage {
 
     async execute({ fresh = false } = {}): Promise<World> {
         if (!fresh && this.cached && this.clock.now() - this.cached.at < TTL) {
-            return this.cached.world;
+            return this.withAsks(this.cached.world);
         }
         this.pending ??= this.build()
             .then(world => {
@@ -110,7 +110,27 @@ export class GetVillage {
             .finally(() => {
                 this.pending = null;
             });
-        return this.pending;
+        return this.withAsks(await this.pending);
+    }
+
+    /**
+     * The tester asks as they are now, also on a world from the cache or from a read that began before you
+     * asked: an ask shows at once and stays shown (ADR 0036).
+     */
+    private withAsks(world: World): World {
+        const store = this.sources.testerAsks;
+        if (!store) return world;
+        const asked = store.all();
+        const now = new Date(this.clock.now());
+        return {
+            ...world,
+            issues: world.issues.map(issue => {
+                if (issue.testerAskedAt === undefined) return issue;
+                const { pokeTester: _poke, ...rest } = issue;
+                const at = asked[issue.key] ?? null;
+                return { ...rest, testerAskedAt: at, ...(at && timeToPoke(at, now) ? { pokeTester: true } : {}) };
+            }),
+        };
     }
 
     private async build(): Promise<World> {
@@ -153,10 +173,10 @@ export class GetVillage {
         };
     }
 
-    /** The work items as houses; asks for testers that no longer matter are forgotten on the way. */
+    /** The work items as houses; asks for issues seen outside Testing are forgotten on the way. */
     private houses(items: WorkItem[], myAccountId: string, now: number): Issue[] {
         const testing = new Set(items.filter(i => i.assignee?.accountId === myAccountId && i.stage === 'acc').map(i => i.key));
-        this.sources.testerAsks?.keepOnly(testing);
+        this.sources.testerAsks?.forget(new Set(items.filter(i => i.stage !== 'acc').map(i => i.key)));
         const asked = this.sources.testerAsks?.all() ?? {};
         return items.map(item => this.house(item, myAccountId, now, testing.has(item.key) ? (asked[item.key] ?? null) : undefined));
     }
