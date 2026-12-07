@@ -92,6 +92,7 @@ export function createViewport(
             (st.lay.museum && inside(rectOf(st.lay.museum)) ? st.lay.museum : null) ||
             (st.lay.barn && inside(rectOf(st.lay.barn)) ? st.lay.barn : null) ||
             (generatorShown() && st.lay.generator && inside(rectOf(st.lay.generator)) ? st.lay.generator : null) ||
+            (st.lay.lab && inside(rectOf(st.lay.lab)) ? st.lay.lab : null) ||
             st.lay.booths.find(b => inside(rectOf(b))) ||
             st.lay.visitors.find(v => inside([v.hx - 5, v.hy - 18, v.hx + 5, v.hy + 3]))?.pr ||
             st.lay.decorations.find(d => inside(rectOf(d))) ||

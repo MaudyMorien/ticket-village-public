@@ -1571,7 +1571,8 @@ button.stat:active {
     margin-bottom: 6px;
 }
 .new-issue select,
-.new-issue input {
+.new-issue input,
+.text-field {
     font: inherit;
     font-size: 14px;
     color: var(--ink);
@@ -1586,4 +1587,12 @@ button.stat:active {
 .new-issue input {
     flex: 1;
     min-width: 0;
+}
+
+/* The laboratory (ADR 0047). */
+.text-field {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 6px;
 }

@@ -165,6 +165,12 @@ export function museumSpot(): { x: number; y: number } | null {
     return { x: (SQUARE_PLOT.vx + PLOT_W - 5) * T, y: (SQUARE.vy + 1) * T };
 }
 
+/** The laboratory below the museum, across from the generator: where helpers test issues (ADR 0047). 40 by 36 pixels. */
+export function labSpot(): { x: number; y: number } | null {
+    if (!SQUARE || !SQUARE_PLOT) return null;
+    return { x: (SQUARE_PLOT.vx + PLOT_W - 5) * T + 4, y: (SQUARE.vy + 5) * T + 6 };
+}
+
 /**
  * The spots around the square where decorations stand, nearest first, as the top left of a 16 pixel
  * cell in map pixels: the top row of the cobbles, and every other tile of the grass around it, but not
@@ -178,12 +184,14 @@ export function decorationSlots(): { x: number; y: number }[] {
     const library = librarySpot();
     const museum = museumSpot();
     const generator = generatorSpot();
+    const lab = labSpot();
     const clear = (spot: { x: number; y: number } | null, x: number, y: number): boolean =>
         !(spot && x * T >= spot.x - T && x * T < spot.x + 3 * T && y * T >= spot.y - T && y * T < spot.y + 3 * T);
     const free = (x: number, y: number): boolean =>
         clear(library, x, y) &&
         clear(museum, x, y) &&
         clear(generator, x, y) &&
+        clear(lab, x, y) &&
         !(x >= sq.vx - 1 && x <= sq.vx + sq.w && y >= sq.vy - 1 && y <= sq.vy + sq.h) &&
         !(x >= mid - 2 && x <= mid + 1 && y >= sq.vy + sq.h) &&
         !(x <= plot.vx + 9 && y <= plot.vy + 1);

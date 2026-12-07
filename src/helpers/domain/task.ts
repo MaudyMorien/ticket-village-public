@@ -23,4 +23,6 @@ export interface TaskCatalog {
     book?: PullRequestTask;
     /** Grabbing a work item nobody has: put it on your name, in progress, and pick it up (ADR 0045). */
     grab?: PullRequestTask;
+    /** Testing a work item from the laboratory (ADR 0047). */
+    lab?: PullRequestTask;
 }

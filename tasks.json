@@ -43,5 +43,9 @@
   "grab": {
     "label": "Grab it",
     "prompt": "Grab {key}: {title}. First assign it to me in Jira and move it to In Progress, then pick it up."
+  },
+  "lab": {
+    "label": "Test it",
+    "prompt": "Test {key}: {title}. Read the issue, its comments and its test cases, work out what has to be tested and where, test it, and report what passed and what did not. Do not change the code."
   }
 }

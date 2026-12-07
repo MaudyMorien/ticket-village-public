@@ -403,7 +403,7 @@ describe('layoutWorld', () => {
         }));
         const lay = layoutWorld({ ...world([issue('CAM-1')]), decorations: merged, generatedAt: Date.parse('2027-01-15T12:00:00Z') });
         const tower = lay.tower!;
-        assert.ok(lay.decorations.length > 20);
+        assert.ok(lay.decorations.length > 15);
         assert.equal(lay.decorations.length + lay.hiddenDecorations, 200);
         assert.equal(lay.decorations.at(-1)?.key, 'CAM-200');
         const spots = new Set(lay.decorations.map(d => `${d.hx},${d.hy}`));

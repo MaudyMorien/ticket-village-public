@@ -5,6 +5,7 @@ import type { Dock } from './dock.js';
 import { byId } from './dom.js';
 import { type Cue, sound } from './sound.js';
 import type { Animal, House, ProjectHouse } from './layout.js';
+import { issueKeyIn, labPrompt } from './lab.js';
 import type { BoardItem } from './overview.js';
 import {
     bookPanel,
@@ -12,6 +13,7 @@ import {
     decorationPanel,
     libraryPanel,
     generatorPanel,
+    labPanel,
     museumPanel,
     flatPanel,
     barnPanel,
@@ -54,7 +56,7 @@ import { ask, copy, toast } from './toast.js';
 const HELPER_PROMPT = (key: string): string => `Pak ${key} op`;
 const REVIEW_PROMPT = (pr: Animal): string => `Review ${pr.url}`;
 // Actions that open a helper terminal close the modal, so the terminal is in view.
-const TERMINAL_ACTIONS = ['open-term', 'task', 'grab', 'pr-task', 'project-task', 'resume-helper', 'mayor-act'];
+const TERMINAL_ACTIONS = ['open-term', 'task', 'grab', 'lab-start', 'pr-task', 'project-task', 'resume-helper', 'mayor-act'];
 
 export interface Details {
     /** Selects a thing and shows its details. */
@@ -75,6 +77,7 @@ const OPEN_CUE: Partial<Record<Selectable['kind'], Cue>> = {
     tower: 'ding',
     mayor: 'ding',
     generator: 'hum',
+    lab: 'hum',
 };
 
 interface TaskRequest {
@@ -167,6 +170,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         else if (sel.kind === 'flat') html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []));
         else if (sel.kind === 'tower') html = standupPanel(st.standup, st.standupError, st.world?.standupTime ?? null);
         else if (sel.kind === 'mayor') html = boardPanel(mayorBoard());
+        else if (sel.kind === 'lab') html = labPanel(Boolean(st.tasks?.lab), st.worktree);
         else html = helperPanel(sel, choices, dock.live());
         if (html !== lastHtml) {
             const kept = typedFields();
@@ -215,6 +219,30 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             b.disabled = false;
             toast(`Could not move ${house.key}: ${(err as Error).message}`, 'error');
         }
+    }
+
+    /** The laboratory sends a new helper to test the issue you gave (ADR 0047). */
+    function startTest(b: HTMLButtonElement): void {
+        const task = st.tasks?.lab;
+        const field = byId<HTMLInputElement>('labIssue');
+        const key = issueKeyIn(field.value);
+        if (!task) return;
+        if (!key) {
+            toast('Give an issue link or key, like CAM-1234.');
+            field.focus();
+            return;
+        }
+        const title = st.lay?.houses.find(h => h.key === key)?.title ?? '';
+        const note = byId<HTMLTextAreaElement>('labNote');
+        sendTask(b, {
+            key,
+            title,
+            prompt: labPrompt(task.prompt, key, title, note.value),
+            label: task.label.toLowerCase(),
+            forceNew: true,
+        });
+        field.value = '';
+        note.value = '';
     }
 
     /** The mayor puts up a new issue (ADR 0045), then shows its house once the village has it. */
@@ -644,6 +672,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         } else if (act === 'copy-book-path' && st.book) copy(st.book.path, 'The path');
         else if (act === 'give-book') giveBook(b);
         else if (act === 'new-issue') void newIssue(b);
+        else if (act === 'lab-start') startTest(b);
         else if (act === 'board-go' || act === 'mayor-act') {
             const board = mayorBoard();
             const item = (b.dataset.list === 'others' ? board?.others : board?.mine)?.[Number(b.dataset.i)];

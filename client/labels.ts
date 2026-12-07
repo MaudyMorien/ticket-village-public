@@ -118,6 +118,7 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
             if (lay.library) label(lay.library, lay.library.hx + 24, lay.library.hy + 50, 'Library', 'Library: the memory of Claude Code');
             // Its text follows the generator, which is read more often than the village: see sync().
             if (lay.generator) label(lay.generator, lay.generator.hx + 20, lay.generator.hy + 36, '', 'Generator');
+            if (lay.lab) label(lay.lab, lay.lab.hx + 20, lay.lab.hy + 38, 'Laboratory', 'Laboratory: a helper tests an issue');
             if (lay.barn) {
                 const n = lay.barn.merged.length;
                 const inside = lay.barn.inside;

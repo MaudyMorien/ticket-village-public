@@ -371,6 +371,8 @@ export interface Tasks {
     book?: PrTask;
     /** Grabbing an issue nobody has: the helper puts it on your name and in progress (ADR 0045); {key}, {title}. */
     grab?: PrTask;
+    /** Testing an issue from the laboratory (ADR 0047); {key}, {title}. */
+    lab?: PrTask;
 }
 
 export interface OpenSessionRequest {

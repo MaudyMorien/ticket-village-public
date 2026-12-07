@@ -578,6 +578,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 );
             }
             if (lay.barn) S.barnTally(sctx, lay.barn.hx - 26, lay.barn.hy + 44 * M.BARN_SCALE - 19, lay.barn.inside);
+            if (lay.lab) S.laboratory(sctx, lay.lab.hx, lay.lab.hy, reduceMotion ? 0 : t, lights);
             if (lay.museum) S.museum(sctx, lay.museum.hx, lay.museum.hy, lay.museum.crystals.slice(-3), t, lights);
             if (lay.tower) {
                 S.clockTower(sctx, lay.tower.hx, lay.tower.hy, new Date(), bell(), t, lights);

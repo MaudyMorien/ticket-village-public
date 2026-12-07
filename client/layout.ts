@@ -14,6 +14,7 @@ import {
     barnSpot,
     generatorSpot,
     museumSpot,
+    labSpot,
     HOUSES_PER_ROW,
     PENS,
     type Pen,
@@ -173,6 +174,13 @@ export interface GeneratorHouse {
     hy: number;
 }
 
+/** The laboratory below the museum: start a helper that tests an issue (ADR 0047). */
+export interface Lab {
+    kind: 'lab';
+    hx: number;
+    hy: number;
+}
+
 /** The crystal museum across the square: a crystal for every season gone by, as big as what you finished in it. */
 /** The barn on the farm (ADR 0034): your pull requests merged this sprint, the farm's merged animals inside. */
 export interface Barn {
@@ -240,6 +248,7 @@ export interface Layout {
     museum: Museum | null;
     barn: Barn | null;
     generator: GeneratorHouse | null;
+    lab: Lab | null;
     /**
      * This season's decorations that fit around the square, oldest nearest; `hiddenDecorations` did not fit.
      * The ones from earlier seasons went into storage at the change of season: `storedDecorations`.
@@ -516,6 +525,10 @@ export function layoutWorld(world: World): Layout {
         generator: (() => {
             const at = generatorSpot();
             return at ? { kind: 'generator' as const, hx: at.x, hy: at.y } : null;
+        })(),
+        lab: (() => {
+            const at = labSpot();
+            return at ? { kind: 'lab' as const, hx: at.x, hy: at.y } : null;
         })(),
         museum: (() => {
             const at = museumSpot();

@@ -23,6 +23,7 @@ import {
     layoutWorld,
     type Library,
     type GeneratorHouse,
+    type Lab,
     type Museum,
     type Ornament,
     type Place,
@@ -50,7 +51,8 @@ export interface Helper {
 }
 
 /** Anything you can click on the map. */
-export type Selectable = Place | Animal | Helper | Tower | MayorHouse | Booth | Ornament | Library | Museum | GeneratorHouse | Flat | Barn;
+export type Selectable =
+    Place | Animal | Helper | Tower | MayorHouse | Booth | Ornament | Library | Museum | GeneratorHouse | Lab | Flat | Barn;
 type SelectionRef =
     | { kind: 'tower' }
     | { kind: 'mayor' }
@@ -58,6 +60,7 @@ type SelectionRef =
     | { kind: 'museum' }
     | { kind: 'barn' }
     | { kind: 'generator' }
+    | { kind: 'lab' }
     | { kind: 'decoration'; key: string }
     | { kind: 'booth'; key: string }
     | { kind: 'issue'; key: string }
@@ -155,6 +158,7 @@ function resolve(ref: SelectionRef | null): Selectable | null {
     if (ref.kind === 'museum') return st.lay.museum;
     if (ref.kind === 'barn') return st.lay.barn;
     if (ref.kind === 'generator') return generatorShown() ? st.lay.generator : null;
+    if (ref.kind === 'lab') return st.lay.lab;
     if (ref.kind === 'decoration') return st.lay.decorations.find(d => d.key === ref.key) || null;
     if (ref.kind === 'booth') return st.lay.booths.find(b => b.key === ref.key) || null;
     if (ref.kind === 'issue') return st.lay.houses.find(h => h.key === ref.key) || null;
@@ -168,7 +172,7 @@ export const selected = (): Selectable | null => resolve(st.selRef);
 export function select(obj: Selectable | null): void {
     st.selRef = !obj
         ? null
-        : obj.kind === 'tower' || obj.kind === 'mayor'
+        : obj.kind === 'tower' || obj.kind === 'mayor' || obj.kind === 'lab'
           ? { kind: obj.kind }
           : obj.kind === 'library'
             ? { kind: 'library' }
@@ -209,6 +213,7 @@ export function rectOf(obj: Selectable): [number, number, number, number] {
     if (obj.kind === 'library' || obj.kind === 'museum') return [obj.hx, obj.hy + 2, obj.hx + 48, obj.hy + 48];
     if (obj.kind === 'barn') return [obj.hx, obj.hy - 8, obj.hx + 52 * BARN_SCALE, obj.hy + 44 * BARN_SCALE];
     if (obj.kind === 'generator') return [obj.hx, obj.hy, obj.hx + 40, obj.hy + 34];
+    if (obj.kind === 'lab') return [obj.hx, obj.hy, obj.hx + 40, obj.hy + 36];
     if (obj.kind === 'decoration') return [obj.hx, obj.hy, obj.hx + 16, obj.hy + 16];
     if (obj.kind === 'booth') return [obj.hx - 2, obj.hy - 6, obj.hx + 34, obj.hy + 31];
     if (obj.kind === 'pr') return [obj.cx - 4, obj.cy - 4, obj.cx + 18, obj.cy + 13];

@@ -1439,6 +1439,75 @@ export function crystalImage(look: Crystal): string {
 }
 
 /**
+ * The laboratory (ADR 0047): white tiles under a glass dome, flasks in the window and a big flask beside the
+ * door that bubbles. 40 by 36 pixels from (x, y).
+ */
+export function laboratory(c: Ctx, x: number, y: number, t: number, L: Lights): void {
+    R(c, x + 2, y + 34, 36, 2, 'rgba(0,0,0,.2)');
+    // The glass dome, with its ribs and a shine.
+    c.fillStyle = '#a9d8e6';
+    c.beginPath();
+    c.arc(x + 17, y + 15, 12, Math.PI, 0);
+    c.fill();
+    c.strokeStyle = '#4a6a7a';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(x + 17, y + 15, 12, Math.PI, 0);
+    c.stroke();
+    for (const dx of [-6, 0, 6]) R(c, x + 17 + dx - 0.5, y + 4 + Math.abs(dx) / 2, 1, 11 - Math.abs(dx) / 2, 'rgba(74,106,122,.6)');
+    R(c, x + 8, y + 10, 18, 1, 'rgba(74,106,122,.5)');
+    R(c, x + 10, y + 7, 3, 2, 'rgba(255,255,255,.7)');
+    R(c, x + 17, y + 2, 1, 2, '#4a6a7a');
+    R(c, x + 16, y + 1, 3, 1, '#c0392b');
+    // White tiled walls, shaded on the right.
+    R(c, x + 3, y + 15, 28, 19, '#eef2f2');
+    for (let row = 0; row < 4; row++) R(c, x + 3, y + 19 + row * 4, 28, 0.5, '#cfd8da');
+    R(c, x + 27, y + 15, 4, 19, 'rgba(40,60,70,.15)');
+    R(c, x + 2, y + 14, 30, 1.5, '#4a6a7a');
+    // A teal door with a window.
+    R(c, x + 6, y + 23, 8, 11, '#2f6b73');
+    R(c, x + 7, y + 24, 6, 10, '#3f8790');
+    R(c, x + 8, y + 25, 4, 3, '#a9d8e6');
+    R(c, x + 11.5, y + 30, 1, 1, '#f0c040');
+    // The window with flasks on the sill, glowing at night.
+    R(c, x + 17, y + 18, 10, 8, '#4a6a7a');
+    R(c, x + 18, y + 19, 8, 6, '#dff1f6');
+    if (L) L.push([x + 18, y + 19, 8, 6, '#bff3c8']);
+    R(c, x + 19, y + 22, 2, 3, '#4fc06a');
+    R(c, x + 19.5, y + 20.5, 1, 1.5, '#9ab');
+    R(c, x + 22, y + 21, 2, 4, '#a35bd0');
+    R(c, x + 24.5, y + 23, 1.5, 2, '#f08a30');
+    R(c, x + 17, y + 26, 10, 1, '#cfd8da');
+    // The big flask beside the door, bubbling green.
+    const fx = x + 35;
+    const fy = y + 29;
+    R(c, fx - 1, fy - 8, 2, 4, 'rgba(220,240,245,.9)');
+    R(c, fx - 1.5, fy - 9, 3, 1, '#4a6a7a');
+    c.fillStyle = 'rgba(220,240,245,.9)';
+    c.beginPath();
+    c.arc(fx, fy, 4.5, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#4fc06a';
+    c.beginPath();
+    c.arc(fx, fy, 4.5, 0.15 * Math.PI, 0.85 * Math.PI);
+    c.fill();
+    R(c, fx - 4, fy, 8, 1.5, '#4fc06a');
+    if (L) L.push([fx - 3, fy - 1, 6, 4, '#7df59a']);
+    R(c, fx - 2.5, fy - 3, 1.5, 1.5, 'rgba(255,255,255,.8)');
+    for (let k = 0; k < 3; k++) {
+        const p = (t * 0.6 + k / 3) % 1;
+        R(
+            c,
+            Math.round((fx - 0.5 + Math.sin(p * 7 + k) * 1.2) * 2) / 2,
+            Math.round((fy - 9 - p * 9) * 2) / 2,
+            1,
+            1,
+            `rgba(125,245,154,${1 - p})`,
+        );
+    }
+}
+
+/**
  * The crystal museum: a white hall with columns and a pediment; the newest crystals stand in the four
  * lit showcases between the columns (the newest three), the empty ones wait for seasons to come.
  */

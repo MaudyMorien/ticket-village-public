@@ -350,6 +350,24 @@ const stepBox = (step: NextStep | null): string =>
           }</div>`
         : '';
 
+/** The laboratory (ADR 0047): a helper tests the issue you give it. */
+export function labPanel(ready: boolean, worktree: boolean): string {
+    return `
+        <div class="p-head"><span>Laboratory</span><span class="type t-tower">Testing</span></div>
+        <div class="p-body">
+            <p>A helper tests an issue for you: it reads the issue, its comments and test cases, and tests it.</p>
+            ${
+                ready
+                    ? `<p class="section-title">What do you want to test?</p>
+            <input id="labIssue" class="text-field" type="text" placeholder="An issue link or key, like CAM-1234" aria-label="Issue">
+            <textarea id="labNote" class="prompt" rows="3" maxlength="5000" placeholder="Anything to pay attention to? (optional)" aria-label="Note"></textarea>
+            <div class="actions">${button('lab-start', 'Start testing', true)}</div>
+            <label class="check"><input type="checkbox" id="useWorktree"${worktree ? ' checked' : ''}> New helpers get their own worktree</label>`
+                    : '<p class="muted">Add a <code>lab</code> task to tasks.json (or tasks.local.json) to test from here.</p>'
+            }
+        </div>`;
+}
+
 /** The last ended helper, offered to continue. */
 const lastHelperBox = (last: Session): string => `<div class="box">
                 <p class="section-title">Last helper</p>
