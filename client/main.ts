@@ -22,7 +22,7 @@ const renderer = createRenderer(byId<HTMLCanvasElement>('cv'), () => view?.camer
 const dock = createDock({ toast, onChange: changed });
 const details = createDetails(dock, {
     generatorBusy: () => void refreshGenerator(),
-    worldChanged: () => void refreshWorld(true),
+    worldChanged: () => refreshWorld(true),
     focus: obj => viewport.focus(obj),
 });
 const viewport = createViewport(renderer.canvas, { open: details.open, redraw: renderer.redraw, modalOpen: details.isOpen });

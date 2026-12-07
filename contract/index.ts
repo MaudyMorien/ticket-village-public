@@ -369,6 +369,8 @@ export interface Tasks {
     pr: Partial<Record<Mood | 'review', PrTask>>;
     /** Handing a book from the library to a helper; {path} is the note's file. */
     book?: PrTask;
+    /** Grabbing an issue nobody has: the helper puts it on your name and in progress (ADR 0045); {key}, {title}. */
+    grab?: PrTask;
 }
 
 export interface OpenSessionRequest {
@@ -398,6 +400,23 @@ export interface TerminalInputRequest {
 export interface TerminalResizeRequest {
     cols: number;
     rows: number;
+}
+
+/** POST /api/issues: the mayor puts a new issue up for grabs (ADR 0045). */
+export interface NewIssueRequest {
+    type: IssueType;
+    title: string;
+    /** Plain text, blank lines between paragraphs; may be empty. */
+    description: string;
+}
+
+export interface NewIssueResponse {
+    key: string;
+}
+
+/** POST /api/issues/:key/stage: move one of your issues to its next stage by hand (ADR 0046). */
+export interface MoveIssueRequest {
+    to: 'progress' | 'acc' | 'staging';
 }
 
 /** The answer to a request that only does something. */

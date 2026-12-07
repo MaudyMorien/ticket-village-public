@@ -1,6 +1,16 @@
 import { findIssueKey, type IssueKey } from '../../shared-kernel/issue-key.js';
-import { type BoardStatus, StagePolicy } from '../domain/stage-policy.js';
-import { type Comment, type Epic, mayDeploy, stakeholderName, type WorkItem, workItemType } from '../domain/work-item.js';
+import { type BoardStatus, type Stage, StagePolicy } from '../domain/stage-policy.js';
+import {
+    type Comment,
+    type Epic,
+    mayDeploy,
+    stakeholderName,
+    type WorkItem,
+    type WorkItemType,
+    workItemType,
+} from '../domain/work-item.js';
+import type { NewWorkItem, WorkItemCreator } from '../application/create-work-item.js';
+import type { MovableStage, WorkItemMover } from '../application/move-work-item.js';
 import type { Sprint, SprintPeriod, WorkItemSource } from '../application/work-item-source.js';
 import type { StatusMove } from '../domain/status-move.js';
 
@@ -87,7 +97,7 @@ interface JiraMyself {
 }
 
 /** Reads the open sprint from Jira Cloud's REST API (v3). */
-export class JiraWorkItemSource implements WorkItemSource {
+export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, WorkItemMover {
     readonly site: string;
     private readonly settings: JiraSettings;
     private readonly policy: StagePolicy;
@@ -131,7 +141,54 @@ export class JiraWorkItemSource implements WorkItemSource {
         return (page.issues ?? []).flatMap(issue => movesOf(issue, since)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     }
 
-    private async call<T>(path: string, body?: unknown): Promise<T> {
+    /**
+     * Makes a work item in the first project, without an assignee and in the open sprint, so it shows up for
+     * grabs (ADR 0045). The issue type is looked up by what the village calls it.
+     */
+    async create(item: NewWorkItem): Promise<IssueKey> {
+        const project = this.settings.projects[0];
+        if (!project) throw new Error('Set JIRA_PROJECTS in .env to say where new issues go.');
+        const meta = await this.call<{ issueTypes?: JiraCreateType[]; values?: JiraCreateType[] }>(
+            `/rest/api/3/issue/createmeta/${encodeURIComponent(project)}/issuetypes`,
+        );
+        const type = issueTypeFor(meta.issueTypes ?? meta.values ?? [], item.type);
+        if (!type) throw new Error(`Project ${project} has no issue type for a ${item.type}.`);
+        const open = await this.call<JiraSearchPage>('/rest/api/3/search/jql', {
+            jql: inProjects('sprint in openSprints()', this.settings.projects),
+            fields: [this.sprintField],
+            maxResults: 50,
+        });
+        const sprint = activeSprintIn(open.issues ?? [], this.sprintField);
+        const created = await this.call<{ key: string }>('/rest/api/3/issue', {
+            fields: {
+                project: { key: project },
+                issuetype: { id: type.id },
+                summary: item.title,
+                ...(item.description ? { description: adfOf(item.description) } : {}),
+                ...(sprint?.id !== undefined ? { [this.sprintField]: sprint.id } : {}),
+            },
+        });
+        const key = findIssueKey(created.key);
+        if (!key) throw new Error(`Jira made ${created.key}, which is not an issue key.`);
+        return key;
+    }
+
+    /**
+     * Takes the transition the workflow offers that lands in the stage, one without a screen to fill in first
+     * (ADR 0046). Fails with the statuses it could reach when none does.
+     */
+    async moveTo(key: IssueKey, stage: MovableStage): Promise<void> {
+        const path = `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`;
+        const { transitions = [] } = await this.call<{ transitions?: JiraTransition[] }>(path);
+        const transition = transitionTo(transitions, stage, this.policy);
+        if (!transition) {
+            const reachable = transitions.map(t => t.to?.name ?? t.name).join(', ') || 'nothing';
+            throw new Error(`Jira offers no way for ${key} to ${STAGE_NAMES[stage]}; it can go to ${reachable}.`);
+        }
+        await this.call(path, { transition: { id: transition.id } }, true);
+    }
+
+    private async call<T>(path: string, body?: unknown, noAnswer = false): Promise<T> {
         const { email, token } = this.settings;
         const res = await this.fetch(this.site + path, {
             method: body ? 'POST' : 'GET',
@@ -146,7 +203,7 @@ export class JiraWorkItemSource implements WorkItemSource {
         if (!res.ok) {
             throw new Error(`Jira answered ${res.status} on ${path}: ${(await res.text()).slice(0, 160)}`);
         }
-        return (await res.json()) as T;
+        return (noAnswer ? undefined : await res.json()) as T;
     }
 
     /** Follows nextPageToken until the last page. */
@@ -172,6 +229,12 @@ export class JiraWorkItemSource implements WorkItemSource {
  * with a start date (another tracker setup, or a board without sprints).
  */
 export function activeSprintOf(issues: JiraIssue[], field: string): SprintPeriod | null {
+    const best = activeSprintIn(issues, field);
+    return best?.startDate ? { name: best.name ?? 'Sprint', start: best.startDate, end: best.endDate ?? null } : null;
+}
+
+/** The active sprint with a start date that most of the issues are in. */
+function activeSprintIn(issues: JiraIssue[], field: string): JiraSprint | null {
     const counted = new Map<string, { sprint: JiraSprint; n: number }>();
     for (const issue of issues) {
         const value = issue.fields[field];
@@ -182,8 +245,65 @@ export function activeSprintOf(issues: JiraIssue[], field: string): SprintPeriod
             counted.set(id, { sprint, n: (seen?.n ?? 0) + 1 });
         }
     }
-    const best = [...counted.values()].sort((a, b) => b.n - a.n)[0]?.sprint;
-    return best?.startDate ? { name: best.name ?? 'Sprint', start: best.startDate, end: best.endDate ?? null } : null;
+    return [...counted.values()].sort((a, b) => b.n - a.n)[0]?.sprint ?? null;
+}
+
+/** A step the workflow offers from an issue's status. */
+export interface JiraTransition {
+    id: string;
+    name: string;
+    hasScreen?: boolean;
+    to?: JiraStatus;
+}
+
+const STAGE_NAMES: Record<Stage, string> = {
+    todo: 'To do',
+    progress: 'In progress',
+    review: 'Review',
+    acc: 'Testing',
+    staging: 'Staging',
+    done: 'Done',
+};
+
+/** The transition into a stage, by what the stage policy makes of its target status; one without a screen. */
+export function transitionTo(transitions: JiraTransition[], stage: Stage, policy: StagePolicy): JiraTransition | null {
+    return transitions.find(t => !t.hasScreen && policy.stageOf(boardStatus(t.to)) === stage) ?? null;
+}
+
+/** An issue type the project offers on its create screen. */
+export interface JiraCreateType {
+    id: string;
+    name: string;
+    subtask?: boolean;
+}
+
+/**
+ * The issue type for a kind of work item: one the village reads back as that kind, not an epic or a subtask,
+ * and the one named after it first (a "Story" before a "Taak", which also reads as a story).
+ */
+export function issueTypeFor(types: JiraCreateType[], kind: WorkItemType): JiraCreateType | null {
+    const fitting = types.filter(t => !t.subtask && !/epic/i.test(t.name) && workItemType(t.name) === kind);
+    return fitting.find(t => t.name.toLowerCase().includes(kind)) ?? fitting[0] ?? null;
+}
+
+/** Plain text as an Atlassian Document: a paragraph per block, a line break per single newline. */
+export function adfOf(text: string): AdfNode & { version: 1 } {
+    return {
+        type: 'doc',
+        version: 1,
+        content: text
+            .split(/\n{2,}/)
+            .filter(block => block.trim())
+            .map(block => ({
+                type: 'paragraph',
+                content: block
+                    .split('\n')
+                    .flatMap((line, i): AdfNode[] => [
+                        ...(i ? [{ type: 'hardBreak' }] : []),
+                        ...(line ? [{ type: 'text', text: line }] : []),
+                    ]),
+            })),
+    };
 }
 
 /** Limits a JQL query to the given project keys, keeping its ORDER BY at the end. */

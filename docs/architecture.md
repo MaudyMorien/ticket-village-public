@@ -19,7 +19,7 @@ The words below mean the same thing in conversations, in code and in the UI.
 | **Runtime**         | Where a helper runs: a village terminal (tmux) or the Claude desktop app.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | **Letter**          | A Jira comment that waits for you: someone else's, after your own last comment, of the last two weeks. Drawn in the **mailbox** in front of the house; the flag is up until you open the house.                                                                                                                                                                                                                                                                                                           |
 | **Stand-up**        | What you did since the previous workday, what is on today and what blocks you. Drawn as the **clock tower** on the village square.                                                                                                                                                                                                                                                                                                                                                                        |
-| **Mayor**           | Everything that is up to you and what you wait for, gathered from the signs in the village, each with a button that sends the right helper. Drawn as the **mayor's house** beside the clock tower ([ADR 0044](adr/0044-the-mayor-gathers-what-waits.md)).                                                                                                                                                                                                                                                 |
+| **Mayor**           | Everything that is up to you and what you wait for, gathered from the signs in the village, each with a button that sends the right helper. Drawn as the **mayor's house** beside the clock tower ([ADR 0044](adr/0044-the-mayor-gathers-what-waits.md)). The mayor also puts up new issues for grabs ([ADR 0045](adr/0045-the-mayor-puts-up-issues-and-a-helper-grabs-them.md)).                                                                                                                         |
 | **Book**            | A memory note of Claude Code, on the **shelf** of its project in the **library** on the square. You can give one to a helper.                                                                                                                                                                                                                                                                                                                                                                             |
 | **Visitor**         | A reviewer of one of your pull requests at your door: asked and not answered yet, or who reviewed it in the last two days.                                                                                                                                                                                                                                                                                                                                                                                |
 | **Decoration**      | An issue of yours that went to done, kept for good. Drawn around the **village square** in its season.                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -122,27 +122,29 @@ flowchart TB
 
 ## Use cases
 
-| Context    | Use case                                                                    | Triggered by                                               |
-| ---------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Work       | `ListSprintWorkItems`                                                       | `GetVillage`                                               |
-| Review     | `ListPullRequests` (own, review requests, reviewed by you, recently merged) | `GetVillage`                                               |
-| Helpers    | `RecordHookEvent`                                                           | the Claude Code hook, on every session event               |
-| Helpers    | `ListHelpers` (running and ended)                                           | the page, every few seconds                                |
-| Helpers    | `LinkHelper`                                                                | "Belongs to" in a helper's details                         |
-| Helpers    | `ListTasks`                                                                 | the page, once on load                                     |
-| Helpers    | `StartHelper`                                                               | a new helper from a task button                            |
-| Helpers    | `SendTask`                                                                  | task buttons: routes the task (see below)                  |
-| Helpers    | `ContinueHelper`                                                            | "Continue last helper"                                     |
-| Helpers    | `EndHelper`                                                                 | closing a terminal tab, or tmux ending it                  |
-| Helpers    | `OpenInDesktopApp`                                                          | "Switch to the Claude app"                                 |
-| Projects   | `ListProjects`                                                              | `GetVillage`, and the helpers (through `ProjectDirectory`) |
-| Work       | `ListMyStatusMoves`                                                         | `GetStandup`                                               |
-| Work       | `AskTester`                                                                 | "<name> is testing" in a house in Testing                  |
-| Acceptance | `ReadAcceptance`                                                            | `GetVillage`                                               |
-| Hosting    | `CheckSites`, `CheckServers`, `PowerServer`                                 | `GetVillage`, in the background                            |
-| Library    | `ListShelves`, `ReadBook`                                                   | opening the library and a book                             |
-| Village    | `GetVillage`                                                                | the page, every minute and on Refresh                      |
-| Village    | `GetStandup`                                                                | opening the clock tower                                    |
+| Context    | Use case                                                                    | Triggered by                                                                                                 |
+| ---------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Work       | `ListSprintWorkItems`                                                       | `GetVillage`                                                                                                 |
+| Review     | `ListPullRequests` (own, review requests, reviewed by you, recently merged) | `GetVillage`                                                                                                 |
+| Helpers    | `RecordHookEvent`                                                           | the Claude Code hook, on every session event                                                                 |
+| Helpers    | `ListHelpers` (running and ended)                                           | the page, every few seconds                                                                                  |
+| Helpers    | `LinkHelper`                                                                | "Belongs to" in a helper's details                                                                           |
+| Helpers    | `ListTasks`                                                                 | the page, once on load                                                                                       |
+| Helpers    | `StartHelper`                                                               | a new helper from a task button                                                                              |
+| Helpers    | `SendTask`                                                                  | task buttons: routes the task (see below)                                                                    |
+| Helpers    | `ContinueHelper`                                                            | "Continue last helper"                                                                                       |
+| Helpers    | `EndHelper`                                                                 | closing a terminal tab, or tmux ending it                                                                    |
+| Helpers    | `OpenInDesktopApp`                                                          | "Switch to the Claude app"                                                                                   |
+| Projects   | `ListProjects`                                                              | `GetVillage`, and the helpers (through `ProjectDirectory`)                                                   |
+| Work       | `ListMyStatusMoves`                                                         | `GetStandup`                                                                                                 |
+| Work       | `AskTester`                                                                 | "<name> is testing" in a house in Testing                                                                    |
+| Work       | `MoveWorkItem`                                                              | "Move to …" in a house of yours ([ADR 0046](adr/0046-a-house-moves-on-by-hand-behind-its-gate.md))           |
+| Work       | `CreateWorkItem`                                                            | the mayor's "Put it up for grabs" ([ADR 0045](adr/0045-the-mayor-puts-up-issues-and-a-helper-grabs-them.md)) |
+| Acceptance | `ReadAcceptance`                                                            | `GetVillage`                                                                                                 |
+| Hosting    | `CheckSites`, `CheckServers`, `PowerServer`                                 | `GetVillage`, in the background                                                                              |
+| Library    | `ListShelves`, `ReadBook`                                                   | opening the library and a book                                                                               |
+| Village    | `GetVillage`                                                                | the page, every minute and on Refresh                                                                        |
+| Village    | `GetStandup`                                                                | opening the clock tower                                                                                      |
 
 ### Task routing
 
@@ -280,15 +282,17 @@ Folders are organised **by context first, then by layer** ([ADR 0004](adr/0004-c
 
 Server and client only meet through the HTTP API. Its request and response types live in `contract/` and are imported by both sides, so a change in the shape of a work item or helper breaks the build on both ends instead of at runtime.
 
-| Endpoint                      | Purpose                                                                  | Route file           |
-| ----------------------------- | ------------------------------------------------------------------------ | -------------------- |
-| `GET /api/world`              | The village read model (cached for a minute; `?fresh=1` skips the cache) | `village-routes.ts`  |
-| `GET /api/sessions`           | Running and ended helpers, polled every few seconds                      | `helper-routes.ts`   |
-| `POST /api/sessions/:id/link` | Move a helper to a work item, or to none                                 | `helper-routes.ts`   |
-| `GET /api/tasks`              | The task catalog                                                         | `helper-routes.ts`   |
-| `POST /api/tasks/send`        | Send a task for a work item or pull request; the server routes it        | `helper-routes.ts`   |
-| `POST /api/open-session`      | Bring a helper's desktop session to the front                            | `helper-routes.ts`   |
-| `GET/POST /api/terminals/...` | Village terminals: list, start, stream, input, resize, close             | `terminal-routes.ts` |
+| Endpoint                      | Purpose                                                                                                                        | Route file           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `GET /api/world`              | The village read model (cached for a minute; `?fresh=1` skips the cache)                                                       | `village-routes.ts`  |
+| `POST /api/issues/:key/stage` | One of your issues to In progress, Testing or Staging ([ADR 0046](adr/0046-a-house-moves-on-by-hand-behind-its-gate.md))       | `village-routes.ts`  |
+| `POST /api/issues`            | A new issue in the open sprint, without an assignee ([ADR 0045](adr/0045-the-mayor-puts-up-issues-and-a-helper-grabs-them.md)) | `village-routes.ts`  |
+| `GET /api/sessions`           | Running and ended helpers, polled every few seconds                                                                            | `helper-routes.ts`   |
+| `POST /api/sessions/:id/link` | Move a helper to a work item, or to none                                                                                       | `helper-routes.ts`   |
+| `GET /api/tasks`              | The task catalog                                                                                                               | `helper-routes.ts`   |
+| `POST /api/tasks/send`        | Send a task for a work item or pull request; the server routes it                                                              | `helper-routes.ts`   |
+| `POST /api/open-session`      | Bring a helper's desktop session to the front                                                                                  | `helper-routes.ts`   |
+| `GET/POST /api/terminals/...` | Village terminals: list, start, stream, input, resize, close                                                                   | `terminal-routes.ts` |
 
 Every `POST` must come from the village page itself (Origin check) and is validated before it reaches a use case. The server only listens on `127.0.0.1`.
 
@@ -309,6 +313,7 @@ The client is a driving adapter of its own kind: a browser app that renders the 
 | `labels`           | The HTML overlay with labels and signs                                                                                                                                                                                                          |
 | `panel`            | HTML for the details modal                                                                                                                                                                                                                      |
 | `details`          | The details modal itself: renders `panel`, handles its buttons (tasks, moving a helper)                                                                                                                                                         |
+| `next-stage`       | The next stage a house of yours may be moved to, and what stands in the way ([ADR 0046](adr/0046-a-house-moves-on-by-hand-behind-its-gate.md))                                                                                                  |
 | `overview`         | The mayor: what is up to you, what waits for others, and what to do about it ([ADR 0044](adr/0044-the-mayor-gathers-what-waits.md))                                                                                                             |
 | `postman`          | The postman who brings new mail to the mailboxes; `mail-round` says which houses ([ADR 0042](adr/0042-a-postman-brings-new-mail.md))                                                                                                            |
 | `toolbar`          | The bar above the map: counters, time of day, sound, refresh, workday sun                                                                                                                                                                       |

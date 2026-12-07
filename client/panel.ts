@@ -27,6 +27,7 @@ import type {
 } from '../contract/index.js';
 import type { Animal, Barn, Booth, Flat, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
 import { movingOut } from './layout.js';
+import { type NextStep, nextStep } from './next-stage.js';
 import type { Board, BoardItem } from './overview.js';
 import { type Crystal, CRYSTAL_STEPS, crystalSize, DECORATION_NAMES, MINERALS, toNextSize } from './decorations.js';
 import { appColor, crystalImage, ENV_COLORS } from './sprites.js';
@@ -305,6 +306,7 @@ export function issuePanel(it: House, ctx: IssueContext): string {
             <ol class="stages" aria-label="Build stage">
                 ${STAGES.map(([_key, label], i) => `<li class="${i < index ? 'past' : i === index ? 'now' : ''}" style="--sc:${STAGE_COLOR[it.status]}"><span class="bar"></span>${label}</li>`).join('')}
             </ol>
+            ${stepBox(nextStep(it, ctx.prs))}
             ${ctx.helpers.map(helper => sessionBox(helper, ctx.liveTerminals ?? ctx.terminals, ctx.choices)).join('')}
             ${queueBox(queued)}
             ${mailBox(it, ctx.site, ctx.freshMail ?? [])}
@@ -316,6 +318,16 @@ export function issuePanel(it: House, ctx: IssueContext): string {
                 ${link(jiraUrl, 'Open in Jira')}
                 ${button('copy-key', 'Copy key')}
             </div>
+            ${
+                !it.owner && ctx.tasks?.grab
+                    ? `<div class="box">
+                <p class="section-title">Up for grabs</p>
+                <p>Nobody has it yet. A helper puts it on your name, moves it to in progress and picks it up.</p>
+                <div class="actions">${button('grab', esc(ctx.tasks.grab.label), true)}</div>
+                <label class="check"><input type="checkbox" id="useWorktree"${ctx.worktree ? ' checked' : ''}> New helpers get their own worktree</label>
+            </div>`
+                    : ''
+            }
             ${
                 it.owner === 'me' && tasks.length
                     ? `<div class="box">
@@ -329,6 +341,14 @@ export function issuePanel(it: House, ctx: IssueContext): string {
             }
         </div>`;
 }
+
+/** The button to the next stage, or why it is not there yet (ADR 0046). */
+const stepBox = (step: NextStep | null): string =>
+    step
+        ? `<div class="actions">${button('next-stage', step.label, !step.blocked, ` data-to="${step.to}"${step.blocked ? ' disabled' : ''}`)}${
+              step.blocked ? `<span class="hint">${esc(step.blocked)}</span>` : ''
+          }</div>`
+        : '';
 
 /** The last ended helper, offered to continue. */
 const lastHelperBox = (last: Session): string => `<div class="box">
@@ -603,6 +623,22 @@ const boardSection = (title: string, list: 'mine' | 'others', items: BoardItem[]
             : `<li class="muted">${empty}</li>`
     }</ul>`;
 
+/** The mayor puts up a new issue: into the sprint without a resident, for grabs (ADR 0045). */
+const newIssueBox = (): string => `<div class="box">
+                <p class="section-title">Put up a new issue</p>
+                <div class="new-issue">
+                    <select id="newIssueType" aria-label="Type">
+                        <option value="story">Story</option>
+                        <option value="bug">Bug</option>
+                        <option value="spike">Spike</option>
+                    </select>
+                    <input id="newIssueTitle" type="text" maxlength="255" placeholder="Title" aria-label="Title">
+                </div>
+                <textarea id="newIssueText" class="prompt" rows="4" maxlength="20000" placeholder="What is it about? (optional)" aria-label="Description"></textarea>
+                <div class="actions">${button('new-issue', 'Put it up for grabs', true)}</div>
+                <p class="hint">It goes into the sprint without a resident, so it stands in Up for grabs.</p>
+            </div>`;
+
 /** The mayor's house (ADR 0044): what is up to you and what waits for others, and what to do about it. */
 export function boardPanel(board: Board | null): string {
     return `
@@ -615,6 +651,7 @@ export function boardPanel(board: Board | null): string {
             ${boardSection('Waiting for others', 'others', board.others, 'Nobody to wait for.')}`
                     : '<p>Loading the village…</p>'
             }
+            ${newIssueBox()}
         </div>`;
 }
 

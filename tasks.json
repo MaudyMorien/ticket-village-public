@@ -39,5 +39,9 @@
   "book": {
     "label": "Give it to a helper",
     "prompt": "Read {path} and take it into account in what you do."
+  },
+  "grab": {
+    "label": "Grab it",
+    "prompt": "Grab {key}: {title}. First assign it to me in Jira and move it to In Progress, then pick it up."
   }
 }

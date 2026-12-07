@@ -1563,3 +1563,27 @@ button.stat:active {
     background: none;
     outline: none;
 }
+
+/* The mayor's form for a new issue (ADR 0045). */
+.new-issue {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+.new-issue select,
+.new-issue input {
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--chip);
+}
+.new-issue select {
+    flex: none;
+}
+.new-issue input {
+    flex: 1;
+    min-width: 0;
+}

@@ -1,5 +1,5 @@
 // The details modal: what you clicked on the map, and its buttons.
-import type { IssueTask, SendTaskRequest, StartTerminalResponse } from '../contract/index.js';
+import type { IssueTask, IssueType, MoveIssueRequest, SendTaskRequest, StartTerminalResponse } from '../contract/index.js';
 import { api } from './api.js';
 import type { Dock } from './dock.js';
 import { byId } from './dom.js';
@@ -54,7 +54,7 @@ import { ask, copy, toast } from './toast.js';
 const HELPER_PROMPT = (key: string): string => `Pak ${key} op`;
 const REVIEW_PROMPT = (pr: Animal): string => `Review ${pr.url}`;
 // Actions that open a helper terminal close the modal, so the terminal is in view.
-const TERMINAL_ACTIONS = ['open-term', 'task', 'pr-task', 'project-task', 'resume-helper', 'mayor-act'];
+const TERMINAL_ACTIONS = ['open-term', 'task', 'grab', 'pr-task', 'project-task', 'resume-helper', 'mayor-act'];
 
 export interface Details {
     /** Selects a thing and shows its details. */
@@ -96,7 +96,7 @@ export interface DetailsDeps {
     /** Shows something on the map and opens it. */
     focus(obj: Selectable): void;
     /** Something changed in Jira terms: read the world again. */
-    worldChanged(): void;
+    worldChanged(): Promise<void>;
 }
 
 export function createDetails(dock: Dock, deps: DetailsDeps): Details {
@@ -169,8 +169,77 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         else if (sel.kind === 'mayor') html = boardPanel(mayorBoard());
         else html = helperPanel(sel, choices, dock.live());
         if (html !== lastHtml) {
+            const kept = typedFields();
             panel.innerHTML = html;
             lastHtml = html;
+            restoreFields(kept);
+        }
+    }
+
+    /** What was typed in the fields of the panel, and where the cursor was: a new render must not throw it away. */
+    function typedFields(): { values: Map<string, string>; focus: { id: string; start: number | null; end: number | null } | null } {
+        const values = new Map<string, string>();
+        for (const field of panel.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+            'input[id]:not([type=checkbox]), textarea[id], select[id]',
+        ))
+            values.set(field.id, field.value);
+        const active = document.activeElement;
+        const focus =
+            (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) && active.id && panel.contains(active)
+                ? { id: active.id, start: active.selectionStart, end: active.selectionEnd }
+                : null;
+        return { values, focus };
+    }
+
+    function restoreFields({ values, focus }: ReturnType<typeof typedFields>): void {
+        for (const [id, value] of values) {
+            const field = panel.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`#${CSS.escape(id)}`);
+            if (field && value) field.value = value;
+        }
+        const field = focus ? panel.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(focus.id)}`) : null;
+        if (field && focus) {
+            field.focus();
+            if (focus.start !== null) field.setSelectionRange(focus.start, focus.end);
+        }
+    }
+
+    /** One of your houses to its next stage in Jira, after you say yes (ADR 0046). */
+    async function moveHouse(b: HTMLButtonElement, house: House, to: MoveIssueRequest['to'], label: string): Promise<void> {
+        if (!(await ask(`${label.trim()}: ${house.key} in Jira?`, { yes: label.trim() }))) return;
+        b.disabled = true;
+        try {
+            await api.moveIssue(house.key, to);
+            toast(`${house.key} moved on in Jira.`, 'ok');
+            await deps.worldChanged();
+        } catch (err) {
+            b.disabled = false;
+            toast(`Could not move ${house.key}: ${(err as Error).message}`, 'error');
+        }
+    }
+
+    /** The mayor puts up a new issue (ADR 0045), then shows its house once the village has it. */
+    async function newIssue(b: HTMLButtonElement): Promise<void> {
+        const type = byId<HTMLSelectElement>('newIssueType');
+        const title = byId<HTMLInputElement>('newIssueTitle');
+        const text = byId<HTMLTextAreaElement>('newIssueText');
+        if (!title.value.trim()) {
+            toast('Give the new issue a title.');
+            title.focus();
+            return;
+        }
+        b.disabled = true;
+        try {
+            const { key } = await api.createIssue({ type: type.value as IssueType, title: title.value, description: text.value });
+            title.value = '';
+            text.value = '';
+            toast(`${key} is up for grabs.`, 'ok');
+            await deps.worldChanged();
+            const house = st.lay?.houses.find(h => h.key === key);
+            if (house) deps.focus(house);
+        } catch (err) {
+            toast(`Could not make the issue: ${(err as Error).message}`, 'error');
+        } finally {
+            b.disabled = false;
         }
     }
 
@@ -343,7 +412,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             const issue = st.world?.issues.find(i => i.key === house.key);
             if (issue) Object.assign(issue, { testerAskedAt: at, pokeTester: false });
             changed();
-            deps.worldChanged();
+            void deps.worldChanged();
         } catch (err) {
             b.disabled = false;
             toast(`Could not save it: ${(err as Error).message}`, 'error');
@@ -356,6 +425,15 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         if (act === 'copy-key') copy(house.key, house.key);
         if (act === 'copy-prompt')
             copy(fill(st.tasks?.issue[0]?.prompt || HELPER_PROMPT(house.key), { key: house.key, title: house.title }), 'Helper prompt');
+        if (act === 'next-stage' && b.dataset.to) void moveHouse(b, house, b.dataset.to as MoveIssueRequest['to'], b.textContent ?? '');
+        if (act === 'grab' && st.tasks?.grab) {
+            const grab = st.tasks.grab;
+            sendTask(b, {
+                key: house.key,
+                prompt: fill(grab.prompt, { key: house.key, title: house.title }),
+                label: grab.label.toLowerCase(),
+            });
+        }
         if (act === 'task') {
             const task: IssueTask | undefined = st.tasks?.issue.find(t => t.id === b.dataset.task);
             if (!task) return;
@@ -565,6 +643,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             changed();
         } else if (act === 'copy-book-path' && st.book) copy(st.book.path, 'The path');
         else if (act === 'give-book') giveBook(b);
+        else if (act === 'new-issue') void newIssue(b);
         else if (act === 'board-go' || act === 'mayor-act') {
             const board = mayorBoard();
             const item = (b.dataset.list === 'others' ? board?.others : board?.mine)?.[Number(b.dataset.i)];

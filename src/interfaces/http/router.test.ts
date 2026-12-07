@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import type { SessionsResponse, Standup, World } from '../../../contract/index.js';
+import type { IssueKey } from '../../shared-kernel/issue-key.js';
+import type { NewWorkItem } from '../../work/application/create-work-item.js';
 import { DesktopAppError, HelperRequestError, type RuntimeTerminal, type TerminalConsole } from '../../helpers/application/ports.js';
 import { helperRoutes, type HelperUseCases } from './helper-routes.js';
 import { hostingRoutes } from './hosting-routes.js';
@@ -28,6 +30,8 @@ const book = {
 const terminal: RuntimeTerminal = { id: 't1', key: null, project: null, title: 'Helper', alive: true, createdAt: 0 };
 const sent: unknown[] = [];
 const testers: [string, boolean][] = [];
+const created: NewWorkItem[] = [];
+const moved: [string, string][] = [];
 const written: [string, string][] = [];
 
 const helpers: HelperUseCases & TerminalUseCases = {
@@ -95,6 +99,20 @@ before(async () => {
             { execute: async () => ({ text: 'Yesterday' }) as Standup },
             { execute: (key, asked) => void testers.push([key, asked]) },
             guard,
+            {
+                execute: async item => {
+                    if (!item.title.trim()) throw new RangeError('A new issue needs a title.');
+                    if (item.title === 'down') throw new Error('Jira answered 500');
+                    created.push(item);
+                    return 'CAM-9900' as IssueKey;
+                },
+            },
+            {
+                execute: async (key, to) => {
+                    if (key === 'CAM-404') throw new Error('Jira offers no way');
+                    moved.push([key, to]);
+                },
+            },
         ),
         helperRoutes(helpers, guard),
         libraryRoutes({
@@ -155,6 +173,27 @@ describe('HTTP interface', () => {
             'Server of mtg-oracle: restarting Expensive Paper.',
             'Server of other: not restarted or started (404): That project has no server.',
         ]);
+    });
+
+    it('lets the village put up a new issue, and says what was wrong', async () => {
+        const res = await post('/api/issues', { type: 'bug', title: 'Kassa', description: 'Stap 1' });
+        assert.equal(res.status, 201);
+        assert.deepEqual(await res.json(), { key: 'CAM-9900' });
+        assert.deepEqual(created, [{ type: 'bug', title: 'Kassa', description: 'Stap 1' }]);
+        assert.equal((await post('/api/issues', { type: 'epic', title: 'x' })).status, 400);
+        assert.equal((await post('/api/issues', { type: 'story', title: ' ' })).status, 400);
+        assert.equal((await post('/api/issues', { type: 'story', title: 'down' })).status, 502);
+        assert.equal((await post('/api/issues', { type: 'story', title: 'x' }, 'http://evil.test')).status, 403);
+        assert.equal(created.length, 1);
+    });
+
+    it('moves an issue to a stage that may be set by hand, only from the village', async () => {
+        assert.equal((await post('/api/issues/cam-7/stage', { to: 'acc' })).status, 200);
+        assert.equal((await post('/api/issues/CAM-7/stage', { to: 'review' })).status, 400);
+        assert.equal((await post('/api/issues/CAM-7/stage', { to: 'done' })).status, 400);
+        assert.equal((await post('/api/issues/CAM-404/stage', { to: 'staging' })).status, 502);
+        assert.equal((await post('/api/issues/CAM-7/stage', { to: 'acc' }, 'http://evil.test')).status, 403);
+        assert.deepEqual(moved, [['CAM-7', 'acc']]);
     });
 
     it('marks the tester of an issue as asked, or not, only from the village', async () => {

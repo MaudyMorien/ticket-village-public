@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { IssueKey } from '../../shared-kernel/issue-key.js';
 import { StagePolicy } from '../domain/stage-policy.js';
 import {
     activeSprintOf,
+    adfOf,
+    issueTypeFor,
+    transitionTo,
     inProjects,
     type JiraIssue,
     JiraWorkItemSource,
@@ -109,6 +113,45 @@ describe('activeSprintOf', () => {
     });
 });
 
+describe('new work items', () => {
+    it('picks the issue type named after the kind, never an epic or a subtask', () => {
+        const types = [
+            { id: '1', name: 'Epic' },
+            { id: '2', name: 'Taak' },
+            { id: '3', name: 'Story' },
+            { id: '4', name: 'Subtaak', subtask: true },
+            { id: '5', name: 'Bug' },
+        ];
+        assert.equal(issueTypeFor(types, 'story')?.id, '3');
+        assert.equal(issueTypeFor(types, 'bug')?.id, '5');
+        assert.equal(issueTypeFor(types.slice(0, 2), 'story')?.id, '2');
+        assert.equal(issueTypeFor(types, 'spike'), null);
+    });
+
+    it('writes plain text as paragraphs with line breaks', () => {
+        assert.deepEqual(adfOf('Een\ntwee\n\n\nDrie'), {
+            type: 'doc',
+            version: 1,
+            content: [
+                { type: 'paragraph', content: [{ type: 'text', text: 'Een' }, { type: 'hardBreak' }, { type: 'text', text: 'twee' }] },
+                { type: 'paragraph', content: [{ type: 'text', text: 'Drie' }] },
+            ],
+        });
+    });
+});
+
+describe('transitionTo', () => {
+    const done = { name: 'Gereed', statusCategory: { key: 'done' } };
+    it('takes the one into the stage without a screen to fill in', () => {
+        const transitions = [
+            { id: '1', name: 'Close', hasScreen: true, to: done },
+            { id: '2', name: 'Released', to: done },
+        ];
+        assert.equal(transitionTo(transitions, 'done', policy)?.id, '2');
+        assert.equal(transitionTo(transitions.slice(0, 1), 'done', policy), null);
+    });
+});
+
 describe('inProjects', () => {
     it('limits a query to projects and keeps ORDER BY at the end', () => {
         assert.equal(
@@ -145,6 +188,87 @@ describe('JiraWorkItemSource', () => {
         );
         assert.equal(calls[1]?.body?.jql, 'project in (CAM) AND (sprint in openSprints())');
         assert.equal(calls.length, 3);
+    });
+
+    it('makes a work item in the first project and the open sprint, with the type by its name', async () => {
+        const calls: { url: string; body: Record<string, unknown> | null }[] = [];
+        const fetch = (async (url: string, init?: RequestInit) => {
+            const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
+            calls.push({ url, body });
+            if (url.includes('/createmeta/')) {
+                return json({
+                    issueTypes: [
+                        { id: '1', name: 'Epic' },
+                        { id: '2', name: 'Taak' },
+                        { id: '3', name: 'Story' },
+                        { id: '4', name: 'Bug' },
+                    ],
+                });
+            }
+            if (url.endsWith('/search/jql')) {
+                return json({
+                    issues: [
+                        {
+                            key: 'CAM-5',
+                            fields: { summary: '', updated: '', customfield_10020: [{ id: 48, state: 'active', startDate: '2026-12-01' }] },
+                        },
+                    ],
+                });
+            }
+            return json({ id: '9', key: 'CAM-9900' }, 201);
+        }) as typeof globalThis.fetch;
+
+        const key = await new JiraWorkItemSource(settings, policy, fetch).create({ type: 'story', title: 'Nieuw', description: 'Waarom' });
+
+        assert.equal(key, 'CAM-9900');
+        assert.equal(calls[0]?.url, 'https://example.atlassian.net/rest/api/3/issue/createmeta/CAM/issuetypes');
+        assert.equal(calls[1]?.body?.jql, 'project in (CAM) AND (sprint in openSprints())');
+        assert.deepEqual(calls[2]?.body, {
+            fields: {
+                project: { key: 'CAM' },
+                issuetype: { id: '3' },
+                summary: 'Nieuw',
+                description: adfOf('Waarom'),
+                customfield_10020: 48,
+            },
+        });
+    });
+
+    it('makes no work item without a project to put it in', async () => {
+        const fetch = (async () => json({})) as typeof globalThis.fetch;
+        await assert.rejects(
+            new JiraWorkItemSource({ ...settings, projects: [] }, policy, fetch).create({ type: 'bug', title: 'x', description: '' }),
+            /JIRA_PROJECTS/,
+        );
+    });
+
+    it('moves a work item with the transition into the stage', async () => {
+        const calls: { url: string; method: string | undefined; body: unknown }[] = [];
+        const fetch = (async (url: string, init?: RequestInit) => {
+            calls.push({ url, method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : null });
+            if (init?.method === 'GET') {
+                return json({
+                    transitions: [
+                        { id: '11', name: 'Rework required', to: { name: 'Nog doen', statusCategory: { key: 'new' } } },
+                        { id: '31', name: 'Ready for release', to: { name: 'Staging', statusCategory: { key: 'indeterminate' } } },
+                    ],
+                });
+            }
+            return new Response(null, { status: 204 });
+        }) as typeof globalThis.fetch;
+        const source = new JiraWorkItemSource(settings, policy, fetch);
+
+        await source.moveTo('CAM-9815' as IssueKey, 'staging');
+
+        assert.deepEqual(calls.at(-1), {
+            url: 'https://example.atlassian.net/rest/api/3/issue/CAM-9815/transitions',
+            method: 'POST',
+            body: { transition: { id: '31' } },
+        });
+        await assert.rejects(
+            source.moveTo('CAM-9815' as IssueKey, 'acc'),
+            /no way for CAM-9815 to Testing; it can go to Nog doen, Staging/,
+        );
     });
 
     it('fails with what Jira said', async () => {

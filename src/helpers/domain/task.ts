@@ -21,4 +21,6 @@ export interface TaskCatalog {
     pr: Partial<Record<string, PullRequestTask>>;
     /** Handing a book from the library to a helper; may hold {path}. */
     book?: PullRequestTask;
+    /** Grabbing a work item nobody has: put it on your name, in progress, and pick it up (ADR 0045). */
+    grab?: PullRequestTask;
 }

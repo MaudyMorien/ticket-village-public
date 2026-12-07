@@ -1,15 +1,22 @@
-import type { OkResponse, Standup, World } from '../../../contract/index.js';
+import type { IssueType, NewIssueResponse, OkResponse, Standup, World } from '../../../contract/index.js';
+import type { CreateWorkItem } from '../../work/application/create-work-item.js';
+import { MOVABLE_STAGES, type MoveWorkItem } from '../../work/application/move-work-item.js';
 import type { AskTester } from '../../work/application/tester-asks.js';
 import { BadRequest, keyFrom, readJson, type RequestGuard, requireVillage, type Route, sendJson } from './http.js';
+
+const TYPES: readonly IssueType[] = ['story', 'bug', 'spike'];
 
 type ReadModel<T> = { execute(options: { fresh: boolean }): Promise<T> };
 
 const TESTER = /^\/api\/issues\/([^/]+)\/tester$/;
+const STAGE = /^\/api\/issues\/([^/]+)\/stage$/;
 
 /**
  * GET /api/world: the village read model; GET /api/standup: the stand-up for the clock tower.
  * Both are kept for a minute; `?fresh=1` skips that.
  * POST /api/issues/:key/tester { asked }: you asked the tester of an issue in Testing, or take it back (ADR 0036).
+ * POST /api/issues { type, title, description }: the mayor puts a new issue up for grabs (ADR 0045).
+ * POST /api/issues/:key/stage { to }: one of your issues to its next stage by hand (ADR 0046).
  */
 export const villageRoutes =
     (
@@ -17,8 +24,48 @@ export const villageRoutes =
         standup: ReadModel<Standup>,
         askTester: Pick<AskTester, 'execute'> | null = null,
         guard?: RequestGuard,
+        createWorkItem: Pick<CreateWorkItem, 'execute'> | null = null,
+        moveWorkItem: Pick<MoveWorkItem, 'execute'> | null = null,
     ): Route =>
     async (req, res, url) => {
+        const stage = url.pathname.match(STAGE);
+        if (stage && req.method === 'POST' && moveWorkItem && guard) {
+            requireVillage(guard, req, 'Only the village itself can move an issue.');
+            const key = keyFrom(decodeURIComponent(stage[1] ?? ''));
+            if (!key) throw new BadRequest(400, 'Not an issue key.');
+            const body = await readJson(req);
+            const to = MOVABLE_STAGES.find(s => s === body.to);
+            if (!to) throw new BadRequest(400, 'An issue can be moved to In progress, Testing or Staging.');
+            try {
+                await moveWorkItem.execute(key, to);
+            } catch (err) {
+                throw new BadRequest(502, err instanceof Error ? err.message : String(err));
+            }
+            sendJson(res, 200, { ok: true } satisfies OkResponse);
+            return true;
+        }
+        if (url.pathname === '/api/issues' && req.method === 'POST' && createWorkItem && guard) {
+            requireVillage(guard, req, 'Only the village itself can make an issue.');
+            const body = await readJson(req);
+            const type = TYPES.find(t => t === body.type);
+            if (!type) throw new BadRequest(400, 'Say whether it is a story, a bug or a spike.');
+            if (typeof body.title !== 'string' || (body.description !== undefined && typeof body.description !== 'string')) {
+                throw new BadRequest(400, 'Send a title and a description as text.');
+            }
+            let key: string;
+            try {
+                key = await createWorkItem.execute({
+                    type,
+                    title: body.title,
+                    description: (body.description as string | undefined) ?? '',
+                });
+            } catch (err) {
+                if (err instanceof RangeError) throw new BadRequest(400, err.message);
+                throw new BadRequest(502, err instanceof Error ? err.message : String(err));
+            }
+            sendJson(res, 201, { key } satisfies NewIssueResponse);
+            return true;
+        }
         const tester = url.pathname.match(TESTER);
         if (tester && req.method === 'POST' && askTester && guard) {
             requireVillage(guard, req, 'Only the village itself can mark a tester as asked.');
