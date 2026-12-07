@@ -209,7 +209,8 @@ export const myProjects = (): { id: string; name: string }[] => (st.lay?.project
 /** The box around a thing on the map, in map pixels: [left, top, right, bottom]. */
 export function rectOf(obj: Selectable): [number, number, number, number] {
     if (obj.kind === 'issue' || obj.kind === 'project') return [obj.hx - 3, obj.hy - 1, obj.hx + 64, obj.hy + 50];
-    if (obj.kind === 'flat') return [obj.hx - 3, obj.hy - flatHeight(obj.floors.length), obj.hx + FLAT_W + 3, obj.hy + 2];
+    // The flat with its foreman beside the door.
+    if (obj.kind === 'flat') return [obj.hx - 3, obj.hy - flatHeight(obj.floors.length), obj.hx + FLAT_W + 12, obj.hy + 2];
     if (obj.kind === 'tower') return [obj.hx - 2, obj.hy - 8, obj.hx + 34, obj.hy + 66];
     if (obj.kind === 'mayor') return [obj.hx - 2, obj.hy - 8, obj.hx + 46, obj.hy + 60];
     if (obj.kind === 'library' || obj.kind === 'museum') return [obj.hx, obj.hy + 2, obj.hx + 48, obj.hy + 48];

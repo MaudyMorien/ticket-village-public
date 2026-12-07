@@ -799,7 +799,7 @@ function weedsBox(it: House): string {
 }
 
 /** An epic's flat (ADR 0032): its stories from the top floor down, who has each and where it stands. */
-export function flatPanel(f: Flat, people: People, site: string | null, housed: Set<string>): string {
+export function flatPanel(f: Flat, people: People, site: string | null, housed: Set<string>, foreman: string | null = null): string {
     const stageName = (stage: Stage): string => STAGES.find(([key]) => key === stage)?.[1] ?? stage;
     const url = site ? `${site}/browse/${encodeURIComponent(f.key)}` : null;
     const floors = [...f.floors]
@@ -822,6 +822,15 @@ export function flatPanel(f: Flat, people: People, site: string | null, housed: 
             <p class="section-title">Floors, from the top</p>
             <ul class="list">${floors}</ul>
             ${more}
+            ${
+                foreman && f.done < f.total
+                    ? `<div class="box">
+                <p class="section-title">The foreman</p>
+                <p>In which order should the rest be built? The foreman reads the epic and its stories, looks in the code at what builds on what, and tells you which to pick up first.</p>
+                <div class="actions">${button('foreman', esc(foreman), true, ` data-key="${esc(f.key)}"`)}</div>
+            </div>`
+                    : ''
+            }
             <div class="actions">${link(url, 'Open in Jira')}</div>
         </div>`;
 }

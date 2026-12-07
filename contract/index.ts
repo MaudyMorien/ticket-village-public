@@ -377,6 +377,8 @@ export interface Tasks {
     lab?: PrTask;
     /** Writing out a new issue from the mayor's form (ADR 0048); {type}, {title}, {description}. */
     draft?: PrTask;
+    /** Asking the foreman of an epic's flat for the order of its stories (ADR 0050); {key}, {title}. */
+    epic?: PrTask;
 }
 
 export interface OpenSessionRequest {

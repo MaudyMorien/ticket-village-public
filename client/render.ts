@@ -562,6 +562,8 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     color: floor.owner ? (lay.people[floor.owner]?.color ?? null) : null,
                 }));
                 S.flat(sctx, f.hx, f.hy, floors, f.look, t, lights);
+                // The foreman of an epic with work left (ADR 0050).
+                if (f.done < f.total) S.foreman(sctx, f.hx + S.FLAT_W + 6, f.hy - 12, reduceMotion ? 0 : t);
             }
             sctx.globalAlpha = 1;
             for (const d of lay.decorations) if (seen(d.hx, d.hy)) S.decoration(sctx, d.hx, d.hy, d.look, t, lights);

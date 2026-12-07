@@ -3188,6 +3188,23 @@ export function mayorHouse(c: Ctx, x: number, y: number, notes: number, L: Light
     }
 }
 
+/** The foreman of an epic's flat (ADR 0050): a yellow helmet, an orange vest and a roll of plans under his arm. */
+export function foreman(c: Ctx, x: number, y: number, t: number): void {
+    person(c, x, y, '#e8742a', '#f2c230', {});
+    const px = Math.round(x) - 3;
+    const py = Math.round(y);
+    // The helmet's ridge and brim.
+    R(c, px + 3, py - 0.5, 1, 1, '#f7d860');
+    R(c, px, py + 1.5, 7, 0.5, '#c99a1a');
+    // Reflecting stripes on the vest.
+    R(c, px + 1, py + 7, 5, 0.5, '#f4f0e6');
+    R(c, px + 1, py + 8.5, 5, 0.5, '#f4f0e6');
+    // A roll of plans that he taps now and then.
+    const tap = Math.sin(t * 1.5) > 0.7 ? -0.5 : 0;
+    R(c, px + 6, py + 6 + tap, 3, 1.5, '#dfe9f2');
+    R(c, px + 8.5, py + 6 + tap, 0.5, 1.5, '#5b8bc0');
+}
+
 /** The mayor: a dark coat with a red sash, a gold chain of office and a top hat; (x, y) as for a person. */
 export function mayor(c: Ctx, x: number, y: number, t: number): void {
     person(c, x, y, '#2e2a3a', '#1a1822', {});

@@ -57,7 +57,18 @@ import { ask, copy, toast } from './toast.js';
 const HELPER_PROMPT = (key: string): string => `Pak ${key} op`;
 const REVIEW_PROMPT = (pr: Animal): string => `Review ${pr.url}`;
 // Actions that open a helper terminal close the modal, so the terminal is in view.
-const TERMINAL_ACTIONS = ['open-term', 'task', 'grab', 'lab-start', 'draft-issue', 'pr-task', 'project-task', 'resume-helper', 'mayor-act'];
+const TERMINAL_ACTIONS = [
+    'open-term',
+    'task',
+    'grab',
+    'lab-start',
+    'draft-issue',
+    'foreman',
+    'pr-task',
+    'project-task',
+    'resume-helper',
+    'mayor-act',
+];
 
 export interface Details {
     /** Selects a thing and shows its details. */
@@ -170,7 +181,8 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             html = crystal ? crystalPanel(crystal, crystal === sel.growing) : museumPanel(sel);
         } else if (sel.kind === 'generator') html = st.generator ? generatorPanel(st.generator) : setupPanel(st.world);
         else if (sel.kind === 'barn') html = barnPanel(sel, st.world?.sprint?.name ?? null);
-        else if (sel.kind === 'flat') html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []));
+        else if (sel.kind === 'flat')
+            html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []), st.tasks?.epic?.label ?? null);
         else if (sel.kind === 'tower') html = standupPanel(st.standup, st.standupError, st.world?.standupTime ?? null);
         else if (sel.kind === 'mayor') html = boardPanel(mayorBoard(), Boolean(st.tasks?.draft));
         else if (sel.kind === 'lab') html = labPanel(Boolean(st.tasks?.lab), st.worktree, labTests());
@@ -724,6 +736,9 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             const item = (b.dataset.list === 'others' ? board?.others : board?.mine)?.[Number(b.dataset.i)];
             if (item && act === 'mayor-act') mayorAct(b, item);
             if (item?.target) deps.focus(item.target);
+        } else if (act === 'foreman' && sel.kind === 'flat' && st.tasks?.epic) {
+            const task = st.tasks.epic;
+            sendTask(b, { key: sel.key, prompt: fill(task.prompt, { key: sel.key, title: sel.name }), label: task.label.toLowerCase() });
         } else if (act === 'show-house') {
             const house = st.lay?.houses.find(h => h.key === b.dataset.key);
             if (house) select(house);
