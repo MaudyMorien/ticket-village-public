@@ -175,7 +175,10 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             );
         } else if (sel.kind === 'booth' && lay?.acc) html = boothPanel(sel, lay.acc, lay.accApps);
         else if (sel.kind === 'booth') html = setupPanel(st.world);
-        else if (sel.kind === 'library') html = st.book ? bookPanel(st.book, helperChoices()) : libraryPanel(st.shelves, st.libraryError);
+        else if (sel.kind === 'library')
+            html = st.book
+                ? bookPanel(st.book, helperChoices())
+                : libraryPanel(st.shelves, st.libraryError, helperChoices(), st.tasks?.library?.label ?? null);
         else if (sel.kind === 'museum') {
             const crystal = st.crystal === null ? null : [...sel.crystals, sel.growing].find(c => c.start === st.crystal);
             html = crystal ? crystalPanel(crystal, crystal === sel.growing) : museumPanel(sel);
@@ -630,6 +633,21 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         });
     }
 
+    /** Sends a helper at work to the library to find the notes that matter for its own work (ADR 0052). */
+    function askLibrary(b: HTMLButtonElement): void {
+        const helper = st.helpers.get(byId<HTMLSelectElement>('libraryHelper').value);
+        const home = helper?.home;
+        const prompt = st.tasks?.library?.prompt;
+        if (!home || !prompt) return;
+        setTimeout(() => modal.close(), 0);
+        sendTask(b, {
+            key: home.kind === 'issue' ? home.key : null,
+            ...(home.kind === 'project' ? { project: { id: home.id, name: home.name } } : {}),
+            prompt,
+            label: 'look it up in the library',
+        });
+    }
+
     function prAction(b: HTMLButtonElement): void {
         prTask(b, b.dataset.repo, Number(b.dataset.num), b.dataset.task);
     }
@@ -728,6 +746,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             changed();
         } else if (act === 'copy-book-path' && st.book) copy(st.book.path, 'The path');
         else if (act === 'give-book') giveBook(b);
+        else if (act === 'ask-library') askLibrary(b);
         else if (act === 'new-issue') void newIssue(b);
         else if (act === 'draft-issue') draftIssue(b);
         else if (act === 'lab-start') startTest(b);

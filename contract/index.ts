@@ -377,6 +377,8 @@ export interface Tasks {
     pr: Partial<Record<Mood | 'review', PrTask>>;
     /** Handing a book from the library to a helper; {path} is the note's file. */
     book?: PrTask;
+    /** Sending a helper to the library to look up the notes that matter for its work (ADR 0052); no placeholders. */
+    library?: PrTask;
     /** Grabbing an issue nobody has: the helper puts it on your name and in progress (ADR 0045); {key}, {title}. */
     grab?: PrTask;
     /** Testing an issue from the laboratory (ADR 0047); {key}, {title}. */

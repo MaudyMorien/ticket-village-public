@@ -1011,7 +1011,12 @@ export function generatorPanel(status: GeneratorStatus): string {
         </div>`;
 }
 
-export function libraryPanel(shelves: LibraryResponse['shelves'] | null, error: string | null): string {
+export function libraryPanel(
+    shelves: LibraryResponse['shelves'] | null,
+    error: string | null,
+    helpers: { id: string; label: string }[] = [],
+    askLabel: string | null = null,
+): string {
     const body = shelves
         ? shelves
               .map(
@@ -1032,6 +1037,20 @@ export function libraryPanel(shelves: LibraryResponse['shelves'] | null, error: 
         <div class="p-head"><span>Library</span><span class="type t-book">Memory</span></div>
         <div class="p-body">
             <p class="muted">What Claude Code remembers, per project. The colour of a spine is its kind: ${(['feedback', 'project', 'reference', 'user'] as const).map(k => `${spine(k)}${k}`).join(' ')}.</p>
+            ${
+                askLabel
+                    ? `<div class="box">
+                <p class="section-title">Look it up</p>
+                <p>Not sure what is in here? A helper reads the shelves itself and takes along what matters for the work it is on.</p>
+                ${
+                    helpers.length
+                        ? `<label class="field">Helper <select id="libraryHelper">${helpers.map(h => `<option value="${esc(h.id)}">${esc(h.label)}</option>`).join('')}</select></label>
+                <div class="actions">${button('ask-library', esc(askLabel), true)}</div>`
+                        : '<p class="hint">No helper is at work at a house or project right now.</p>'
+                }
+            </div>`
+                    : ''
+            }
             ${body}
         </div>`;
 }

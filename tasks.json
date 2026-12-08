@@ -40,6 +40,10 @@
     "label": "Give it to a helper",
     "prompt": "Read {path} and take it into account in what you do."
   },
+  "library": {
+    "label": "Send a helper to look it up",
+    "prompt": "Look in the library for what matters to the work you are on: the memory notes of Claude Code in ~/.claude/projects/*/memory/, a folder per project. First read the MEMORY.md index of each folder, then open only the notes that matter here. Tell me briefly which notes you read and what you take from them, and take that into account in what you do. Do not change the notes."
+  },
   "grab": {
     "label": "Grab it",
     "prompt": "Grab {key}: {title}. First assign it to me in Jira and move it to In Progress, then pick it up."

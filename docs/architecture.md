@@ -191,7 +191,7 @@ From three on the sprint's last workday the square throws a party (bunting, lant
 
 ### The library
 
-The Library context reads Claude Code's memory folders on every request ([ADR 0013](adr/0013-the-library-reads-claude-code-memory.md)). The list of books has no file paths; a book's text and path are only given by its id. Giving a book to a helper is a task through the task router, with the prompt `book` from `tasks.json`.
+The Library context reads Claude Code's memory folders on every request ([ADR 0013](adr/0013-the-library-reads-claude-code-memory.md)). The list of books has no file paths; a book's text and path are only given by its id. Giving a book to a helper is a task through the task router, with the prompt `book` from `tasks.json`. Not knowing what is on the shelves, you can also send a helper to look it up itself, with the prompt `library` ([ADR 0052](adr/0052-a-helper-looks-it-up-in-the-library.md)).
 
 ### Decorations
 

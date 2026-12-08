@@ -1,6 +1,6 @@
 # 0013. The library reads Claude Code's memory
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0052](0052-a-helper-looks-it-up-in-the-library.md)
 - **Date:** 2026-12-01
 
 ## Context
