@@ -329,6 +329,7 @@ export class GetVillage {
             ...(mood === 'hungry' && !pr.draft ? { hunger: hungerOf(pr.updatedAt, new Date(now)) } : {}),
             mergedAt: pr.mergedAt,
             openedAt: pr.createdAt,
+            ...(pr.requestedAt ? { askedAt: pr.requestedAt } : {}),
             myReview: pr.myReview,
             project: project?.id ?? null,
             reviewers: pr.reviewers,

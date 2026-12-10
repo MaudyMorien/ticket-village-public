@@ -106,8 +106,62 @@ export class GhCliPullRequestSource implements PullRequestSource {
                 return others.map(pr => toPullRequest(repo, pr, relation, me));
             }),
         );
-        return lists.flat();
+        const all = lists.flat();
+        const waiting = all.filter(pr => pr.relation === 'reviewRequested');
+        if (!waiting.length) return all;
+        const asked = await this.askedAt(repo, me);
+        return all.map(pr => (pr.relation === 'reviewRequested' ? { ...pr, requestedAt: asked.get(pr.number) ?? null } : pr));
     }
+
+    /**
+     * When your review was last asked on each open pull request waiting for you: a request to you by name, or
+     * else to a team (ADR 0055). `gh pr list` does not say; the timeline does. Empty when it cannot be read.
+     */
+    private async askedAt(repo: string, me: string): Promise<Map<number, string>> {
+        try {
+            const out = await this.run([
+                'api',
+                'graphql',
+                '-f',
+                `q=repo:${repo} is:pr is:open review-requested:@me`,
+                '-f',
+                `query=${ASKED_QUERY}`,
+            ]);
+            return askedTimes(JSON.parse(out || '{}') as AskedAnswer, me);
+        } catch {
+            return new Map();
+        }
+    }
+}
+
+const ASKED_QUERY =
+    'query($q:String!){search(query:$q,type:ISSUE,first:50){nodes{... on PullRequest{number timelineItems(itemTypes:[REVIEW_REQUESTED_EVENT],last:20){nodes{... on ReviewRequestedEvent{createdAt requestedReviewer{__typename ... on User{login}}}}}}}}}';
+
+export interface AskedAnswer {
+    data?: {
+        search?: {
+            nodes?: {
+                number?: number;
+                timelineItems?: { nodes?: { createdAt?: string; requestedReviewer?: { __typename?: string; login?: string } | null }[] };
+            }[];
+        };
+    };
+}
+
+/** Per pull request the last time you were asked by name, or else the last time a team was. */
+export function askedTimes(answer: AskedAnswer, me: string): Map<number, string> {
+    const times = new Map<number, string>();
+    for (const pr of answer.data?.search?.nodes ?? []) {
+        if (pr.number === undefined) continue;
+        const events = pr.timelineItems?.nodes ?? [];
+        const last = (pick: (e: (typeof events)[number]) => boolean): string | undefined =>
+            events.filter(e => e.createdAt && pick(e)).at(-1)?.createdAt;
+        const at =
+            last(e => e.requestedReviewer?.__typename === 'User' && e.requestedReviewer.login === me) ??
+            last(e => e.requestedReviewer?.__typename === 'Team');
+        if (at) times.set(pr.number, at);
+    }
+    return times;
 }
 
 function checkOutcome(check: { conclusion?: string; state?: string }): CheckOutcome {

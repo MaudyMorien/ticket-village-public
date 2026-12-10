@@ -173,7 +173,7 @@ A task for a pull request goes the same way, to the helper that has that pull re
 
 ### Where a pull request lives
 
-Each pull request animal is in one place, decided by `placeOf` in the Village domain ([ADR 0024](adr/0024-pull-requests-live-one-life.md), [ADR 0029](adr/0029-pets-at-home-farm-for-reviews.md)): yours at their house, open (each in front of its own kennel, inside it with a heart when approved) or merged since the start of the active sprint (grazing, [ADR 0028](adr/0028-a-merged-pr-stays-at-its-house.md)); other people's in the shelter, each in a kennel, while they wait for your review or you asked for changes; leaving the shelter for a day once you approved. The page sends yours without a house on the map to the farm, as farm animals. The sprint comes from the work item source (`Sprint.period`, read from Jira's sprint field); without one, every merged PR that was fetched stays. The walk out of the shelter, with the helper that adopted the PR on a lead, is played by the page.
+Each pull request animal is in one place, decided by `placeOf` in the Village domain ([ADR 0024](adr/0024-pull-requests-live-one-life.md), [ADR 0029](adr/0029-pets-at-home-farm-for-reviews.md)): yours at their house, open (each in front of its own kennel, inside it with a heart when approved) or merged since the start of the active sprint (grazing, [ADR 0028](adr/0028-a-merged-pr-stays-at-its-house.md)); other people's in the shelter, each in a kennel, while they wait for your review or you asked for changes, the one that waited longest since your review was asked in the first kennel ([ADR 0055](adr/0055-the-shelter-goes-by-when-your-review-was-asked.md)); leaving the shelter for a day once you approved. The page sends yours without a house on the map to the farm, as farm animals. The sprint comes from the work item source (`Sprint.period`, read from Jira's sprint field); without one, every merged PR that was fetched stays. The walk out of the shelter, with the helper that adopted the PR on a lead, is played by the page.
 
 ### Weeds and the tester
 
@@ -340,7 +340,7 @@ The parts that need each other get it passed in by `main` (the renderer's redraw
 | Interfaces     | HTTP routes against a real server on a free port, with fakes of the use cases | A `POST` from another origin is refused; the terminal stream ends with `exit`                                   |
 | Client         | Layout tests on plain data                                                    | Houses come out in street order; a colleague gets a village with their open work                                |
 
-The tmux runtime and the desktop app are checked by hand, because they need a real tmux server and the Claude app. CI runs lint, the format check, the type check (part of the build) and the tests on every push.
+The tmux runtime and the desktop app are checked by hand, because they need a real tmux server and the Claude app. Every tmux command has a time limit of five seconds, so one that hangs fails alone instead of stopping the server ([ADR 0056](adr/0056-a-tmux-command-has-a-time-limit.md)). CI runs lint, the format check, the type check (part of the build) and the tests on every push.
 
 ## How we got here
 

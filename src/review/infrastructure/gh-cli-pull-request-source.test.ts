@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+    askedTimes,
     GhCliPullRequestSource,
     type GhPullRequest,
     myReviewOf,
@@ -81,6 +82,24 @@ describe('GhCliPullRequestSource', () => {
         };
         const run = async (args: string[]) => {
             calls.push(args);
+            if (args[1] === 'graphql') {
+                return JSON.stringify({
+                    data: {
+                        search: {
+                            nodes: [
+                                {
+                                    number: 2700,
+                                    timelineItems: {
+                                        nodes: [
+                                            { createdAt: '2026-12-02T08:00:00Z', requestedReviewer: { __typename: 'User', login: 'me' } },
+                                        ],
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                });
+            }
             if (args[0] === 'api') return 'me\n';
             if (args.includes('review-requested:@me')) return JSON.stringify([toReview, { ...mine, author: { login: 'me' } }]);
             if (args.includes('reviewed-by:@me')) return JSON.stringify([reviewed]);
@@ -99,7 +118,9 @@ describe('GhCliPullRequestSource', () => {
         );
         assert.deepEqual(prs.find(pr => pr.number === 2710)?.myReview, { state: 'approved', at: '2026-12-01T09:00:00Z' });
         const lists = calls.filter(args => args[0] !== 'api');
-        assert.equal(calls.length - lists.length, 1);
+        assert.equal(calls.length - lists.length, 2);
+        assert.equal(prs.find(pr => pr.number === 2700)?.requestedAt, '2026-12-02T08:00:00Z');
+        assert.equal(prs.find(pr => pr.number === 2710)?.requestedAt, undefined);
         assert.ok(lists.every(args => args.slice(0, 4).join(' ') === 'pr list --repo o/admin'));
         assert.ok(calls.some(args => args.includes('merged:>=2026-11-17')));
     });
@@ -151,6 +172,48 @@ describe('reviewersOf', () => {
             [
                 { login: 'alex', name: 'Alex', state: 'requested', at: null },
                 { login: 'sam', name: 'Sam', state: 'approved', at: '2026-12-01T10:00:00Z' },
+            ],
+        );
+    });
+});
+
+describe('askedTimes', () => {
+    const event = (createdAt: string, __typename: string, login?: string) => ({ createdAt, requestedReviewer: { __typename, login } });
+
+    it('takes the last request to you by name, else the last to a team, and skips pull requests without one', () => {
+        const times = askedTimes(
+            {
+                data: {
+                    search: {
+                        nodes: [
+                            {
+                                number: 1,
+                                timelineItems: {
+                                    nodes: [
+                                        event('2026-12-01T08:00:00Z', 'User', 'me'),
+                                        event('2026-12-03T08:00:00Z', 'Team'),
+                                        event('2026-12-05T08:00:00Z', 'User', 'me'),
+                                    ],
+                                },
+                            },
+                            {
+                                number: 2,
+                                timelineItems: {
+                                    nodes: [event('2026-12-02T08:00:00Z', 'Team'), event('2026-12-04T08:00:00Z', 'User', 'someone')],
+                                },
+                            },
+                            { number: 3, timelineItems: { nodes: [] } },
+                        ],
+                    },
+                },
+            },
+            'me',
+        );
+        assert.deepEqual(
+            [...times],
+            [
+                [1, '2026-12-05T08:00:00Z'],
+                [2, '2026-12-02T08:00:00Z'],
             ],
         );
     });

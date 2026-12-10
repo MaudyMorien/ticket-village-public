@@ -135,6 +135,23 @@ describe('layoutWorld', () => {
         );
     });
 
+    it('gives the first kennels to the ones waiting longest for your review, then the ones waiting for their author (ADR 0055)', () => {
+        const lay = layoutWorld(
+            world(
+                [],
+                [
+                    pr(1, { place: 'shelter', author: 'gh:a', openedAt: '2026-10-01T10:00:00Z', askedAt: '2026-12-09T10:00:00Z' }),
+                    pr(2, { place: 'shelter', author: 'gh:b', openedAt: '2026-12-01T10:00:00Z', askedAt: '2026-12-02T10:00:00Z' }),
+                    pr(3, { place: 'shelter', author: 'gh:c', openedAt: '2026-11-05T10:00:00Z' }),
+                ],
+            ),
+        );
+        assert.deepEqual(
+            lay.shelter.map(p => p.num),
+            [2, 1, 3],
+        );
+    });
+
     it('puts your open PRs without a house on the farm, and the merged ones in the barn', () => {
         const lay = layoutWorld(world([], [pr(1, { mood: 'merged' }), pr(2)]));
         assert.deepEqual(

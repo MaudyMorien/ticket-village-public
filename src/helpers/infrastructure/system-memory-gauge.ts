@@ -30,7 +30,9 @@ export class SystemMemoryGauge implements MemoryGauge {
     private read(): number | null {
         try {
             if (this.platform === 'darwin') {
-                return parseMemoryStatusLevel(spawnSync('sysctl', ['-n', 'kern.memorystatus_level'], { encoding: 'utf8' }).stdout);
+                return parseMemoryStatusLevel(
+                    spawnSync('sysctl', ['-n', 'kern.memorystatus_level'], { encoding: 'utf8', timeout: 2000 }).stdout,
+                );
             }
             if (this.platform === 'linux') return parseMemInfo(readFileSync('/proc/meminfo', 'utf8'));
             return Math.round((freemem() / totalmem()) * 100);

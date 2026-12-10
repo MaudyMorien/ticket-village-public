@@ -75,8 +75,10 @@ export interface PullRequest {
     authorName?: string;
     /** When it was merged, for one of yours merged this sprint. */
     mergedAt: string | null;
-    /** When it was opened: the shelter gives the oldest the first kennel. */
+    /** When it was opened. */
     openedAt?: string | null;
+    /** When your review was last asked: the shelter gives the one waiting longest the first kennel (ADR 0055). */
+    askedAt?: string | null;
     /** Your own last review of someone else's pull request, when you gave one. */
     myReview: { state: 'approved' | 'changesRequested' | 'commented' | 'requested'; at: string | null } | null;
     place: PrPlace;

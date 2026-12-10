@@ -17,6 +17,20 @@ import type {
 // (socket "village"), so it keeps running when the server restarts. The server only attaches a tmux
 // client to it through a pseudo-terminal (pty-bridge.py) and passes its output on to whoever watches.
 // Paths are relative to the project root; this file runs from dist/helpers/infrastructure/.
+/** How long one tmux command may take before it is killed (ADR 0056). */
+export const TMUX_TIMEOUT = 5000;
+
+/** Throws when typing into a helper did not work, so the page says so instead of acting as if it did. */
+export function sent(result: SpawnSyncReturns<string>): void {
+    if (result.status === 0) return;
+    const timedOut = (result.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
+    throw new Error(
+        timedOut
+            ? `tmux did not answer within ${TMUX_TIMEOUT / 1000} seconds; the text may not have arrived.`
+            : (result.stderr || result.error?.message || 'tmux could not type into the helper').trim(),
+    );
+}
+
 const BRIDGE = fileURLToPath(new URL('../../../resources/pty-bridge.py', import.meta.url));
 const CONF = fileURLToPath(new URL('../../../resources/tmux.conf', import.meta.url));
 const SOCKET = 'village';
@@ -127,9 +141,9 @@ export class TmuxHelperRuntime implements HelperRuntime, TerminalConsole {
 
     async type(id: string, text: string): Promise<void> {
         const t = this.get(id);
-        this.tmux(['send-keys', '-t', t.name, '-l', '--', text]);
+        sent(this.tmux(['send-keys', '-t', t.name, '-l', '--', text]));
         await wait(ENTER_AFTER);
-        this.tmux(['send-keys', '-t', t.name, 'Enter']);
+        sent(this.tmux(['send-keys', '-t', t.name, 'Enter']));
     }
 
     /** The × on a tab: end the helper for real. */
@@ -209,8 +223,17 @@ export class TmuxHelperRuntime implements HelperRuntime, TerminalConsole {
         return t;
     }
 
+    /**
+     * One tmux command. It runs synchronously, so it gets a time limit: a call that hangs (a send-keys did on
+     * 2026-12-10) is killed and fails on its own, instead of blocking the whole server (ADR 0056).
+     */
     private tmux(args: string[]): SpawnSyncReturns<string> {
-        return spawnSync(this.settings.tmuxBin, ['-L', SOCKET, '-f', CONF, ...args], { encoding: 'utf8', env: cleanEnv });
+        return spawnSync(this.settings.tmuxBin, ['-L', SOCKET, '-f', CONF, ...args], {
+            encoding: 'utf8',
+            env: cleanEnv,
+            timeout: TMUX_TIMEOUT,
+            killSignal: 'SIGKILL',
+        });
     }
 
     private hasSession(name: string): boolean {

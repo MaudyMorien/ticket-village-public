@@ -36,6 +36,8 @@ export interface PullRequest {
     health: Health;
     /** Known for your own open pull requests. */
     reviewers: Reviewer[];
+    /** When your review was last asked, for someone else's pull request waiting for you (ADR 0055). */
+    requestedAt?: string | null;
     /** Your own last review, for someone else's pull request you reviewed; null otherwise. */
     myReview: { state: Reviewer['state']; at: string | null } | null;
 }

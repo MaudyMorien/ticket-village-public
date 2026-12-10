@@ -481,13 +481,11 @@ export function layoutWorld(world: World): Layout {
     // Open ones first, near the gate; then the merged ones.
     farm.sort((a, b) => merged(a) - merged(b));
     // The ones that still wait for you get a kennel first; leaving ones take what is left.
-    // In order of arrival: the oldest gets the first kennel, top left. Leaving ones last.
-    shelter.sort(
-        (a, b) =>
-            (a.place === 'leaving' ? 1 : 0) - (b.place === 'leaving' ? 1 : 0) ||
-            (a.openedAt ?? '9999').localeCompare(b.openedAt ?? '9999') ||
-            a.num - b.num,
-    );
+    // The one that has waited for you longest gets the first kennel, top left, by when your review was asked.
+    // Then the ones you reviewed that wait for their author, by when they were opened; leaving ones last (ADR 0055).
+    const since = (pr: Animal): string => pr.askedAt ?? pr.openedAt ?? '9999';
+    const rank = (pr: Animal): number => (pr.place === 'leaving' ? 2 : pr.askedAt ? 0 : 1);
+    shelter.sort((a, b) => rank(a) - rank(b) || since(a).localeCompare(since(b)) || a.num - b.num);
 
     const [, farmPen] = PENS as [Pen, Pen];
     const kennels = shelterKennels();

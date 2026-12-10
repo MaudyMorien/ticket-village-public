@@ -1,6 +1,6 @@
 # 0008. Helpers run in tmux
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0056](0056-a-tmux-command-has-a-time-limit.md)
 - **Date:** 2026-11-30
 
 ## Context
