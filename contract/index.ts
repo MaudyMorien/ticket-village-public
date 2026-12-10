@@ -392,6 +392,8 @@ export interface Tasks {
     lab?: PrTask;
     /** Writing out a new issue from the mayor's form (ADR 0048); {type}, {title}, {description}. */
     draft?: PrTask;
+    /** Sending a helper to find out why Jira or GitHub cannot be read (ADR 0059); {source}, {error}. */
+    trouble?: PrTask;
     /** Asking the foreman of an epic's flat for the order of its stories (ADR 0050); {key}, {title}. */
     epic?: PrTask;
 }

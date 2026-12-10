@@ -44,6 +44,10 @@
     "label": "Send a helper to look it up",
     "prompt": "Look in the library for what matters to the work you are on: the memory notes of Claude Code in ~/.claude/projects/*/memory/, a folder per project. First read the MEMORY.md index of each folder, then open only the notes that matter here. Tell me briefly which notes you read and what you take from them, and take that into account in what you do. Do not change the notes."
   },
+  "trouble": {
+    "label": "Send a helper to find out",
+    "prompt": "Ticket Village cannot read {source}. It says: {error} Find out what is going on: look at the status page of {source}, try the same call yourself (gh for GitHub; the Jira REST API with JIRA_EMAIL and JIRA_TOKEN from the village's .env, without showing the token), and read state/server.log in the Ticket Village folder. Tell me briefly what the cause is and whether it is on our side or theirs. Do not change anything."
+  },
   "grab": {
     "label": "Grab it",
     "prompt": "Grab {key}: {title}. First assign it to me in Jira and move it to In Progress, then pick it up."

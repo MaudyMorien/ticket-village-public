@@ -34,7 +34,11 @@ const details = createDetails(dock, {
 const viewport = createViewport(renderer.canvas, { open: details.open, redraw: renderer.redraw, modalOpen: details.isOpen });
 view = viewport;
 const labels = createLabels({ open: details.open, dragged: viewport.dragged });
-const toolbar = createToolbar({ focus: viewport.focus, refresh: () => void refreshWorld(true) });
+const toolbar = createToolbar({
+    focus: viewport.focus,
+    refresh: () => void refreshWorld(true),
+    trouble: (source, error) => void details.trouble(source, error),
+});
 
 onChange(() => {
     details.render();

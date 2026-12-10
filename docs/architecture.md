@@ -221,7 +221,7 @@ Claude Code runs `hooks/session-status.js` on every session event, which loads `
 
 ### Optional sources
 
-Every outside source is optional ([ADR 0022](adr/0022-every-source-is-optional.md)). Without settings, Jira and GitHub come back as `ok: false` with `configured: false`, which the page shows as "not connected" instead of as a problem; acceptance, the generator and private projects only appear when they are set up. New trackers and forges come in as adapters behind `WorkItemSource` and `PullRequestSource`. When Jira stops answering, the village keeps drawing the houses it last gave and the bar says Jira does not answer ([ADR 0054](adr/0054-the-village-stays-when-jira-does-not-answer.md)).
+Every outside source is optional ([ADR 0022](adr/0022-every-source-is-optional.md)). Without settings, Jira and GitHub come back as `ok: false` with `configured: false`, which the page shows as "not connected" instead of as a problem; acceptance, the generator and private projects only appear when they are set up. New trackers and forges come in as adapters behind `WorkItemSource` and `PullRequestSource`. When Jira stops answering, the village keeps drawing the houses it last gave and the bar says Jira does not answer ([ADR 0054](adr/0054-the-village-stays-when-jira-does-not-answer.md)). A click on the chip of a failing source offers a helper that finds out why ([ADR 0059](adr/0059-a-helper-looks-into-a-source-that-fails.md)).
 
 ### Running and sharing
 

@@ -75,6 +75,8 @@ export interface Details {
     open(obj: Selectable): void;
     isOpen(): boolean;
     render(): void;
+    /** A source the village cannot read: shows what it said, and offers a helper to find out why (ADR 0059). */
+    trouble(source: string, error: string): Promise<void>;
 }
 
 /** Fills {key}, {url}, ... in a prompt from tasks.json. */
@@ -771,6 +773,25 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     });
 
     return {
+        async trouble(source, error) {
+            const task = st.tasks?.trouble;
+            if (!task) {
+                toast(error, 'error');
+                return;
+            }
+            if (!(await ask(`${source}: ${error}`, { yes: task.label, no: 'Close' }))) return;
+            try {
+                await routeTask({
+                    key: null,
+                    title: `${source} problem`,
+                    prompt: fill(task.prompt, { source, error }),
+                    label: `find out what is wrong with ${source}`,
+                    forceNew: true,
+                });
+            } catch (err) {
+                toast(`Could not reach a helper: ${(err as Error).message}`);
+            }
+        },
         open(obj) {
             sound.cue(OPEN_CUE[obj.kind] ?? 'open');
             select(obj);

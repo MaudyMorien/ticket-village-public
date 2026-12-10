@@ -58,7 +58,7 @@ It is a thin layer: it reads, links out and starts helpers. Merging, approving a
 
 ### What a helper can do
 
-The buttons come from `tasks.json`: pick an issue up, write test cases, find the cause of a bug, and for PRs fix CI, resolve a conflict, work on review comments or prepare a review. The prompts are plain text with `{key}`, `{title}`, `{url}`, `{num}`, `{repo}` and, for a book from the library, `{path}`. Copy the file to `tasks.local.json` (git-ignored) to make them your own. Tick "New helpers get their own worktree" to start the helper with `claude -w`, so helpers do not get in each other's way in one checkout.
+When Jira or GitHub cannot be read, a click on its chip in the bar offers a helper that finds out why. The buttons come from `tasks.json`: pick an issue up, write test cases, find the cause of a bug, and for PRs fix CI, resolve a conflict, work on review comments or prepare a review. The prompts are plain text with `{key}`, `{title}`, `{url}`, `{num}`, `{repo}` and, for a book from the library, `{path}`. Copy the file to `tasks.local.json` (git-ignored) to make them your own. Tick "New helpers get their own worktree" to start the helper with `claude -w`, so helpers do not get in each other's way in one checkout.
 
 ### When the computer gets busy
 

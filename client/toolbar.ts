@@ -27,7 +27,11 @@ export interface Toolbar {
     chime(): void;
 }
 
-export function createToolbar(deps: { focus(obj: Selectable | null | undefined): void; refresh(): void }): Toolbar {
+export function createToolbar(deps: {
+    focus(obj: Selectable | null | undefined): void;
+    refresh(): void;
+    trouble(source: string, error: string): void;
+}): Toolbar {
     const statsEl = byId('stats');
     const updatedEl = byId('updated');
 
@@ -126,7 +130,7 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
             chip(
                 world.jira.stale ? 'Jira does not answer' : world.jira.configured ? 'Jira problem' : 'Jira not connected',
                 null,
-                () => toast(world.jira.error ?? '', 'error'),
+                () => deps.trouble('Jira', world.jira.error ?? ''),
                 'alert',
                 'warning',
             );
@@ -134,7 +138,7 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
             chip(
                 world.github.configured ? 'GitHub problem' : 'GitHub not connected',
                 null,
-                () => toast(world.github.error ?? '', 'error'),
+                () => deps.trouble('GitHub', world.github.error ?? ''),
                 'alert',
                 'warning',
             );
