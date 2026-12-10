@@ -50,6 +50,19 @@ export interface Helper {
     ty: number | null;
 }
 
+/** A helper you are done with, waving goodbye and walking out of the village; only drawn, never clicked. */
+export interface Leaver {
+    x: number;
+    y: number;
+    path: [number, number][];
+    /** Until when it waves before it walks off (performance.now()). */
+    waveUntil: number;
+    pack: 'light' | 'heavy' | 'full' | undefined;
+}
+
+/** How long a helper you are done with waves before it walks off. */
+export const GOODBYE_MS = 1400;
+
 /** Anything you can click on the map. */
 export type Selectable =
     Place | Animal | Helper | Tower | MayorHouse | Booth | Ornament | Library | Museum | GeneratorHouse | Lab | Flat | Barn;
@@ -101,6 +114,7 @@ export const st = {
     /** Helpers from the laboratory whose terminal still runs (ADR 0047): its flask bubbles while there are any. */
     testing: 0,
     helpers: new Map<string, Helper>(),
+    leavers: [] as Leaver[],
     selRef: null as SelectionRef | null,
     hover: null as Selectable | null,
     mode: prefs.get<TimeMode>('mode', 'auto'),
@@ -296,9 +310,33 @@ export function syncHelpers(): void {
             }
         }
     }
-    for (const id of [...st.helpers.keys()]) {
-        if (!seen.has(id)) st.helpers.delete(id);
+    for (const [id, helper] of [...st.helpers]) {
+        if (seen.has(id)) continue;
+        st.helpers.delete(id);
+        if (!reduceMotion) st.leavers.push(leaverOf(helper));
     }
+}
+
+/** A helper on its way out: it waves, then walks back the way it came, through the gate to the crossroads. */
+function leaverOf(helper: Helper): Leaver {
+    const out = crossroads();
+    const home = helper.home;
+    const pack = helper.session.memory?.backpack;
+    return {
+        x: helper.x,
+        y: helper.y,
+        path: home
+            ? [
+                  [helper.x, home.pathY],
+                  [home.gateX, home.pathY],
+                  [home.gateX, home.roadY],
+                  [out.x, home.roadY],
+                  [out.x, out.y],
+              ]
+            : [[out.x, out.y]],
+        waveUntil: performance.now() + GOODBYE_MS,
+        pack: pack && pack !== 'none' ? pack : undefined,
+    };
 }
 
 const pen = (pr: Animal): string => `pr:${pr.repo}#${pr.num}`;

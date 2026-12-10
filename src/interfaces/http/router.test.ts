@@ -33,6 +33,7 @@ const testers: [string, boolean][] = [];
 const created: NewWorkItem[] = [];
 const moved: [string, string][] = [];
 const commented: [string, string][] = [];
+const edited: [string, string, string][] = [];
 const written: [string, string][] = [];
 
 const helpers: HelperUseCases & TerminalUseCases = {
@@ -119,6 +120,12 @@ before(async () => {
                     if (!text.trim()) throw new RangeError('A comment needs some text.');
                     if (key === 'CAM-404') throw new Error('Jira answered 404');
                     commented.push([key, text]);
+                    return '82004';
+                },
+                edit: async (key, id, text) => {
+                    if (!/^\d+$/.test(id)) throw new RangeError('Not a comment id.');
+                    if (id === '1') throw new Error('Comment 1 on CAM-7 is not yours.');
+                    edited.push([key, id, text]);
                 },
             },
         ),
@@ -152,9 +159,9 @@ after(() => {
     rmSync(dir, { recursive: true, force: true });
 });
 
-const post = (path: string, body: unknown, origin: string | null = ORIGIN) =>
+const post = (path: string, body: unknown, origin: string | null = ORIGIN, method = 'POST') =>
     fetch(base + path, {
-        method: 'POST',
+        method,
         headers: { 'Content-Type': 'application/json', ...(origin ? { Origin: origin } : {}) },
         body: JSON.stringify(body),
     });
@@ -205,12 +212,24 @@ describe('HTTP interface', () => {
     });
 
     it('places a comment in your name, only with the village as Origin', async () => {
-        assert.equal((await post('/api/issues/cam-7/comments', { text: '**TC1** werkt' })).status, 201);
+        const placed = await post('/api/issues/cam-7/comments', { text: '**TC1** werkt' });
+        assert.equal(placed.status, 201);
+        assert.deepEqual(await placed.json(), { ok: true, id: '82004' });
         assert.equal((await post('/api/issues/CAM-7/comments', { text: ' ' })).status, 400);
         assert.equal((await post('/api/issues/CAM-7/comments', { text: 3 })).status, 400);
         assert.equal((await post('/api/issues/CAM-404/comments', { text: 'x' })).status, 502);
         assert.equal((await post('/api/issues/CAM-7/comments', { text: 'x' }, null)).status, 403);
         assert.deepEqual(commented, [['CAM-7', '**TC1** werkt']]);
+    });
+
+    it('rewrites one of your comments, only with the village as Origin', async () => {
+        const edit = (path: string, body: unknown, origin: string | null = ORIGIN) => post(path, body, origin);
+        assert.equal((await edit('/api/issues/cam-7/comments/82004', { text: 'Bijgewerkt' })).status, 200);
+        assert.equal((await edit('/api/issues/CAM-7/comments/abc', { text: 'x' })).status, 400);
+        assert.equal((await edit('/api/issues/CAM-7/comments/82004', { text: 3 })).status, 400);
+        assert.equal((await edit('/api/issues/CAM-7/comments/1', { text: 'x' })).status, 502);
+        assert.equal((await edit('/api/issues/CAM-7/comments/82004', { text: 'x' }, null)).status, 403);
+        assert.deepEqual(edited, [['CAM-7', '82004', 'Bijgewerkt']]);
     });
 
     it('marks the tester of an issue as asked, or not, only from the village', async () => {

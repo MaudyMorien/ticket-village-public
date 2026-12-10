@@ -27,7 +27,11 @@ export class NotConnectedWorkItemSource implements WorkItemSource, WorkItemCreat
         throw new Error(NOT_CONNECTED);
     }
 
-    async comment(): Promise<void> {
+    async comment(): Promise<string> {
+        throw new Error(NOT_CONNECTED);
+    }
+
+    async editComment(): Promise<void> {
         throw new Error(NOT_CONNECTED);
     }
 }

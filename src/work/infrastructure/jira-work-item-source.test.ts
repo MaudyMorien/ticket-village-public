@@ -296,6 +296,26 @@ describe('JiraWorkItemSource', () => {
         const fetch = (async () => new Response('Unauthorized', { status: 401 })) as typeof globalThis.fetch;
         await assert.rejects(new JiraWorkItemSource(settings, policy, fetch).readSprint(), /Jira answered 401 on \/rest\/api\/3\/myself/);
     });
+
+    it('answers with the id of a new comment, and rewrites only your own', async () => {
+        const calls: { url: string; method: string }[] = [];
+        const fetch = (async (url: string, init?: RequestInit) => {
+            calls.push({ url, method: init?.method ?? 'GET' });
+            if (url.endsWith('/myself')) return json({ accountId: 'me', displayName: 'Me' });
+            if (url.endsWith('/comment')) return json({ id: '82004' }, 201);
+            if (init?.method === 'PUT') return json({ id: '82004' });
+            return json({ author: { accountId: url.endsWith('/82004') ? 'me' : 'someone' } });
+        }) as typeof globalThis.fetch;
+        const jira = new JiraWorkItemSource(settings, policy, fetch);
+        const key = 'CAM-7' as IssueKey;
+
+        assert.equal(await jira.comment(key, 'Hallo'), '82004');
+        await jira.editComment(key, '82004', 'Bijgewerkt');
+        assert.deepEqual(calls.at(-1), { url: 'https://example.atlassian.net/rest/api/3/issue/CAM-7/comment/82004', method: 'PUT' });
+
+        await assert.rejects(jira.editComment(key, '81000', 'x'), /not yours/);
+        assert.equal(calls.filter(c => c.method === 'PUT').length, 1);
+    });
 });
 
 describe('status moves', () => {
@@ -414,6 +434,20 @@ describe('adfOfMarkdown', () => {
                 ],
             },
             para(text('Slot')),
+        ]);
+    });
+
+    it('links bare addresses and [text](url), and keeps the full stop after a link as text', () => {
+        const link = (t: string, href: string) => ({ type: 'text', text: t, marks: [{ type: 'link', attrs: { href } }] });
+        assert.deepEqual(adfOfMarkdown('Zie https://x.test/a?b=1. En [de PR](https://github.com/o/r/pull/7) of `https://c.test`').content, [
+            para(
+                text('Zie '),
+                link('https://x.test/a?b=1', 'https://x.test/a?b=1'),
+                text('. En '),
+                link('de PR', 'https://github.com/o/r/pull/7'),
+                text(' of '),
+                { type: 'text', text: 'https://c.test', marks: [{ type: 'code' }] },
+            ),
         ]);
     });
 

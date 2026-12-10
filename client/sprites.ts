@@ -493,6 +493,8 @@ export interface PersonOptions {
     pack?: 'light' | 'heavy' | 'full';
     /** Sweat drops beside its head, at this time in seconds: its backpack is full. */
     sweat?: number;
+    /** Waving with its right arm raised: 0 or 1, the hand to one side or the other. */
+    wave?: number;
 }
 
 // Blue, yellow, red: they stand out against the grass and the helper's orange coat.
@@ -541,9 +543,20 @@ export function person(c: Ctx, x: number, y: number, body: string, hat: string, 
     R(c, x + 5.5, y + 5, 1.5, 4, 'rgba(0,0,0,.18)');
     R(c, x, y + 8.5, 7, 0.5, 'rgba(0,0,0,.25)');
     R(c, x - 0.5, y + 5.5, 1, 3, body);
-    R(c, x + 6.5, y + 5.5, 1, 3, body);
     R(c, x - 0.5, y + 8.5, 1, 1, '#f1c9a0');
-    R(c, x + 6.5, y + 8.5, 1, 1, '#f1c9a0');
+    if (opt.wave === undefined) {
+        R(c, x + 6.5, y + 5.5, 1, 3, body);
+        R(c, x + 6.5, y + 8.5, 1, 1, '#f1c9a0');
+    } else if (opt.wave) {
+        // The arm up beside its head, the hand tipped out.
+        R(c, x + 7, y + 4, 1, 2.5, body);
+        R(c, x + 7.5, y + 2, 1, 2.5, body);
+        R(c, x + 8, y + 0.5, 1.5, 1.5, '#f1c9a0');
+    } else {
+        // The arm straight up, the hand above its shoulder.
+        R(c, x + 6.5, y + 2, 1, 4.5, body);
+        R(c, x + 6.5, y + 0.5, 1.5, 1.5, '#f1c9a0');
+    }
     if (opt.pack) {
         // The straps over its shoulders.
         R(c, x + 1, y + 5, 0.75, 3.5, 'rgba(40,30,30,.55)');

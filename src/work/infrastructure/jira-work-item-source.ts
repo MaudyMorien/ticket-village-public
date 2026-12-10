@@ -98,7 +98,7 @@ export interface AdfNode {
     text?: string;
     attrs?: { id?: string; text?: string; shortName?: string; url?: string; level?: number };
     content?: AdfNode[];
-    marks?: { type: string }[];
+    marks?: { type: string; attrs?: { href: string } }[];
 }
 interface JiraComment {
     id: string;
@@ -212,15 +212,29 @@ export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, Work
         await this.call(path, { transition: { id: transition.id } }, true);
     }
 
-    /** Places a comment in the name of the token's owner (ADR 0053). */
-    async comment(key: IssueKey, text: string): Promise<void> {
-        await this.call(`/rest/api/3/issue/${encodeURIComponent(key)}/comment`, { body: adfOfMarkdown(text) });
+    /** Places a comment in the name of the token's owner (ADR 0053) and answers with its id. */
+    async comment(key: IssueKey, text: string): Promise<string> {
+        const placed = await this.call<{ id: string }>(`/rest/api/3/issue/${encodeURIComponent(key)}/comment`, {
+            body: adfOfMarkdown(text),
+        });
+        return placed.id;
     }
 
-    private async call<T>(path: string, body?: unknown, noAnswer = false): Promise<T> {
+    /** Rewrites one of your own comments; someone else's is refused even when Jira would allow it (ADR 0057). */
+    async editComment(key: IssueKey, id: string, text: string): Promise<void> {
+        const path = `/rest/api/3/issue/${encodeURIComponent(key)}/comment/${encodeURIComponent(id)}`;
+        const [me, current] = await Promise.all([
+            this.call<JiraMyself>('/rest/api/3/myself'),
+            this.call<{ author?: { accountId: string } }>(path),
+        ]);
+        if (current.author?.accountId !== me.accountId) throw new Error(`Comment ${id} on ${key} is not yours.`);
+        await this.call(path, { body: adfOfMarkdown(text) }, false, 'PUT');
+    }
+
+    private async call<T>(path: string, body?: unknown, noAnswer = false, method?: 'PUT'): Promise<T> {
         const { email, token } = this.settings;
         const res = await this.fetch(this.site + path, {
-            method: body ? 'POST' : 'GET',
+            method: method ?? (body ? 'POST' : 'GET'),
             headers: {
                 Authorization: 'Basic ' + Buffer.from(`${email}:${token}`).toString('base64'),
                 Accept: 'application/json',
@@ -340,7 +354,7 @@ export function adfOf(text: string): AdfNode & { version: 1 } {
 /**
  * A comment as an Atlassian Document, from the bit of markdown a helper writes: `#` headings, `-` or `*`
  * bullets, `1.` numbered items, and paragraphs between them (a single newline is a line break). Inside a line,
- * `**bold**` and `` `code` `` (ADR 0053).
+ * `**bold**`, `` `code` ``, `[text](url)` and bare web addresses as links (ADR 0053, ADR 0057).
  */
 export function adfOfMarkdown(text: string): AdfNode & { version: 1 } {
     const content: AdfNode[] = [];
@@ -384,18 +398,33 @@ export function adfOfMarkdown(text: string): AdfNode & { version: 1 } {
     return { type: 'doc', version: 1, content };
 }
 
-/** The text of one line with its `**bold**` and `` `code` `` marked. */
+const LINKED = /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/;
+const BARE_URL = /^https?:\/\/\S+$/;
+
+/**
+ * The text of one line with its `**bold**`, `` `code` `` and links marked. A bare address ends before trailing
+ * punctuation, so the full stop after a link stays text.
+ */
 function inline(line: string): AdfNode[] {
     return line
-        .split(/(\*\*[^*]+\*\*|`[^`]+`)/)
+        .split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"])/)
         .filter(Boolean)
-        .map(part =>
-            part.startsWith('**') && part.endsWith('**') && part.length > 4
-                ? { type: 'text', text: part.slice(2, -2), marks: [{ type: 'strong' }] }
-                : part.startsWith('`') && part.endsWith('`') && part.length > 2
-                  ? { type: 'text', text: part.slice(1, -1), marks: [{ type: 'code' }] }
-                  : { type: 'text', text: part },
-        );
+        .map((part): AdfNode => {
+            if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+                return { type: 'text', text: part.slice(2, -2), marks: [{ type: 'strong' }] };
+            }
+            if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+                return { type: 'text', text: part.slice(1, -1), marks: [{ type: 'code' }] };
+            }
+            const linked = part.match(LINKED);
+            if (linked) return link(linked[1]!, linked[2]!);
+            if (BARE_URL.test(part)) return link(part, part);
+            return { type: 'text', text: part };
+        });
+}
+
+function link(text: string, href: string): AdfNode {
+    return { type: 'text', text, marks: [{ type: 'link', attrs: { href } }] };
 }
 
 /** Limits a JQL query to the given project keys, keeping its ORDER BY at the end. */

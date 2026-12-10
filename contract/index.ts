@@ -438,9 +438,18 @@ export interface NewIssueResponse {
 }
 
 /** POST /api/issues/:key/stage: move one of your issues to its next stage by hand (ADR 0046). */
-/** POST /api/issues/:key/comments, from a helper with the village as Origin (ADR 0053). Markdown-light text. */
+/**
+ * POST /api/issues/:key/comments, or POST /api/issues/:key/comments/:id for one of your own, from a helper with the
+ * village as Origin (ADR 0053, ADR 0057). Markdown-light text.
+ */
 export interface CommentRequest {
     text: string;
+}
+
+/** The answer to a new comment: its id, to change it later. */
+export interface CommentResponse {
+    ok: true;
+    id: string;
 }
 
 export interface MoveIssueRequest {

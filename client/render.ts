@@ -2,6 +2,7 @@
 // The canvas is as big as the part of the map you see. Every frame draws only what is in view, at the
 // zoom times the screen's pixel density, so pixel art stays sharp at every zoom and a big map stays light.
 import type { Animal } from './layout.js';
+import { waveFrame } from './wave.js';
 import * as M from './map.js';
 import { context2d } from './map.js';
 import { PART_OF_DAY_HOUR, type Season, SEASONS, seasonOf, type Sky, skyAt, skyByClock } from './clock.js';
@@ -411,6 +412,27 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
     }
 
     function update(dt: number, t: number): void {
+        // Helpers you are done with: they wave first, then walk out and are gone at the crossroads.
+        const now = performance.now();
+        for (const leaver of st.leavers) {
+            if (now < leaver.waveUntil) continue;
+            let move = WALK_SPEED * dt;
+            while (move > 0 && leaver.path.length) {
+                const [tx, ty] = leaver.path[0]!;
+                const d = Math.hypot(tx - leaver.x, ty - leaver.y);
+                if (d <= move) {
+                    leaver.x = tx;
+                    leaver.y = ty;
+                    leaver.path.shift();
+                    move -= d;
+                } else {
+                    leaver.x += ((tx - leaver.x) / d) * move;
+                    leaver.y += ((ty - leaver.y) / d) * move;
+                    move = 0;
+                }
+            }
+        }
+        st.leavers = st.leavers.filter(leaver => leaver.path.length > 0 || now < leaver.waveUntil);
         for (const helper of st.helpers.values()) {
             // A full backpack slows it down.
             let move = WALK_SPEED * dt * (helper.session.memory?.backpack === 'full' ? 0.6 : 1);
@@ -721,11 +743,21 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 pack: pack && pack !== 'none' ? pack : undefined,
                 sweat: pack === 'full' && !reduceMotion ? t : undefined,
                 step: walking ? Math.floor(t * 6) % 2 : 0,
+                wave: !walking && helper.session.state === 'waiting' && !reduceMotion ? waveFrame(helper, t) : undefined,
                 hammer: working && !adopted ? Math.floor(t * 4) % 2 === 0 : undefined,
                 brush: brushing ? (Math.sin(t * 5) + 1) / 2 : adopted && working ? 0.5 : undefined,
             });
             if (brushing) S.brushFx(sctx, adopted.cx, adopted.cy, t);
             else if (adopted && !working) S.lead(sctx, helper.x + 5, helper.y - 4, adopted.cx + 12, adopted.cy + 5);
+        }
+        for (const leaver of st.leavers) {
+            if (!seen(leaver.x, leaver.y)) continue;
+            const waving = performance.now() < leaver.waveUntil;
+            S.person(sctx, leaver.x, leaver.y - 9, '#e07a3c', '#f3d35c', {
+                pack: leaver.pack,
+                step: waving ? 0 : Math.floor(t * 6) % 2,
+                wave: waving ? Math.floor(t * 4) % 2 : undefined,
+            });
         }
         drawBird(t);
         const post = postmanNow();
