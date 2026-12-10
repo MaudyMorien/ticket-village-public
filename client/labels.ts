@@ -184,8 +184,9 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
                     pr,
                     pr.bx + 7,
                     pr.by + 13,
-                    `<i class="sd" style="--sc:${pr.draft ? '#8e9886' : MOODS[pr.mood].color}"></i>#${pr.num}${pr.author === 'me' ? '' : avatar(lay, pr.author)}`,
-                    `${pr.short} #${pr.num}: ${prMoodLabel(pr)}`,
+                    // The issue's number when the branch names one, as on the houses; else the pull request's, with a #.
+                    `<i class="sd" style="--sc:${pr.draft ? '#8e9886' : MOODS[pr.mood].color}"></i>${pr.key ? esc(pr.key.split('-').pop()) : `#${pr.num}`}${pr.author === 'me' ? '' : avatar(lay, pr.author)}`,
+                    `${pr.key ? `${pr.key}, ` : ''}${pr.short} #${pr.num}: ${prMoodLabel(pr)}`,
                 );
             }
         },

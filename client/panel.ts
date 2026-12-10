@@ -570,7 +570,7 @@ export function prPanel(pr: Animal, ctx: PrContext): string {
     const color = pr.draft ? '#8e9886' : MOODS[pr.mood].color;
     const jiraUrl = ctx.site && pr.key ? `${ctx.site}/browse/${encodeURIComponent(pr.key)}` : null;
     return `
-        <div class="p-head"><span>${esc(pr.short)} #${pr.num}</span><span class="type t-pr">Pull request</span></div>
+        <div class="p-head"><span>${pr.key ? `${esc(pr.key)} · ` : ''}${esc(pr.short)} #${pr.num}</span><span class="type t-pr">Pull request</span></div>
         <div class="p-body">
             <p class="prtitle big">${esc(pr.title)}</p>
             <dl class="meta">
