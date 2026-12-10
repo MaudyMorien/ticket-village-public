@@ -22,6 +22,7 @@ import type { Health } from '../../review/domain/health-policy.js';
 import type { PullRequest } from '../../review/domain/pull-request.js';
 import type { Clock } from '../../shared-kernel/clock.js';
 import type { SprintResult } from '../../work/application/list-sprint-work-items.js';
+import type { Sprint } from '../../work/application/work-item-source.js';
 import type { WorkItem } from '../../work/domain/work-item.js';
 import { type SiteCheck, type SiteTarget, UNCHECKED } from '../../hosting/application/check-sites.js';
 import { CERT_WARN_DAYS } from '../../hosting/domain/site.js';
@@ -89,6 +90,8 @@ export class GetVillage {
     private readonly clock: Clock;
     private cached: { world: World; at: number } | null = null;
     private pending: Promise<World> | null = null;
+    /** The last sprint Jira gave, kept to draw the village from while Jira does not answer (ADR 0054). */
+    private lastSprint: { sprint: Sprint; at: number } | null = null;
     /** The VPN at the last look; null before the first or when it could not be told. */
     private vpnWasUp: boolean | null = null;
 
@@ -138,7 +141,7 @@ export class GetVillage {
         const vpn = (await this.sources.vpn?.execute()) ?? null;
         const backOnline = vpn?.up === true && this.vpnWasUp === false;
         this.vpnWasUp = vpn ? vpn.up : null;
-        const [sprint, github, acc] = await Promise.all([
+        const [read, github, acc] = await Promise.all([
             this.sources.sprint.execute(),
             this.sources.pullRequests.execute(),
             this.sources.acceptance?.execute({ fresh: backOnline }) ?? Promise.resolve(null),
@@ -149,15 +152,27 @@ export class GetVillage {
         const servers =
             this.sources.servers?.latest(projects.flatMap(project => (project.site?.server ? [project.site.server] : []))) ?? {};
         const now = this.clock.now();
+        if (read.ok) this.lastSprint = { sprint: read.sprint, at: now };
+        const kept = !read.ok ? this.lastSprint : null;
+        const sprint: SprintResult = kept ? { ok: true, sprint: kept.sprint } : read;
         const period = sprint.ok ? sprint.sprint.period : null;
         const sprintStart = period ? Date.parse(period.start) : null;
         return {
             sprint: period,
             generatedAt: now,
             standupTime: this.settings.standupTime,
-            jira: sprint.ok
-                ? { ok: true, error: null, configured: true, site: sprint.sprint.site, me: sprint.sprint.me }
-                : { ok: false, error: sprint.error, configured: sprint.site !== null, site: sprint.site, me: null },
+            jira: read.ok
+                ? { ok: true, error: null, configured: true, site: read.sprint.site, me: read.sprint.me }
+                : kept
+                  ? {
+                        ok: false,
+                        error: `${read.error} Showing the village as Jira last gave it, ${minutesAgo(now - kept.at)}.`,
+                        configured: true,
+                        site: kept.sprint.site,
+                        me: kept.sprint.me,
+                        stale: true,
+                    }
+                  : { ok: false, error: read.error, configured: read.site !== null, site: read.site, me: null },
             github: { ok: github.ok, error: github.error, configured: github.configured },
             issues: sprint.ok ? this.houses(sprint.sprint.items, sprint.sprint.me.accountId, now) : [],
             prs: github.pullRequests.flatMap(pr => this.animal(pr, projects, now, sprintStart) ?? []),
@@ -369,4 +384,12 @@ function liveOf(check: SiteCheck): Omit<ProjectLive, 'url' | 'ip' | 'certWarnDay
         deployError: check.deployError,
         checkedAt: check.at,
     };
+}
+
+/** How long ago, for a person: "just now", "1 minute ago", "12 minutes ago", "2 hours ago". */
+export function minutesAgo(ms: number): string {
+    const minutes = Math.floor(ms / 60_000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 120) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+    return `${Math.floor(minutes / 60)} hours ago`;
 }

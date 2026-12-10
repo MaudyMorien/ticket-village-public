@@ -221,7 +221,7 @@ Claude Code runs `hooks/session-status.js` on every session event, which loads `
 
 ### Optional sources
 
-Every outside source is optional ([ADR 0022](adr/0022-every-source-is-optional.md)). Without settings, Jira and GitHub come back as `ok: false` with `configured: false`, which the page shows as "not connected" instead of as a problem; acceptance, the generator and private projects only appear when they are set up. New trackers and forges come in as adapters behind `WorkItemSource` and `PullRequestSource`.
+Every outside source is optional ([ADR 0022](adr/0022-every-source-is-optional.md)). Without settings, Jira and GitHub come back as `ok: false` with `configured: false`, which the page shows as "not connected" instead of as a problem; acceptance, the generator and private projects only appear when they are set up. New trackers and forges come in as adapters behind `WorkItemSource` and `PullRequestSource`. When Jira stops answering, the village keeps drawing the houses it last gave and the bar says Jira does not answer ([ADR 0054](adr/0054-the-village-stays-when-jira-does-not-answer.md)).
 
 ### Running and sharing
 
@@ -284,17 +284,18 @@ Folders are organised **by context first, then by layer** ([ADR 0004](adr/0004-c
 
 Server and client only meet through the HTTP API. Its request and response types live in `contract/` and are imported by both sides, so a change in the shape of a work item or helper breaks the build on both ends instead of at runtime.
 
-| Endpoint                      | Purpose                                                                                                                        | Route file           |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
-| `GET /api/world`              | The village read model (cached for a minute; `?fresh=1` skips the cache)                                                       | `village-routes.ts`  |
-| `POST /api/issues/:key/stage` | One of your issues to In progress, Testing or Staging ([ADR 0046](adr/0046-a-house-moves-on-by-hand-behind-its-gate.md))       | `village-routes.ts`  |
-| `POST /api/issues`            | A new issue in the open sprint, without an assignee ([ADR 0045](adr/0045-the-mayor-puts-up-issues-and-a-helper-grabs-them.md)) | `village-routes.ts`  |
-| `GET /api/sessions`           | Running and ended helpers, polled every few seconds                                                                            | `helper-routes.ts`   |
-| `POST /api/sessions/:id/link` | Move a helper to a work item, or to none                                                                                       | `helper-routes.ts`   |
-| `GET /api/tasks`              | The task catalog                                                                                                               | `helper-routes.ts`   |
-| `POST /api/tasks/send`        | Send a task for a work item or pull request; the server routes it                                                              | `helper-routes.ts`   |
-| `POST /api/open-session`      | Bring a helper's desktop session to the front                                                                                  | `helper-routes.ts`   |
-| `GET/POST /api/terminals/...` | Village terminals: list, start, stream, input, resize, close                                                                   | `terminal-routes.ts` |
+| Endpoint                         | Purpose                                                                                                                        | Route file           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `GET /api/world`                 | The village read model (cached for a minute; `?fresh=1` skips the cache)                                                       | `village-routes.ts`  |
+| `POST /api/issues/:key/stage`    | One of your issues to In progress, Testing or Staging ([ADR 0046](adr/0046-a-house-moves-on-by-hand-behind-its-gate.md))       | `village-routes.ts`  |
+| `POST /api/issues`               | A new issue in the open sprint, without an assignee ([ADR 0045](adr/0045-the-mayor-puts-up-issues-and-a-helper-grabs-them.md)) | `village-routes.ts`  |
+| `POST /api/issues/:key/comments` | A comment you agreed to, placed by a helper in your name ([ADR 0053](adr/0053-a-helper-comments-in-your-name.md))              | `village-routes.ts`  |
+| `GET /api/sessions`              | Running and ended helpers, polled every few seconds                                                                            | `helper-routes.ts`   |
+| `POST /api/sessions/:id/link`    | Move a helper to a work item, or to none                                                                                       | `helper-routes.ts`   |
+| `GET /api/tasks`                 | The task catalog                                                                                                               | `helper-routes.ts`   |
+| `POST /api/tasks/send`           | Send a task for a work item or pull request; the server routes it                                                              | `helper-routes.ts`   |
+| `POST /api/open-session`         | Bring a helper's desktop session to the front                                                                                  | `helper-routes.ts`   |
+| `GET/POST /api/terminals/...`    | Village terminals: list, start, stream, input, resize, close                                                                   | `terminal-routes.ts` |
 
 Every `POST` must come from the village page itself (Origin check) and is validated before it reaches a use case. The server only listens on `127.0.0.1`.
 

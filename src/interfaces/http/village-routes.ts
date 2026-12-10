@@ -1,4 +1,5 @@
 import type { IssueType, NewIssueResponse, OkResponse, Standup, World } from '../../../contract/index.js';
+import type { CommentOnWorkItem } from '../../work/application/comment-on-work-item.js';
 import type { CreateWorkItem } from '../../work/application/create-work-item.js';
 import { MOVABLE_STAGES, type MoveWorkItem } from '../../work/application/move-work-item.js';
 import type { AskTester } from '../../work/application/tester-asks.js';
@@ -10,6 +11,7 @@ type ReadModel<T> = { execute(options: { fresh: boolean }): Promise<T> };
 
 const TESTER = /^\/api\/issues\/([^/]+)\/tester$/;
 const STAGE = /^\/api\/issues\/([^/]+)\/stage$/;
+const COMMENTS = /^\/api\/issues\/([^/]+)\/comments$/;
 
 /**
  * GET /api/world: the village read model; GET /api/standup: the stand-up for the clock tower.
@@ -17,6 +19,7 @@ const STAGE = /^\/api\/issues\/([^/]+)\/stage$/;
  * POST /api/issues/:key/tester { asked }: you asked the tester of an issue in Testing, or take it back (ADR 0036).
  * POST /api/issues { type, title, description }: the mayor puts a new issue up for grabs (ADR 0045).
  * POST /api/issues/:key/stage { to }: one of your issues to its next stage by hand (ADR 0046).
+ * POST /api/issues/:key/comments { text }: a helper places a comment you agreed to, in your name (ADR 0053).
  */
 export const villageRoutes =
     (
@@ -26,8 +29,25 @@ export const villageRoutes =
         guard?: RequestGuard,
         createWorkItem: Pick<CreateWorkItem, 'execute'> | null = null,
         moveWorkItem: Pick<MoveWorkItem, 'execute'> | null = null,
+        commentOnWorkItem: Pick<CommentOnWorkItem, 'execute'> | null = null,
     ): Route =>
     async (req, res, url) => {
+        const comments = url.pathname.match(COMMENTS);
+        if (comments && req.method === 'POST' && commentOnWorkItem && guard) {
+            requireVillage(guard, req, 'Send the village as Origin to place a comment.');
+            const key = keyFrom(decodeURIComponent(comments[1] ?? ''));
+            if (!key) throw new BadRequest(400, 'Not an issue key.');
+            const body = await readJson(req);
+            if (typeof body.text !== 'string') throw new BadRequest(400, 'Send the comment as text.');
+            try {
+                await commentOnWorkItem.execute(key, body.text);
+            } catch (err) {
+                if (err instanceof RangeError) throw new BadRequest(400, err.message);
+                throw new BadRequest(502, err instanceof Error ? err.message : String(err));
+            }
+            sendJson(res, 201, { ok: true } satisfies OkResponse);
+            return true;
+        }
         const stage = url.pathname.match(STAGE);
         if (stage && req.method === 'POST' && moveWorkItem && guard) {
             requireVillage(guard, req, 'Only the village itself can move an issue.');

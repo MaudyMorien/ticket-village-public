@@ -32,6 +32,7 @@ const sent: unknown[] = [];
 const testers: [string, boolean][] = [];
 const created: NewWorkItem[] = [];
 const moved: [string, string][] = [];
+const commented: [string, string][] = [];
 const written: [string, string][] = [];
 
 const helpers: HelperUseCases & TerminalUseCases = {
@@ -111,6 +112,13 @@ before(async () => {
                 execute: async (key, to) => {
                     if (key === 'CAM-404') throw new Error('Jira offers no way');
                     moved.push([key, to]);
+                },
+            },
+            {
+                execute: async (key, text) => {
+                    if (!text.trim()) throw new RangeError('A comment needs some text.');
+                    if (key === 'CAM-404') throw new Error('Jira answered 404');
+                    commented.push([key, text]);
                 },
             },
         ),
@@ -194,6 +202,15 @@ describe('HTTP interface', () => {
         assert.equal((await post('/api/issues/CAM-404/stage', { to: 'staging' })).status, 502);
         assert.equal((await post('/api/issues/CAM-7/stage', { to: 'acc' }, 'http://evil.test')).status, 403);
         assert.deepEqual(moved, [['CAM-7', 'acc']]);
+    });
+
+    it('places a comment in your name, only with the village as Origin', async () => {
+        assert.equal((await post('/api/issues/cam-7/comments', { text: '**TC1** werkt' })).status, 201);
+        assert.equal((await post('/api/issues/CAM-7/comments', { text: ' ' })).status, 400);
+        assert.equal((await post('/api/issues/CAM-7/comments', { text: 3 })).status, 400);
+        assert.equal((await post('/api/issues/CAM-404/comments', { text: 'x' })).status, 502);
+        assert.equal((await post('/api/issues/CAM-7/comments', { text: 'x' }, null)).status, 403);
+        assert.deepEqual(commented, [['CAM-7', '**TC1** werkt']]);
     });
 
     it('marks the tester of an issue as asked, or not, only from the village', async () => {

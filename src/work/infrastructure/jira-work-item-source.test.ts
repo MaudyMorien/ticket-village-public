@@ -5,6 +5,7 @@ import { StagePolicy } from '../domain/stage-policy.js';
 import {
     activeSprintOf,
     adfOf,
+    adfOfMarkdown,
     issueTypeFor,
     linksOf,
     transitionTo,
@@ -387,5 +388,43 @@ describe('comments', () => {
             text: '@Maudy kun je hier naar kijken?\nhttps://example.test/x\nDank je 😄',
             mentions: ['a1'],
         });
+    });
+});
+
+describe('adfOfMarkdown', () => {
+    const text = (t: string) => ({ type: 'text', text: t });
+    const para = (...content: object[]) => ({ type: 'paragraph', content });
+
+    it('turns headings, bullets, numbered items and paragraphs into their nodes', () => {
+        assert.deepEqual(adfOfMarkdown('## Testcases\nIntro\nregel twee\n- een\n* twee\n\n1. eerst\n2) dan\n\nSlot').content, [
+            { type: 'heading', attrs: { level: 2 }, content: [text('Testcases')] },
+            para(text('Intro'), { type: 'hardBreak' }, text('regel twee')),
+            {
+                type: 'bulletList',
+                content: [
+                    { type: 'listItem', content: [para(text('een'))] },
+                    { type: 'listItem', content: [para(text('twee'))] },
+                ],
+            },
+            {
+                type: 'orderedList',
+                content: [
+                    { type: 'listItem', content: [para(text('eerst'))] },
+                    { type: 'listItem', content: [para(text('dan'))] },
+                ],
+            },
+            para(text('Slot')),
+        ]);
+    });
+
+    it('marks bold and code inside a line, and leaves a lone star alone', () => {
+        assert.deepEqual(adfOfMarkdown('**TC1** in `CAT` 5 * 3').content, [
+            para(
+                { type: 'text', text: 'TC1', marks: [{ type: 'strong' }] },
+                text(' in '),
+                { type: 'text', text: 'CAT', marks: [{ type: 'code' }] },
+                text(' 5 * 3'),
+            ),
+        ]);
     });
 });

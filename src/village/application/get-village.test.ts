@@ -11,7 +11,7 @@ import type { SprintResult } from '../../work/application/list-sprint-work-items
 import type { WorkItem } from '../../work/domain/work-item.js';
 import type { ServerCheck } from '../../hosting/application/check-servers.js';
 import { type SiteCheck, type SiteTarget, UNCHECKED } from '../../hosting/application/check-sites.js';
-import { GetVillage, type VillageSources } from './get-village.js';
+import { GetVillage, minutesAgo, type VillageSources } from './get-village.js';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const item = (key: string, accountId: string | null): WorkItem => ({
@@ -241,6 +241,44 @@ describe('GetVillage', () => {
         });
         assert.deepEqual(world.issues, []);
         assert.equal(world.prs.length, 2);
+    });
+
+    it('keeps the houses Jira last gave while it does not answer, and says since when (ADR 0054)', async () => {
+        const answer: { result: SprintResult } = { result: sprint };
+        const clockAt = { now: NOW };
+        const getVillage = new GetVillage(
+            {
+                sprint: { execute: async () => answer.result },
+                pullRequests: { execute: async () => prs },
+                projects: { execute: () => [] },
+            },
+            { repos: [], standupTime: null },
+            { now: () => clockAt.now },
+        );
+        await getVillage.execute();
+        answer.result = { ok: false, error: 'Jira answered 503 on /rest/api/3/myself.', site: 'https://example.atlassian.net' };
+        clockAt.now += 12 * 60_000;
+        const world = await getVillage.execute({ fresh: true });
+        assert.deepEqual(world.jira, {
+            ok: false,
+            error: 'Jira answered 503 on /rest/api/3/myself. Showing the village as Jira last gave it, 12 minutes ago.',
+            configured: true,
+            site: 'https://example.atlassian.net',
+            me: { accountId: 'a1', name: 'Me' },
+            stale: true,
+        });
+        assert.deepEqual(
+            world.issues.map(i => i.key),
+            ['CAM-1', 'CAM-2', 'CAM-3'],
+        );
+        answer.result = sprint;
+        assert.equal((await getVillage.execute({ fresh: true })).jira.ok, true);
+    });
+
+    it('says how long ago in words', () => {
+        assert.equal(minutesAgo(30_000), 'just now');
+        assert.equal(minutesAgo(60_000), '1 minute ago');
+        assert.equal(minutesAgo(125 * 60_000), '2 hours ago');
     });
 
     it('tells a Jira that is not set up from a Jira that fails', async () => {

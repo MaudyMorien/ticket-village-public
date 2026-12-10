@@ -2558,6 +2558,29 @@ export function animal(c: Ctx, sp: Species, x: number, y: number, o: AnimalOptio
         R(c, x + 1.5, y + 2.5 + b, 1, 1, '#f4f0e6');
         R(c, x + 2, y + 3 + b, 0.5, 2, '#d8d2c6');
         R(c, x + 9, hy + 1, 0.5, 0.5, '#ffffff');
+    } else if (sp === 'parrot') {
+        if (!o.lie) {
+            R(c, x + 6, y + 8, 1, 2, '#5a5a66');
+            R(c, x + 8, y + 8, 1, 2 - st, '#5a5a66');
+        }
+        // A long tail in red and blue that hangs down, an upright green body with a yellow belly and a blue wing.
+        R(c, x + 3, y + 6 + b, 2, 1, '#d23b2b');
+        R(c, x + 2, y + 7 + b, 2, 1, '#d23b2b');
+        R(c, x + 1, y + 8 + b - b / 2, 2, 1, '#2f6fd0');
+        R(c, x + 5, y + 2 + b, 5, 6, '#3fa34d');
+        R(c, x + 8, y + 4 + b, 2, 4, '#e8c840');
+        R(c, x + 4, y + 3 + b, 3, 4, '#2f6fd0');
+        R(c, x + 4, y + 6 + b, 3, 1, '#d23b2b');
+        const hy = y - 1 + b + g;
+        R(c, x + 7, hy, 4, 4, '#3fa34d');
+        R(c, x + 8, hy - 0.5, 2, 0.5, '#6cc070');
+        R(c, x + 9, hy + 1, 1.5, 1.5, '#ffffff');
+        R(c, x + 9.5, hy + 1.5, 0.5, 0.5, '#2a2233');
+        // The hooked beak.
+        R(c, x + 11, hy + 1, 1.5, 1, '#3a3346');
+        R(c, x + 11, hy + 2, 2, 1, '#3a3346');
+        R(c, x + 12, hy + 3, 1, 1, '#3a3346');
+        R(c, x + 11, hy + 3, 1, 0.5, '#8a8a96');
     } else if (sp === 'pig') {
         legs([2, 4, 7, 9], '#c97a86');
         // A curly tail, a round pink body with a darker belly.
@@ -2578,6 +2601,25 @@ export function animal(c: Ctx, sp: Species, x: number, y: number, o: AnimalOptio
         R(c, x + 13.5, hy + 3.5, 0.5, 0.5, '#9a4a56');
         R(c, x + 14.5, hy + 3.5, 0.5, 0.5, '#9a4a56');
         R(c, x + 3, y + 6 + b, 2, 1, '#8a6a4a');
+    } else if (sp === 'goat') {
+        legs([2, 4, 7, 9], '#5a4636');
+        // A short tail up, a brown coat with a light belly and a dark stripe down the back.
+        R(c, x - 0.5, y + 2 + b, 1, 1.5, '#8a6a4a');
+        R(c, x, y + 3 + b, 11, 4, '#a8825c');
+        R(c, x, y + 7 + b, 11, 1, '#e8dcc6');
+        R(c, x + 1, y + 3 + b, 9, 0.5, '#6a4e36');
+        const hy = y + b + g;
+        R(c, x + 9, hy + 2, 2, 3, '#a8825c');
+        R(c, x + 10, hy, 3.5, 3, '#a8825c');
+        R(c, x + 12.5, hy + 1, 2, 2, '#e8dcc6');
+        R(c, x + 11.5, hy + 0.5, 1, 1, '#2a2233');
+        R(c, x + 11.5, hy + 0.5, 0.5, 0.5, '#f0c040');
+        // Horns that curl back, an ear that sticks out, a nostril and a beard.
+        R(c, x + 10.5, hy - 1.5, 1, 1.5, '#d9c9a0');
+        R(c, x + 9.5, hy - 2, 1.5, 0.5, '#d9c9a0');
+        R(c, x + 9, hy + 1, 1.5, 0.5, '#8a6a4a');
+        R(c, x + 14, hy + 1.5, 0.5, 0.5, '#5a4636');
+        R(c, x + 12.5, hy + 3, 1, 1.5, '#e8dcc6');
     } else if (sp === 'cow') {
         legs([1, 3, 7, 9], '#6a5a50');
         R(c, x - 1, y + 3 + b, 1, 3, '#3a3346');

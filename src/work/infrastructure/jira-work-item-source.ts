@@ -9,6 +9,7 @@ import {
     type WorkItemType,
     workItemType,
 } from '../domain/work-item.js';
+import type { WorkItemCommenter } from '../application/comment-on-work-item.js';
 import type { NewWorkItem, WorkItemCreator } from '../application/create-work-item.js';
 import type { MovableStage, WorkItemMover } from '../application/move-work-item.js';
 import type { Sprint, SprintPeriod, WorkItemSource } from '../application/work-item-source.js';
@@ -95,8 +96,9 @@ interface JiraSprint {
 export interface AdfNode {
     type?: string;
     text?: string;
-    attrs?: { id?: string; text?: string; shortName?: string; url?: string };
+    attrs?: { id?: string; text?: string; shortName?: string; url?: string; level?: number };
     content?: AdfNode[];
+    marks?: { type: string }[];
 }
 interface JiraComment {
     id: string;
@@ -119,7 +121,7 @@ interface JiraMyself {
 }
 
 /** Reads the open sprint from Jira Cloud's REST API (v3). */
-export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, WorkItemMover {
+export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, WorkItemMover, WorkItemCommenter {
     readonly site: string;
     private readonly settings: JiraSettings;
     private readonly policy: StagePolicy;
@@ -210,6 +212,11 @@ export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, Work
         await this.call(path, { transition: { id: transition.id } }, true);
     }
 
+    /** Places a comment in the name of the token's owner (ADR 0053). */
+    async comment(key: IssueKey, text: string): Promise<void> {
+        await this.call(`/rest/api/3/issue/${encodeURIComponent(key)}/comment`, { body: adfOfMarkdown(text) });
+    }
+
     private async call<T>(path: string, body?: unknown, noAnswer = false): Promise<T> {
         const { email, token } = this.settings;
         const res = await this.fetch(this.site + path, {
@@ -223,7 +230,9 @@ export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, Work
             signal: AbortSignal.timeout(15000),
         });
         if (!res.ok) {
-            throw new Error(`Jira answered ${res.status} on ${path}: ${(await res.text()).slice(0, 160)}`);
+            const text = (await res.text()).trim();
+            // An outage answers with an HTML error page: only its status says something.
+            throw new Error(`Jira answered ${res.status} on ${path}${text.startsWith('<') ? '.' : `: ${text.slice(0, 160)}`}`);
         }
         return (noAnswer ? undefined : await res.json()) as T;
     }
@@ -326,6 +335,67 @@ export function adfOf(text: string): AdfNode & { version: 1 } {
                     ]),
             })),
     };
+}
+
+/**
+ * A comment as an Atlassian Document, from the bit of markdown a helper writes: `#` headings, `-` or `*`
+ * bullets, `1.` numbered items, and paragraphs between them (a single newline is a line break). Inside a line,
+ * `**bold**` and `` `code` `` (ADR 0053).
+ */
+export function adfOfMarkdown(text: string): AdfNode & { version: 1 } {
+    const content: AdfNode[] = [];
+    let paragraph: string[] = [];
+    let list: { type: 'bulletList' | 'orderedList'; items: string[] } | null = null;
+    const flush = (): void => {
+        if (paragraph.length) {
+            content.push({
+                type: 'paragraph',
+                content: paragraph.flatMap((line, i): AdfNode[] => [...(i ? [{ type: 'hardBreak' }] : []), ...inline(line)]),
+            });
+        }
+        if (list) {
+            content.push({
+                type: list.type,
+                content: list.items.map(item => ({ type: 'listItem', content: [{ type: 'paragraph', content: inline(item) }] })),
+            });
+        }
+        paragraph = [];
+        list = null;
+    };
+    for (const raw of text.split('\n')) {
+        const line = raw.trimEnd();
+        const heading = line.match(/^(#{1,6})\s+(.*)$/);
+        const item = line.match(/^\s*(?:([-*])|\d+[.)])\s+(.*)$/);
+        if (!line.trim()) flush();
+        else if (heading) {
+            flush();
+            content.push({ type: 'heading', attrs: { level: heading[1]!.length }, content: inline(heading[2]!) });
+        } else if (item) {
+            const type = item[1] ? 'bulletList' : 'orderedList';
+            if (paragraph.length || (list && list.type !== type)) flush();
+            list ??= { type, items: [] };
+            list.items.push(item[2]!);
+        } else {
+            if (list) flush();
+            paragraph.push(line);
+        }
+    }
+    flush();
+    return { type: 'doc', version: 1, content };
+}
+
+/** The text of one line with its `**bold**` and `` `code` `` marked. */
+function inline(line: string): AdfNode[] {
+    return line
+        .split(/(\*\*[^*]+\*\*|`[^`]+`)/)
+        .filter(Boolean)
+        .map(part =>
+            part.startsWith('**') && part.endsWith('**') && part.length > 4
+                ? { type: 'text', text: part.slice(2, -2), marks: [{ type: 'strong' }] }
+                : part.startsWith('`') && part.endsWith('`') && part.length > 2
+                  ? { type: 'text', text: part.slice(1, -1), marks: [{ type: 'code' }] }
+                  : { type: 'text', text: part },
+        );
 }
 
 /** Limits a JQL query to the given project keys, keeping its ORDER BY at the end. */

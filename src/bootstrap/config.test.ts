@@ -18,6 +18,12 @@ describe('parseRepos', () => {
             { repo: 'acme/two', pet: 'rabbit', farm: 'pig' },
         ]);
     });
+    it('reads a parrot as a pet', () => {
+        assert.deepEqual(parseRepos('acme/one:parrot/goat'), [{ repo: 'acme/one', pet: 'parrot', farm: 'goat' }]);
+    });
+    it('reads a goat as a farm animal', () => {
+        assert.deepEqual(parseRepos('acme/one:chicken/goat'), [{ repo: 'acme/one', pet: 'chicken', farm: 'goat' }]);
+    });
 });
 
 describe('config', () => {

@@ -124,7 +124,7 @@ export function createToolbar(deps: { focus(obj: Selectable | null | undefined):
         const world = st.world;
         if (world && !world.jira.ok)
             chip(
-                world.jira.configured ? 'Jira problem' : 'Jira not connected',
+                world.jira.stale ? 'Jira does not answer' : world.jira.configured ? 'Jira problem' : 'Jira not connected',
                 null,
                 () => toast(world.jira.error ?? '', 'error'),
                 'alert',

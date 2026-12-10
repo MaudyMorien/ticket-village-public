@@ -8,8 +8,8 @@ export type IssueType = 'story' | 'bug' | 'spike';
 export type Mood = 'hungry' | 'sick' | 'restless' | 'chatty' | 'asleep' | 'merged';
 /** Where a pull request lives in the village. */
 export type PrPlace = 'house' | 'shelter' | 'leaving';
-export type Pet = 'dog' | 'cat' | 'rabbit' | 'chicken';
-export type FarmAnimal = 'sheep' | 'cow' | 'pig';
+export type Pet = 'dog' | 'cat' | 'rabbit' | 'chicken' | 'parrot';
+export type FarmAnimal = 'sheep' | 'cow' | 'pig' | 'goat';
 /** How a private project is drawn. */
 export type Building = 'windmill' | 'workshop' | 'treehouse' | 'victorian' | 'chapel';
 
@@ -239,7 +239,12 @@ export interface World {
     generatedAt: number;
     /** When the stand-up is, as HH:MM, or null when no time is set: the clock tower rings before it. */
     standupTime: string | null;
-    jira: SourceStatus & { site: string | null; me: { accountId: string; name: string } | null };
+    jira: SourceStatus & {
+        site: string | null;
+        me: { accountId: string; name: string } | null;
+        /** Jira does not answer, and the houses are the ones it last gave (ADR 0054). */
+        stale?: boolean;
+    };
     github: SourceStatus;
     issues: Issue[];
     prs: PullRequest[];
@@ -431,6 +436,11 @@ export interface NewIssueResponse {
 }
 
 /** POST /api/issues/:key/stage: move one of your issues to its next stage by hand (ADR 0046). */
+/** POST /api/issues/:key/comments, from a helper with the village as Origin (ADR 0053). Markdown-light text. */
+export interface CommentRequest {
+    text: string;
+}
+
 export interface MoveIssueRequest {
     to: 'progress' | 'acc' | 'staging';
 }
