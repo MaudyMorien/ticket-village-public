@@ -1,6 +1,6 @@
 # 0062. GitHub is read in one call
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0063](0063-the-village-reads-less-when-nobody-looks-or-github-is-down.md)
 - **Date:** 2026-12-11
 
 ## Context

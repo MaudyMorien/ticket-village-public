@@ -28,12 +28,17 @@ export interface PullRequestsResult {
 }
 
 const DAY = 24 * 3600 * 1000;
+/** How long the village leaves GitHub alone after no repository could be read (ADR 0063). */
+export const GITHUB_REST = 5 * 60 * 1000;
 
 /** Pull requests across the configured repositories. Never throws. */
 export class ListPullRequests {
     private readonly source: PullRequestSource;
     private readonly settings: ListPullRequestsSettings;
     private readonly clock: Clock;
+    /** What GitHub said last time it answered; shown while it rests. */
+    private lastRead: PullRequest[] = [];
+    private resting: { until: number; error: string } | null = null;
 
     constructor(source: PullRequestSource, settings: ListPullRequestsSettings, clock: Clock) {
         this.source = source;
@@ -46,7 +51,12 @@ export class ListPullRequests {
         if (!repos.length) {
             return { ok: false, error: 'No repositories configured. Fill in GITHUB_REPOS in .env.', configured: false, pullRequests: [] };
         }
-        const since = new Date(this.clock.now() - mergedDays * DAY);
+        const now = this.clock.now();
+        if (this.resting && now < this.resting.until) {
+            return { ok: false, error: this.resting.error, configured: true, pullRequests: this.lastRead };
+        }
+        this.resting = null;
+        const since = new Date(now - mergedDays * DAY);
         const errors: string[] = [];
         const pullRequests: PullRequest[] = [];
         let together: PullRequest[] | null = null;
@@ -64,6 +74,12 @@ export class ListPullRequests {
                 }
             });
         }
+        if (errors.length === repos.length) {
+            // Nothing could be read: GitHub is down or you are signed out. Rest, and keep showing what was there.
+            const error = `GitHub could not be read, trying again in ${GITHUB_REST / 60_000} minutes. ${errors.join(' · ')}`;
+            this.resting = { until: now + GITHUB_REST, error };
+            return { ok: false, error, configured: true, pullRequests: this.lastRead };
+        }
         // Asked to review again: it waits for you, whatever you said before.
         const asked = new Set(pullRequests.filter(pr => pr.relation === 'reviewRequested').map(pr => `${pr.repo}#${pr.number}`));
         const ignored = new Set((this.settings.ignoreAuthors ?? []).map(bareLogin));
@@ -72,6 +88,7 @@ export class ListPullRequests {
                 (pr.relation !== 'reviewedByMe' || !asked.has(`${pr.repo}#${pr.number}`)) &&
                 !(pr.author && ignored.has(bareLogin(pr.author.login))),
         );
+        this.lastRead = unique;
         return { ok: errors.length === 0, error: errors.join(' · ') || null, configured: true, pullRequests: unique };
     }
 }

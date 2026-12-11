@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { PullRequest } from '../domain/pull-request.js';
-import { ListPullRequests } from './list-pull-requests.js';
+import { GITHUB_REST, ListPullRequests } from './list-pull-requests.js';
 import type { PullRequestSource } from './pull-request-source.js';
 
 const clock = { now: () => Date.parse('2026-12-01T12:00:00Z') };
@@ -122,5 +122,45 @@ describe('ListPullRequests', () => {
         assert.deepEqual(log, ['all fails', 'one o/a', 'one o/b']);
         assert.equal(apart.ok, true);
         assert.equal(apart.pullRequests.length, 2);
+    });
+
+    it('rests a while when no repository can be read, and keeps what it read before', async () => {
+        let now = Date.parse('2026-12-01T12:00:00Z');
+        let down = false;
+        let calls = 0;
+        const source: PullRequestSource = {
+            listForRepo: async repo => {
+                calls++;
+                if (down) throw new Error('gh: could not connect');
+                return [pr(repo)];
+            },
+            listForRepos: async repos => {
+                calls++;
+                if (down) throw new Error('gh: could not connect');
+                return repos.map(pr);
+            },
+        };
+        const list = new ListPullRequests(source, { repos: ['o/a', 'o/b'], mergedDays: 14 }, { now: () => now });
+        await list.execute();
+
+        down = true;
+        calls = 0;
+        const failed = await list.execute();
+        assert.equal(calls, 3);
+        assert.equal(failed.ok, false);
+        assert.match(failed.error ?? '', /trying again in 5 minutes/);
+        assert.equal(failed.pullRequests.length, 2);
+
+        calls = 0;
+        now += GITHUB_REST - 1;
+        const resting = await list.execute();
+        assert.equal(calls, 0);
+        assert.equal(resting.pullRequests.length, 2);
+
+        down = false;
+        now += 1;
+        const back = await list.execute();
+        assert.equal(calls, 1);
+        assert.equal(back.ok, true);
     });
 });

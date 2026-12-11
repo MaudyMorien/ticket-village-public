@@ -25,6 +25,8 @@ import { showInTab } from './favicon.js';
 import { sound } from './sound.js';
 
 const WORLD_EVERY = 60 * 1000;
+// A tab nobody looks at reads Jira and GitHub less often; the tab icon still catches new mail (ADR 0063).
+const WORLD_EVERY_HIDDEN = 5 * 60 * 1000;
 const SESSIONS_EVERY = 4 * 1000;
 
 // The renderer draws what the viewport shows; the viewport is made right after it.
@@ -63,7 +65,9 @@ onChange(() => {
     showInTab(waiting ? 'waiting' : towerRinging() ? 'standup' : mail ? 'mail' : null, waiting);
 });
 
+let worldAt = 0;
 async function refreshWorld(fresh: boolean): Promise<void> {
+    worldAt = Date.now();
     toolbar.updating();
     try {
         const world = await loadWorld(fresh);
@@ -95,7 +99,12 @@ loadTasks()
     .catch(() => toast('Could not load tasks.json.'));
 void refreshWorld(false);
 void refreshSessions();
-setInterval(() => void refreshWorld(false), WORLD_EVERY);
+setInterval(() => {
+    if (Date.now() - worldAt >= (document.hidden ? WORLD_EVERY_HIDDEN : WORLD_EVERY) - 1000) void refreshWorld(false);
+}, WORLD_EVERY);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - worldAt >= WORLD_EVERY) void refreshWorld(false);
+});
 setInterval(() => void refreshSessions(), SESSIONS_EVERY);
 renderer.start();
 
