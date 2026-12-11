@@ -4,6 +4,7 @@ import type { Layout } from './layout.js';
 import { BARN_SCALE, epicSlots, H, ISLAND, LIGHTHOUSE, PENS, plotPos, SQUARE, T, W } from './map.js';
 import { esc, gigabytes, MOODS, prMoodLabel, STAGES } from './panel.js';
 import { appColor, STAGE_COLOR } from './sprites.js';
+import { sweepBytes, sweepRows } from './sweep.js';
 import { generatorShown, mayorBoard, sweeperShown, type Selectable, selected, st } from './state.js';
 
 export interface Labels {
@@ -209,13 +210,13 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
                 }
                 if (obj.kind === 'sweeper') {
                     el.hidden = !sweeperShown();
-                    const loose = st.sweeper?.worktrees ?? [];
-                    const bytes = loose.reduce((sum, w) => sum + (w.bytes ?? 0), 0);
+                    const loose = st.sweeper ? sweepRows(st.sweeper) : [];
+                    const bytes = sweepBytes(loose);
                     const busy = st.sweeper?.sweeping;
                     const text = busy ? `Sweeping ${busy.done}/${busy.total}` : `Sweeper${bytes ? `: ${gigabytes(bytes)}` : ''}`;
                     if (el.textContent !== text) {
                         el.textContent = text;
-                        el.title = `Sweeper: ${loose.length} worktree${loose.length === 1 ? '' : 's'} can go`;
+                        el.title = `Sweeper: ${loose.length} thing${loose.length === 1 ? '' : 's'} can go`;
                         el.setAttribute('aria-label', el.title);
                     }
                 }

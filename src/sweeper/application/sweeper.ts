@@ -1,4 +1,5 @@
 import type { Clock } from '../../shared-kernel/clock.js';
+import { ofEnvironment, type StoppedContainer, type UnusedImage } from '../domain/docker.js';
 import { inside, type SweepReason, sweepReason, type WorktreeEntry, type WorktreeFacts } from '../domain/worktree.js';
 
 /** Git and GitHub, as far as the sweeper needs them. */
@@ -21,11 +22,39 @@ export interface WorktreeGit {
     prune(root: string): Promise<void>;
 }
 
+/** Docker, as far as the sweeper needs it (ADR 0061). Never starts docker, never forces. */
+export interface DockerJunk {
+    available(): Promise<boolean>;
+    containers(): Promise<StoppedContainer[]>;
+    images(): Promise<UnusedImage[]>;
+    buildCache(): Promise<number>;
+    removeContainer(id: string): Promise<void>;
+    removeImage(id: string): Promise<void>;
+    clearBuildCache(): Promise<void>;
+}
+
+/** What docker leaves behind; null when docker does not run. */
+export interface DockerLeftovers {
+    containers: StoppedContainer[];
+    images: UnusedImage[];
+    buildCache: number;
+}
+
+/** What you ticked: worktrees by folder, containers and images by id, and the build cache. */
+export interface SweepOrder {
+    paths: string[];
+    containers: string[];
+    images: string[];
+    buildCache: boolean;
+}
+
 export interface SweeperSettings {
     /** The folders whose repositories the sweeper looks at; several in one repository count once. */
     folders(): string[];
     /** The folders helpers work in now. */
     busy(): string[];
+    /** The docker environments of the generator: their containers stay. */
+    environments(): string[];
     /** A new look when the last one is older than this. */
     staleAfter: number;
 }
@@ -47,6 +76,7 @@ export interface SweepStatus {
     scanning: boolean;
     scannedAt: number | null;
     worktrees: LooseWorktree[];
+    docker: DockerLeftovers | null;
     /** Worktrees that stay: work in progress, uncommitted work, a helper in them or a lock. */
     kept: number;
     error: string | null;
@@ -56,6 +86,7 @@ export interface SweepStatus {
     last: (SweepResult & { at: number }) | null;
 }
 
+/** What a sweep did, by worktree folder, container or image name, or `build cache`. */
 export interface SweepResult {
     removed: string[];
     failed: { path: string; error: string }[];
@@ -66,13 +97,16 @@ const nameOf = (path: string): string => path.replace(/\/+$/, '').split('/').pop
 /**
  * The sweeper on the square (ADR 0060): finds the git worktrees whose work is done, measures them, and
  * removes the ones you tick after looking at each once more. It never touches a branch or a worktree with
- * changes, and it only looks when asked and the last look is old.
+ * changes, and it only looks when asked and the last look is old. It also finds what docker leaves behind:
+ * stopped containers outside the generator's environments, unused images and the build cache (ADR 0061).
  */
 export class Sweeper {
     private readonly git: WorktreeGit;
+    private readonly docker: DockerJunk;
     private readonly settings: SweeperSettings;
     private readonly clock: Clock;
     private loose: LooseWorktree[] = [];
+    private leftovers: DockerLeftovers | null = null;
     private kept = 0;
     private error: string | null = null;
     private scannedAt: number | null = null;
@@ -85,8 +119,9 @@ export class Sweeper {
     private work: Promise<void> | null = null;
     private last: SweepStatus['last'] = null;
 
-    constructor(git: WorktreeGit, settings: SweeperSettings, clock: Clock) {
+    constructor(git: WorktreeGit, docker: DockerJunk, settings: SweeperSettings, clock: Clock) {
         this.git = git;
+        this.docker = docker;
         this.settings = settings;
         this.clock = clock;
     }
@@ -98,6 +133,11 @@ export class Sweeper {
             scanning: this.running !== null,
             scannedAt: this.scannedAt,
             worktrees: this.loose.map(w => ({ ...w })),
+            docker: this.leftovers && {
+                containers: [...this.leftovers.containers],
+                images: [...this.leftovers.images],
+                buildCache: this.leftovers.buildCache,
+            },
             kept: this.kept,
             error: this.error,
             sweeping: this.sweeping ? { ...this.sweeping } : null,
@@ -118,6 +158,8 @@ export class Sweeper {
 
     private async look(): Promise<void> {
         this.gone.clear();
+        // Docker first: it answers in seconds, the worktrees take longer.
+        this.leftovers = await this.lookAtDocker();
         try {
             const roots = [...new Set((await Promise.all(this.settings.folders().map(f => this.git.root(f)))).filter(r => r !== null))];
             const loose: LooseWorktree[] = [];
@@ -153,6 +195,21 @@ export class Sweeper {
         }
     }
 
+    private async lookAtDocker(): Promise<DockerLeftovers | null> {
+        try {
+            if (!(await this.docker.available())) return null;
+            const environments = this.settings.environments();
+            const [containers, images, buildCache] = await Promise.all([
+                this.docker.containers(),
+                this.docker.images(),
+                this.docker.buildCache(),
+            ]);
+            return { containers: containers.filter(c => !ofEnvironment(c, environments)), images, buildCache };
+        } catch {
+            return null;
+        }
+    }
+
     private async facts(root: string, entry: WorktreeEntry, prs: Map<string, NonNullable<WorktreeFacts['pr']>>): Promise<WorktreeFacts> {
         const busy = this.settings.busy().some(folder => inside(folder, entry.path));
         if (busy || entry.locked || entry.prunable) return { dirty: false, merged: false, pr: null, busy };
@@ -165,23 +222,59 @@ export class Sweeper {
     }
 
     /**
-     * Starts removing the worktrees you ticked, in the background, one at a time; false while it is still
-     * busy with the last ones. Each goes only when it still can: looked at once more right before. Paths the
-     * sweeper did not offer are refused. Afterwards it looks again.
+     * Starts removing what you ticked, in the background, one at a time; false while it is still busy with
+     * the last ones, or when nothing was ticked. Only what the sweeper offered goes. A worktree is looked at
+     * once more right before; docker itself refuses a container that runs again or an image a container
+     * uses (ADR 0061). Afterwards it looks again.
      */
-    sweep(paths: string[]): boolean {
+    sweep(order: SweepOrder): boolean {
         if (this.sweeping) return false;
-        const todo = [...new Set(paths)];
-        this.sweeping = { total: todo.length, done: 0 };
-        this.work = this.clear(todo).finally(() => {
+        const paths = [...new Set(order.paths)];
+        const containers = [...new Set(order.containers)];
+        const images = [...new Set(order.images)];
+        const total = paths.length + containers.length + images.length + (order.buildCache ? 1 : 0);
+        if (!total) return false;
+        this.sweeping = { total, done: 0 };
+        this.work = this.clear(paths, containers, images, order.buildCache).finally(() => {
             this.sweeping = null;
             this.work = null;
         });
         return true;
     }
 
-    private async clear(paths: string[]): Promise<void> {
+    private async clear(paths: string[], containers: string[], images: string[], buildCache: boolean): Promise<void> {
         const result: SweepResult = { removed: [], failed: [] };
+        const step = async (what: string, work: () => Promise<void>): Promise<void> => {
+            try {
+                await work();
+                result.removed.push(what);
+            } catch (err) {
+                result.failed.push({ path: what, error: (err as Error).message });
+            }
+            if (this.sweeping) this.sweeping.done++;
+        };
+        // Containers before images: an image of a container you ticked can go once the container is gone.
+        for (const id of containers) {
+            const container = this.leftovers?.containers.find(c => c.id === id);
+            await step(container?.name ?? id, async () => {
+                if (!container) throw new Error('The sweeper does not offer this container.');
+                await this.docker.removeContainer(id);
+                if (this.leftovers) this.leftovers.containers = this.leftovers.containers.filter(c => c.id !== id);
+            });
+        }
+        for (const id of images) {
+            const image = this.leftovers?.images.find(i => i.id === id);
+            await step(image?.name ?? id, async () => {
+                if (!image) throw new Error('The sweeper does not offer this image.');
+                await this.docker.removeImage(id);
+                if (this.leftovers) this.leftovers.images = this.leftovers.images.filter(i => i.id !== id);
+            });
+        }
+        if (buildCache)
+            await step('build cache', async () => {
+                await this.docker.clearBuildCache();
+                if (this.leftovers) this.leftovers.buildCache = 0;
+            });
         const pruned = new Set<string>();
         for (const path of paths) {
             const offered = this.loose.find(w => w.path === path);
@@ -207,7 +300,7 @@ export class Sweeper {
         for (const root of pruned) await this.git.prune(root).catch(() => undefined);
         this.last = { ...result, at: this.clock.now() };
         // A look going on started before the sweep: look once more after it.
-        if (result.removed.length) void (this.running ?? Promise.resolve()).then(() => this.scan());
+        if (result.removed.length || containers.length || images.length) void (this.running ?? Promise.resolve()).then(() => this.scan());
     }
 }
 

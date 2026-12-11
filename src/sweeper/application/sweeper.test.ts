@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { WorktreeEntry, WorktreeFacts } from '../domain/worktree.js';
-import { Sweeper, type WorktreeGit } from './sweeper.js';
+import type { StoppedContainer, UnusedImage } from '../domain/docker.js';
+import { type DockerJunk, Sweeper, type WorktreeGit } from './sweeper.js';
 
 const wt = (name: string, branch: string | null = `feature/${name}`): WorktreeEntry => ({
     path: `/p/cat/.worktrees/${name}`,
@@ -38,15 +39,47 @@ class FakeGit implements WorktreeGit {
     };
 }
 
-const setup = (git = new FakeGit()) => {
+class FakeDocker implements DockerJunk {
+    up = true;
+    log: string[] = [];
+    stopped: StoppedContainer[] = [
+        { id: 'c1', name: 'husol-app', image: 'php', status: 'Exited (0) 7 months ago', workingDir: '/p/husol', bytes: 5 },
+        { id: 'c2', name: 'cat-mail', image: 'mailpit', status: 'Exited (0) 1 day ago', workingDir: '/p/cat', bytes: 5 },
+    ];
+    unused: UnusedImage[] = [{ id: 'i1', name: 'php:8.1', created: '1 year ago', bytes: 1e9 }];
+    available = async (): Promise<boolean> => this.up;
+    containers = async (): Promise<StoppedContainer[]> => this.stopped;
+    images = async (): Promise<UnusedImage[]> => this.unused;
+    buildCache = async (): Promise<number> => 4e9;
+    removeContainer = async (id: string): Promise<void> => {
+        this.log.push(`rm ${id}`);
+    };
+    removeImage = async (id: string): Promise<void> => {
+        this.log.push(`rmi ${id}`);
+        if (id === 'i1') throw new Error('image is being used');
+    };
+    clearBuildCache = async (): Promise<void> => {
+        this.log.push('builder prune');
+    };
+}
+
+const setup = (git = new FakeGit(), docker = new FakeDocker()) => {
     let now = 0;
     const sweeper = new Sweeper(
         git,
-        { folders: () => ['/p/cat', '/p/cat/sub', '/elsewhere'], busy: () => ['/p/cat/.worktrees/busy/src'], staleAfter: 1000 },
+        docker,
+        {
+            folders: () => ['/p/cat', '/p/cat/sub', '/elsewhere'],
+            busy: () => ['/p/cat/.worktrees/busy/src'],
+            environments: () => ['/p/cat'],
+            staleAfter: 1000,
+        },
         { now: () => now },
     );
-    return { git, sweeper, later: (ms: number) => (now += ms) };
+    return { git, docker, sweeper, later: (ms: number) => (now += ms) };
 };
+
+const only = (paths: string[]) => ({ paths, containers: [], images: [], buildCache: false });
 
 describe('Sweeper', () => {
     it('offers the worktrees whose work is done, with their size, and keeps the rest', async () => {
@@ -81,9 +114,9 @@ describe('Sweeper', () => {
         const { git, sweeper } = setup();
         await sweeper.scan();
         git.dirtyPaths.add('/p/cat/.worktrees/loose');
-        assert.equal(sweeper.sweep(['/p/cat/.worktrees/done', '/p/cat/.worktrees/loose', '/p/cat/.worktrees/open']), true);
+        assert.equal(sweeper.sweep(only(['/p/cat/.worktrees/done', '/p/cat/.worktrees/loose', '/p/cat/.worktrees/open'])), true);
         assert.deepEqual(sweeper.status().sweeping, { total: 3, done: 0 });
-        assert.equal(sweeper.sweep(['/p/cat/.worktrees/squashed']), false, 'one sweep at a time');
+        assert.equal(sweeper.sweep(only(['/p/cat/.worktrees/squashed'])), false, 'one sweep at a time');
         await sweeper.settled();
         const result = sweeper.status().last;
         assert.equal(sweeper.status().sweeping, null);
@@ -99,6 +132,43 @@ describe('Sweeper', () => {
         assert.equal(
             sweeper.status().worktrees.some(w => w.path.endsWith('/done')),
             false,
+        );
+    });
+
+    it("offers docker's leftovers, but not the containers of the generator's environments", async () => {
+        const { sweeper } = setup();
+        await sweeper.scan();
+        const docker = sweeper.status().docker;
+        assert.deepEqual(
+            docker?.containers.map(c => c.name),
+            ['husol-app'],
+        );
+        assert.deepEqual(
+            docker?.images.map(i => i.name),
+            ['php:8.1'],
+        );
+        assert.equal(docker?.buildCache, 4e9);
+    });
+
+    it('has no docker part when docker does not run', async () => {
+        const docker = new FakeDocker();
+        docker.up = false;
+        const { sweeper } = setup(undefined, docker);
+        await sweeper.scan();
+        assert.equal(sweeper.status().docker, null);
+    });
+
+    it('removes containers before images, keeps what docker refuses, and clears the build cache', async () => {
+        const { docker, sweeper } = setup();
+        await sweeper.scan();
+        sweeper.sweep({ paths: [], containers: ['c1', 'c2'], images: ['i1'], buildCache: true });
+        await sweeper.settled();
+        assert.deepEqual(docker.log, ['rm c1', 'rmi i1', 'builder prune']);
+        const last = sweeper.status().last;
+        assert.deepEqual(last?.removed, ['husol-app', 'build cache']);
+        assert.deepEqual(
+            last?.failed.map(f => f.path),
+            ['c2', 'php:8.1'],
         );
     });
 });

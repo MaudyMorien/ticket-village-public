@@ -76,7 +76,7 @@ flowchart LR
 | **Acceptance** | Feature environments and the state of acceptance | Storm: when Redis on acceptance is too full                                                                                                  | `AcceptanceHost`                                                                                                                | ssh to the acceptance host                                                                                                   |
 | **Hosting**    | Your private projects' live sites                | Site health, certificate days, whether the name points at the server, what is not deployed yet                                               | `SiteProbe`, `NameResolver`, `DeployRuns`, `CloudServers`                                                                       | HTTPS, DNS, the `gh` CLI, Oracle Cloud's API                                                                                 |
 | **Generator**  | The docker environments of your projects         | Which containers belong to an environment; up, partly, down; one wake-up at a time, in order                                                 | `DockerEngine`                                                                                                                  | `docker` CLI, Docker Desktop                                                                                                 |
-| **Sweeper**    | Git worktrees whose work is done                 | When a worktree can go: merged, or its pull request done, and no changes, helper or lock                                                     | `WorktreeGit`                                                                                                                   | `git`, `gh` and `du` CLIs                                                                                                    |
+| **Sweeper**    | Worktrees and docker leftovers                   | When a worktree can go: merged, or its pull request done, and no changes, helper or lock                                                     | `WorktreeGit`                                                                                                                   | `git`, `gh` and `du` CLIs                                                                                                    |
 | **Library**    | Claude Code's memory notes                       | Titles from the index, kinds from the frontmatter                                                                                            | `BookSource`                                                                                                                    | `~/.claude/projects/*/memory`                                                                                                |
 | **Village**    | One view for the page                            | `placeOf`, where a pull request lives; otherwise a read model that combines Work, Review and Projects into houses, buildings and animals     | uses the other contexts' application layer                                                                                      |                                                                                                                              |
 
@@ -214,7 +214,7 @@ The Generator context ([ADR 0017](adr/0017-the-generator-restarts-docker-environ
 
 ### The sweeper
 
-The Sweeper context ([ADR 0060](adr/0060-a-sweeper-clears-worktrees-whose-work-is-done.md)) finds the git worktrees whose work is done in the repositories of `TERMINAL_CWD`, `DOCKER_ENVS` and `projects.json`: merged into the main branch on origin, or with a merged or closed pull request, and without changes, a helper or a lock. `Sweeper.status()` starts a new look when the last is older than fifteen minutes and measures sizes after the list. `Sweeper.sweep()` removes the ticked worktrees in the background, checking each again and running `git worktree remove` without force, then `prune`; branches stay. The page reads `GET /api/sweeper` every minute, every two seconds while he sweeps; the sweeper stands on the square from five worktrees or 2 GB.
+The Sweeper context ([ADR 0060](adr/0060-a-sweeper-clears-worktrees-whose-work-is-done.md)) finds the git worktrees whose work is done in the repositories of `TERMINAL_CWD`, `DOCKER_ENVS` and `projects.json`: merged into the main branch on origin, or with a merged or closed pull request, and without changes, a helper or a lock. `Sweeper.status()` starts a new look when the last is older than fifteen minutes and measures sizes after the list. `Sweeper.sweep()` removes the ticked worktrees in the background, checking each again and running `git worktree remove` without force, then `prune`; branches stay. The page reads `GET /api/sweeper` every minute, every two seconds while he sweeps; the sweeper stands on the square from five worktrees or 2 GB. It also offers what docker leaves behind ([ADR 0061](adr/0061-the-sweeper-clears-what-docker-leaves-behind.md)): stopped containers outside `DOCKER_ENVS`, images no container uses and the build cache, never volumes, never forced, and only when docker runs.
 
 ### Private projects
 
@@ -266,9 +266,9 @@ src/
     application/          Generator (status and wake-up), DockerEngine (port)
     infrastructure/       DockerCliEngine
   sweeper/
-    domain/               WorktreeEntry, the porcelain parser, sweepReason
-    application/          Sweeper (status, look, sweep), WorktreeGit (port)
-    infrastructure/       GitCliWorktrees (git, gh, du)
+    domain/               WorktreeEntry, the porcelain parser, sweepReason; StoppedContainer, UnusedImage, docker sizes
+    application/          Sweeper (status, look, sweep), WorktreeGit and DockerJunk (ports)
+    infrastructure/       GitCliWorktrees (git, gh, du), DockerCliJunk (docker)
   projects/
     domain/               Project, Building, which folder belongs to which project
     application/          ListProjects, ProjectSource (port)

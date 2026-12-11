@@ -28,6 +28,7 @@ import type {
     DeployRunInfo,
 } from '../contract/index.js';
 import type { Animal, Barn, Booth, Flat, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
+import { type SweepGroup, sweepBytes, sweepRows } from './sweep.js';
 import { movingOut } from './layout.js';
 import { type NextStep, nextStep } from './next-stage.js';
 import type { Board, BoardItem } from './overview.js';
@@ -1016,40 +1017,53 @@ export function generatorPanel(status: GeneratorStatus): string {
 export const gigabytes = (bytes: number): string =>
     bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 
-const SWEEP_WHY: Record<SweeperStatus['worktrees'][number]['reason'], string> = {
-    merged: 'in the main branch',
-    'pr-merged': 'pull request merged',
-    'pr-closed': 'pull request closed',
-};
+const SWEEP_GROUPS: { group: SweepGroup; name: string; hint: string }[] = [
+    { group: 'worktrees', name: 'Worktrees', hint: 'Their work is done; branches stay.' },
+    { group: 'containers', name: 'Stopped containers', hint: 'Not the ones of DOCKER_ENVS; volumes stay.' },
+    { group: 'images', name: 'Unused images', hint: 'No container uses them; shared layers make the sizes an upper bound.' },
+    { group: 'cache', name: 'Build cache', hint: 'Docker builds again from scratch next time.' },
+];
 
-/** The sweeper's list (ADR 0060): worktrees whose work is done, none ticked until you tick them. */
+/**
+ * The sweeper's list (ADR 0060, 0061): worktrees whose work is done and what docker leaves behind, in groups,
+ * none ticked until you tick them.
+ */
 export function sweeperPanel(status: SweeperStatus, ticked: ReadonlySet<string>): string {
-    const rows = status.worktrees
-        .map(
-            w => `<li class="env">
-                <input type="checkbox" data-sweep="${esc(w.path)}" aria-label="Sweep away ${esc(w.path)}"${ticked.has(w.path) ? ' checked' : ''}>
+    const rows = sweepRows(status);
+    const groups = SWEEP_GROUPS.map(({ group, name, hint }) => {
+        const mine = rows.filter(row => row.group === group);
+        if (!mine.length) return '';
+        const all = mine.every(row => ticked.has(row.key));
+        const items = mine
+            .map(
+                row => `<li class="env">
+                <input type="checkbox" data-sweep="${esc(row.key)}" aria-label="Sweep away ${esc(row.title)}"${ticked.has(row.key) ? ' checked' : ''}>
                 <div>
-                    <b>${esc(w.repo)} · ${esc(w.path.split('/').pop() ?? w.path)}</b>
-                    <span class="muted">${esc(w.branch ?? 'no branch')}, ${SWEEP_WHY[w.reason]}${w.pr ? ` (#${w.pr})` : ''}</span>
+                    <b>${esc(row.title)}</b>
+                    <span class="muted">${esc(row.detail)}</span>
                 </div>
-                <span class="muted">${w.bytes === null ? '…' : gigabytes(w.bytes)}</span>
+                <span class="muted">${row.bytes === null ? '…' : gigabytes(row.bytes)}</span>
             </li>`,
-        )
-        .join('');
-    const chosen = status.worktrees.filter(w => ticked.has(w.path));
-    const bytes = chosen.reduce((sum, w) => sum + (w.bytes ?? 0), 0);
+            )
+            .join('');
+        const tick = mine.length > 1 ? button('sweep-tick-all', all ? 'Tick none' : 'Tick all', false, ` data-group="${group}"`) : '';
+        return `<h4 class="sweep-group">${name} <span class="muted">${gigabytes(sweepBytes(mine))}</span> ${tick}</h4>
+            <p class="hint">${hint}</p>
+            <ul class="envs">${items}</ul>`;
+    }).join('');
+    const chosen = rows.filter(row => ticked.has(row.key));
+    const bytes = sweepBytes(chosen);
     const busy = status.sweeping;
     const off = chosen.length && !busy ? '' : ' disabled';
     return `
-        <div class="p-head"><span>Sweeper</span><span class="type t-tower">Worktrees</span></div>
+        <div class="p-head"><span>Sweeper</span><span class="type t-tower">Clean up</span></div>
         <div class="p-body">
-            <p class="hint">Worktrees whose work is done. Their branches stay; a worktree with changes or a helper in it is not on the list.${status.kept ? ` ${status.kept} other${status.kept === 1 ? '' : 's'} stay.` : ''}</p>
+            <p class="hint">What helpers and docker left behind. A worktree with changes or a helper in it is not on the list.${status.kept ? ` ${status.kept} other worktree${status.kept === 1 ? '' : 's'} stay.` : ''}${status.docker ? '' : ' Docker does not run, so it is not looked at.'}</p>
             ${status.error ? `<p class="err">${esc(status.error)}</p>` : ''}
-            <div class="actions">${button('sweep-tick-all', chosen.length === status.worktrees.length ? 'Tick none' : 'Tick all')}</div>
-            <ul class="envs">${rows}</ul>
+            ${groups}
             ${busy ? `<p class="hint">Sweeping: ${busy.done} of ${busy.total} done.</p>` : ''}
             <div class="actions">${button('sweep-away', chosen.length ? `Sweep away ${chosen.length}${bytes ? `, ${gigabytes(bytes)}` : ''}` : 'Sweep away', true, off)}</div>
-            <p class="hint">Gone straight away, not to the Trash. Right before, the sweeper looks at each once more.${status.scanning ? ' Looking…' : ''}</p>
+            <p class="hint">Gone straight away, not to the Trash. Right before, the sweeper looks at each worktree once more, and docker refuses a container that runs or an image in use.${status.scanning ? ' Looking…' : ''}</p>
         </div>`;
 }
 

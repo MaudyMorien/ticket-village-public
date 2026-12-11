@@ -586,16 +586,27 @@ export interface SweeperStatus {
     scanning: boolean;
     scannedAt: number | null;
     worktrees: LooseWorktreeView[];
+    /** What docker leaves behind (ADR 0061); null when docker does not run. */
+    docker: {
+        /** Stopped containers outside the generator's environments; `bytes` is their own layer. */
+        containers: { id: string; name: string; image: string; status: string; workingDir: string; bytes: number }[];
+        /** Images no container uses; `bytes` includes shared layers, so removing frees at most that. */
+        images: { id: string; name: string; created: string; bytes: number }[];
+        buildCache: number;
+    } | null;
     /** Worktrees that stay: work in progress, uncommitted work, a helper in them or a lock. */
     kept: number;
     error: string | null;
     /** Busy removing: how many of how many are done. */
     sweeping: { total: number; done: number } | null;
-    /** What the last sweep did, and when it finished (ms since 1970). */
+    /** What the last sweep did, by worktree folder, container or image name, or `build cache`; when it finished (ms since 1970). */
     last: { removed: string[]; failed: { path: string; error: string }[]; at: number } | null;
 }
 
-/** POST /api/sweeper/sweep: the worktrees you ticked, by folder. */
+/** POST /api/sweeper/sweep: what you ticked: worktrees by folder, containers and images by id, the build cache. */
 export interface SweepRequest {
     paths: string[];
+    containers: string[];
+    images: string[];
+    buildCache: boolean;
 }

@@ -50,7 +50,7 @@ export const api = {
     generator: (): Promise<GeneratorStatus> => request('/api/generator'),
     powerServer: (project: string): Promise<PowerServerResponse> => post(`/api/projects/${encodeURIComponent(project)}/server/power`),
     sweeper: (): Promise<SweeperStatus> => request('/api/sweeper'),
-    sweep: (paths: string[]): Promise<SweeperStatus> => post('/api/sweeper/sweep', { paths } satisfies SweepRequest),
+    sweep: (order: SweepRequest): Promise<SweeperStatus> => post('/api/sweeper/sweep', order),
     wake: (name: string | null = null): Promise<GeneratorStatus> => post('/api/generator/wake', { name } satisfies WakeRequest),
     sendTask: (task: SendTaskRequest): Promise<SendTaskResponse> => post('/api/tasks/send', task),
     createIssue: (issue: NewIssueRequest): Promise<NewIssueResponse> => post('/api/issues', issue),

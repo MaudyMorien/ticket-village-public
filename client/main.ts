@@ -127,7 +127,7 @@ async function refreshSweeper(): Promise<void> {
         const done = await loadSweeper();
         if (done) {
             const n = done.removed.length;
-            const swept = `Swept away ${n} worktree${n === 1 ? '' : 's'}`;
+            const swept = `Swept away ${n} thing${n === 1 ? '' : 's'}`;
             if (done.failed.length)
                 toast(
                     `${swept}; ${done.failed.length} stayed: ${done.failed.map(f => `${f.path.split('/').pop()} (${f.error})`).join(', ')}`,

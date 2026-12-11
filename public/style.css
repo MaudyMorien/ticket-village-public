@@ -1606,3 +1606,15 @@ button.stat:active {
     color: #b3261e;
     font-weight: 600;
 }
+
+/* The sweeper's groups: worktrees, containers, images, build cache (ADR 0061). */
+.sweep-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0 2px;
+    font-size: 14px;
+}
+.sweep-group .btn {
+    margin-left: auto;
+}

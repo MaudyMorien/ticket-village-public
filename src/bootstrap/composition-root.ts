@@ -24,6 +24,7 @@ import { generatorRoutes } from '../interfaces/http/generator-routes.js';
 import { sweeperRoutes } from '../interfaces/http/sweeper-routes.js';
 import { Sweeper } from '../sweeper/application/sweeper.js';
 import { GitCliWorktrees } from '../sweeper/infrastructure/git-cli-worktrees.js';
+import { DockerCliJunk } from '../sweeper/infrastructure/docker-cli-junk.js';
 import { helperRoutes } from '../interfaces/http/helper-routes.js';
 import { libraryRoutes } from '../interfaces/http/library-routes.js';
 import { ListShelves, ReadBook } from '../library/application/library.js';
@@ -201,12 +202,15 @@ export function compose(cfg: Config) {
         engineInterval: 2000,
     });
 
-    // The sweeper on the square: worktrees whose work is done, in the folders helpers work in (ADR 0060)
+    // The sweeper on the square: worktrees whose work is done, in the folders helpers work in (ADR 0060), and
+    // what docker leaves behind (ADR 0061)
     const sweeper = new Sweeper(
         new GitCliWorktrees(),
+        new DockerCliJunk(),
         {
             folders: () => [cfg.helpers.cwd, ...cfg.docker.map(env => env.path), ...projects.execute().map(project => project.path)],
             busy: () => helpers.listHelpers.execute().running.map(session => session.cwd),
+            environments: () => cfg.docker.map(env => env.path),
             staleAfter: 15 * 60_000,
         },
         clock,

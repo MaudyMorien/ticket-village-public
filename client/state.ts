@@ -14,6 +14,7 @@ import type {
 } from '../contract/index.js';
 import { type Board, boardOf } from './overview.js';
 import { api } from './api.js';
+import { sweepBytes, sweepRows } from './sweep.js';
 import {
     type Animal,
     type Barn,
@@ -140,18 +141,18 @@ export const st = {
     generator: null as GeneratorStatus | null,
     /** The worktrees that can go (ADR 0060); null until read. */
     sweeper: null as SweeperStatus | null,
-    /** The worktrees you ticked in the sweeper's panel, by folder. */
+    /** What you ticked in the sweeper's panel, by the keys of `sweepRows`. */
     sweepTicked: new Set<string>(),
 };
 
-/** The sweeper comes to the square from this many worktrees that can go, or this many bytes of them. */
+/** The sweeper comes to the square from this many worktrees that can go, or this many bytes of anything he offers. */
 export const SWEEP_FROM = { worktrees: 5, bytes: 2e9 } as const;
 
 /** Whether the sweeper stands on the square: while he sweeps, or once enough can go (ADR 0060). */
 export const sweeperShown = (): boolean => {
     const sweeper = st.sweeper;
     if (!st.lay?.sweeper || !sweeper) return false;
-    const bytes = sweeper.worktrees.reduce((sum, w) => sum + (w.bytes ?? 0), 0);
+    const bytes = sweepBytes(sweepRows(sweeper));
     return !!sweeper.sweeping || sweeper.worktrees.length >= SWEEP_FROM.worktrees || bytes >= SWEEP_FROM.bytes;
 };
 
@@ -162,7 +163,7 @@ export const sweeperShown = (): boolean => {
 export async function loadSweeper(): Promise<SweeperStatus['last']> {
     const wasSweeping = !!st.sweeper?.sweeping;
     st.sweeper = await api.sweeper();
-    const offered = new Set(st.sweeper.worktrees.map(w => w.path));
+    const offered = new Set(sweepRows(st.sweeper).map(row => row.key));
     for (const path of st.sweepTicked) if (!offered.has(path)) st.sweepTicked.delete(path);
     return wasSweeping && !st.sweeper.sweeping ? st.sweeper.last : null;
 }

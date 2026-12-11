@@ -6,6 +6,7 @@ import { byId } from './dom.js';
 import { type Cue, sound } from './sound.js';
 import type { Animal, House, ProjectHouse } from './layout.js';
 import { issueKeyIn, labPrompt } from './lab.js';
+import { sweepOrder, sweepRows } from './sweep.js';
 import type { BoardItem } from './overview.js';
 import {
     bookPanel,
@@ -619,14 +620,14 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
      * close; the page reads him more often until he is done, and says what he did.
      */
     async function sweepAway(b: HTMLButtonElement): Promise<void> {
-        const paths = [...st.sweepTicked];
-        if (!paths.length) return;
+        const n = st.sweepTicked.size;
+        if (!n) return;
         b.disabled = true;
         try {
-            st.sweeper = await api.sweep(paths);
+            st.sweeper = await api.sweep(sweepOrder(st.sweepTicked));
             st.sweepTicked.clear();
             setTimeout(() => modal.close(), 0);
-            toast(`The sweeper is on it: ${paths.length} worktree${paths.length === 1 ? '' : 's'}.`);
+            toast(`The sweeper is on it: ${n} thing${n === 1 ? '' : 's'} to clear away.`);
             deps.sweeperBusy();
         } catch (err) {
             toast(`Could not sweep: ${(err as Error).message}`);
@@ -773,8 +774,12 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         } else if (act === 'wake-village' || act === 'restart-env') {
             void wake(act === 'restart-env' ? (b.dataset.name ?? null) : null);
         } else if (act === 'sweep-tick-all' && st.sweeper) {
-            const all = st.sweeper.worktrees.every(w => st.sweepTicked.has(w.path));
-            st.sweepTicked = new Set(all ? [] : st.sweeper.worktrees.map(w => w.path));
+            const group = sweepRows(st.sweeper).filter(row => row.group === b.dataset.group);
+            const all = group.every(row => st.sweepTicked.has(row.key));
+            for (const row of group) {
+                if (all) st.sweepTicked.delete(row.key);
+                else st.sweepTicked.add(row.key);
+            }
             changed();
         } else if (act === 'sweep-away') {
             void sweepAway(b);
