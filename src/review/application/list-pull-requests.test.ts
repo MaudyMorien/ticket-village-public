@@ -96,4 +96,31 @@ describe('ListPullRequests', () => {
         assert.match(result.error ?? '', /GITHUB_REPOS/);
         assert.equal(result.configured, false);
     });
+
+    it('reads all repositories in one go when the source can, and one by one when that fails', async () => {
+        const log: string[] = [];
+        const source: PullRequestSource = {
+            listForRepo: async repo => {
+                log.push(`one ${repo}`);
+                return [pr(repo)];
+            },
+            listForRepos: async repos => {
+                log.push(`all ${repos.join(' ')}`);
+                return repos.map(pr);
+            },
+        };
+        const together = await new ListPullRequests(source, { repos: ['o/a', 'o/b'], mergedDays: 14 }, clock).execute();
+        assert.deepEqual(log, ['all o/a o/b']);
+        assert.equal(together.pullRequests.length, 2);
+
+        log.length = 0;
+        source.listForRepos = async () => {
+            log.push('all fails');
+            throw new Error('Something went wrong');
+        };
+        const apart = await new ListPullRequests(source, { repos: ['o/a', 'o/b'], mergedDays: 14 }, clock).execute();
+        assert.deepEqual(log, ['all fails', 'one o/a', 'one o/b']);
+        assert.equal(apart.ok, true);
+        assert.equal(apart.pullRequests.length, 2);
+    });
 });

@@ -7,4 +7,9 @@ export interface PullRequestSource {
      * merged since `mergedSince`.
      */
     listForRepo(repo: string, mergedSince: Date): Promise<PullRequest[]>;
+    /**
+     * The same for all repositories in one go, when the source can (ADR 0062). Throws when it cannot; the
+     * caller then reads them one by one.
+     */
+    listForRepos?(repos: string[], mergedSince: Date): Promise<PullRequest[]>;
 }

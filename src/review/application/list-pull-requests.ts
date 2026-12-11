@@ -47,17 +47,23 @@ export class ListPullRequests {
             return { ok: false, error: 'No repositories configured. Fill in GITHUB_REPOS in .env.', configured: false, pullRequests: [] };
         }
         const since = new Date(this.clock.now() - mergedDays * DAY);
-        const results = await Promise.allSettled(repos.map(repo => this.source.listForRepo(repo, since)));
         const errors: string[] = [];
         const pullRequests: PullRequest[] = [];
-        results.forEach((result, i) => {
-            if (result.status === 'fulfilled') {
-                pullRequests.push(...result.value);
-            } else {
-                const reason: unknown = result.reason;
-                errors.push(`${repos[i]}: ${reason instanceof Error ? reason.message : String(reason)}`);
-            }
-        });
+        let together: PullRequest[] | null = null;
+        if (this.source.listForRepos) together = await this.source.listForRepos(repos, since).catch(() => null);
+        if (together) pullRequests.push(...together);
+        else {
+            // One by one, so a repository that cannot be read does not take the others with it.
+            const results = await Promise.allSettled(repos.map(repo => this.source.listForRepo(repo, since)));
+            results.forEach((result, i) => {
+                if (result.status === 'fulfilled') {
+                    pullRequests.push(...result.value);
+                } else {
+                    const reason: unknown = result.reason;
+                    errors.push(`${repos[i]}: ${reason instanceof Error ? reason.message : String(reason)}`);
+                }
+            });
+        }
         // Asked to review again: it waits for you, whatever you said before.
         const asked = new Set(pullRequests.filter(pr => pr.relation === 'reviewRequested').map(pr => `${pr.repo}#${pr.number}`));
         const ignored = new Set((this.settings.ignoreAuthors ?? []).map(bareLogin));

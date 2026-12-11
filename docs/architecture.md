@@ -176,6 +176,8 @@ A task for a pull request goes the same way, to the helper that has that pull re
 
 Each pull request animal is in one place, decided by `placeOf` in the Village domain ([ADR 0024](adr/0024-pull-requests-live-one-life.md), [ADR 0029](adr/0029-pets-at-home-farm-for-reviews.md)): yours at their house, open (each in front of its own kennel, inside it with a heart when approved) or merged since the start of the active sprint (grazing, [ADR 0028](adr/0028-a-merged-pr-stays-at-its-house.md)); other people's in the shelter, each in a kennel, while they wait for your review or you asked for changes, the one that waited longest since your review was asked in the first kennel ([ADR 0055](adr/0055-the-shelter-goes-by-when-your-review-was-asked.md)); leaving the shelter for a day once you approved. The page sends yours without a house on the map to the farm, as farm animals. The sprint comes from the work item source (`Sprint.period`, read from Jira's sprint field); without one, every merged PR that was fetched stays. The walk out of the shelter, with the helper that adopted the PR on a lead, is played by the page.
 
+The GitHub source reads every repository's pull requests in one GraphQL call: four searches side by side over all repositories, turned into the shape of `gh pr list` ([ADR 0062](adr/0062-github-is-read-in-one-call.md)). When that call fails, it reads them one repository at a time.
+
 ### Weeds and the tester
 
 A house grows weeds by the workdays since its issue last changed in Jira, never in Staging or Done (`work/domain/overgrowth.ts`). With `JIRA_STAKEHOLDER_FIELD` set the village knows who tests an issue; whether you asked them is your own mark, kept in `state/testers-asked.json` by `AskTester` and dropped when the issue leaves Testing; three workdays after an ask or a poke the village suggests a poke (`timeToPoke`). The village does not write it to Jira ([ADR 0036](adr/0036-weeds-and-asking-the-tester.md)). In the same way a pull request waiting for review gets a food bowl that empties by the workdays since it last changed on GitHub (`review/domain/hunger.ts`, [ADR 0039](adr/0039-an-emptying-food-bowl-for-pull-requests-waiting-for-review.md)); counting workdays lives in `shared-kernel/workdays.ts`.
@@ -342,13 +344,13 @@ The parts that need each other get it passed in by `main` (the renderer's redraw
 
 ## Testing
 
-| Layer          | How                                                                           | Example                                                                                                         |
-| -------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Domain         | Pure unit tests with `node:test`, no mocks                                    | Stage policy maps "Beoordelen" to Review; issue link policy prefers the first message                           |
-| Application    | Use cases with in-memory fakes of the ports                                   | `SendTask` types into a running terminal and starts nothing new                                                 |
-| Infrastructure | Adapters against recorded responses and temporary folders                     | Jira search page to work items; `gh pr list` output to health; a silent session moves to history after 12 hours |
-| Interfaces     | HTTP routes against a real server on a free port, with fakes of the use cases | A `POST` from another origin is refused; the terminal stream ends with `exit`                                   |
-| Client         | Layout tests on plain data                                                    | Houses come out in street order; a colleague gets a village with their open work                                |
+| Layer          | How                                                                           | Example                                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Domain         | Pure unit tests with `node:test`, no mocks                                    | Stage policy maps "Beoordelen" to Review; issue link policy prefers the first message                                                      |
+| Application    | Use cases with in-memory fakes of the ports                                   | `SendTask` types into a running terminal and starts nothing new                                                                            |
+| Infrastructure | Adapters against recorded responses and temporary folders                     | Jira search page to work items; `gh pr list` output and the one GraphQL search to health; a silent session moves to history after 12 hours |
+| Interfaces     | HTTP routes against a real server on a free port, with fakes of the use cases | A `POST` from another origin is refused; the terminal stream ends with `exit`                                                              |
+| Client         | Layout tests on plain data                                                    | Houses come out in street order; a colleague gets a village with their open work                                                           |
 
 The tmux runtime and the desktop app are checked by hand, because they need a real tmux server and the Claude app. Every tmux command has a time limit of five seconds, so one that hangs fails alone instead of stopping the server ([ADR 0056](adr/0056-a-tmux-command-has-a-time-limit.md)). CI runs lint, the format check, the type check (part of the build) and the tests on every push.
 

@@ -211,6 +211,24 @@ describe('JiraWorkItemSource', () => {
         assert.equal(calls.length, 3);
     });
 
+    it('asks who you are only once, and again after that failed', async () => {
+        let myself = 0;
+        let fail = true;
+        const fetch = (async (url: string) => {
+            if (url.endsWith('/myself')) {
+                myself++;
+                return fail ? json({}, 503) : json({ accountId: 'a1', displayName: 'Me' });
+            }
+            return json({ issues: [story], isLast: true });
+        }) as typeof globalThis.fetch;
+        const source = new JiraWorkItemSource(settings, policy, fetch);
+        await assert.rejects(source.readSprint());
+        fail = false;
+        await source.readSprint();
+        await source.readSprint();
+        assert.equal(myself, 2);
+    });
+
     it('makes a work item in the first project and the open sprint, with the type by its name', async () => {
         const calls: { url: string; body: Record<string, unknown> | null }[] = [];
         const fetch = (async (url: string, init?: RequestInit) => {

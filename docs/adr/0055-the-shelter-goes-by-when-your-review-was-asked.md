@@ -1,6 +1,6 @@
 # 0055. The shelter goes by when your review was asked
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0062](0062-github-is-read-in-one-call.md)
 - **Date:** 2026-12-10
 
 ## Context

@@ -126,6 +126,8 @@ export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, Work
     private readonly settings: JiraSettings;
     private readonly policy: StagePolicy;
     private readonly fetch: Fetch;
+    /** Who you are in Jira: asked once, it does not change while the village runs. */
+    private myself: Promise<JiraMyself> | null = null;
 
     constructor(settings: JiraSettings, policy: StagePolicy, fetch: Fetch = globalThis.fetch) {
         this.settings = settings;
@@ -135,7 +137,7 @@ export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, Work
     }
 
     async readSprint(): Promise<Sprint> {
-        const me = await this.call<JiraMyself>('/rest/api/3/myself');
+        const me = await this.me();
         const issues = await this.search(inProjects(this.settings.jql, this.settings.projects));
         return {
             site: this.site,
@@ -143,6 +145,15 @@ export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, Work
             items: issues.flatMap(issue => toWorkItem(issue, this.policy, this.settings.stakeholderField) ?? []),
             period: activeSprintOf(issues, this.sprintField),
         };
+    }
+
+    /** Asked once; asked again after a failure. */
+    private me(): Promise<JiraMyself> {
+        this.myself ??= this.call<JiraMyself>('/rest/api/3/myself').catch((err: unknown) => {
+            this.myself = null;
+            throw err;
+        });
+        return this.myself;
     }
 
     private get sprintField(): string {
@@ -223,10 +234,7 @@ export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, Work
     /** Rewrites one of your own comments; someone else's is refused even when Jira would allow it (ADR 0057). */
     async editComment(key: IssueKey, id: string, text: string): Promise<void> {
         const path = `/rest/api/3/issue/${encodeURIComponent(key)}/comment/${encodeURIComponent(id)}`;
-        const [me, current] = await Promise.all([
-            this.call<JiraMyself>('/rest/api/3/myself'),
-            this.call<{ author?: { accountId: string } }>(path),
-        ]);
+        const [me, current] = await Promise.all([this.me(), this.call<{ author?: { accountId: string } }>(path)]);
         if (current.author?.accountId !== me.accountId) throw new Error(`Comment ${id} on ${key} is not yours.`);
         await this.call(path, { body: adfOfMarkdown(text) }, false, 'PUT');
     }

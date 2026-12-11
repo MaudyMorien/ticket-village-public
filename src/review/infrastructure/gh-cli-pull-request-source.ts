@@ -113,6 +113,28 @@ export class GhCliPullRequestSource implements PullRequestSource {
         return all.map(pr => (pr.relation === 'reviewRequested' ? { ...pr, requestedAt: asked.get(pr.number) ?? null } : pr));
     }
 
+    /** Every repository's four lists in one GraphQL call (ADR 0062). */
+    async listForRepos(repos: string[], mergedSince: Date): Promise<PullRequest[]> {
+        const me = await this.me();
+        const where = repos.map(repo => `repo:${repo}`).join(' ');
+        const since = mergedSince.toISOString().slice(0, 10);
+        const out = await this.run([
+            'api',
+            'graphql',
+            '-f',
+            `query=${TOGETHER_QUERY}`,
+            '-f',
+            `mine=is:pr is:open author:@me ${where}`,
+            '-f',
+            `asked=is:pr is:open review-requested:@me ${where}`,
+            '-f',
+            `reviewed=is:pr is:open reviewed-by:@me ${where}`,
+            '-f',
+            `merged=is:pr is:merged author:@me merged:>=${since} ${where}`,
+        ]);
+        return pullRequestsOf(JSON.parse(out || '{}') as TogetherAnswer, repos, me);
+    }
+
     /**
      * When your review was last asked on each open pull request waiting for you: a request to you by name, or
      * else to a team (ADR 0055). `gh pr list` does not say; the timeline does. Empty when it cannot be read.
@@ -132,6 +154,78 @@ export class GhCliPullRequestSource implements PullRequestSource {
             return new Map();
         }
     }
+}
+
+/**
+ * All four lists of every repository in one GraphQL call (ADR 0062): a search per list, each over all
+ * repositories with `repo:` qualifiers, with the same fields `gh pr list` gives. The asked times come along.
+ */
+const TOGETHER_QUERY = `query($mine:String!,$asked:String!,$reviewed:String!,$merged:String!){
+mine:search(query:$mine,type:ISSUE,first:100){nodes{... on PullRequest{...Base ...Reviews reviewDecision mergeable reviewRequests(first:20){nodes{requestedReviewer{__typename ... on User{login name} ... on Team{name}}}} commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename ... on CheckRun{conclusion} ... on StatusContext{state}}}}}}}}}}
+asked:search(query:$asked,type:ISSUE,first:100){nodes{... on PullRequest{...Base timelineItems(itemTypes:[REVIEW_REQUESTED_EVENT],last:20){nodes{... on ReviewRequestedEvent{createdAt requestedReviewer{__typename ... on User{login}}}}}}}}
+reviewed:search(query:$reviewed,type:ISSUE,first:100){nodes{... on PullRequest{...Base ...Reviews}}}
+merged:search(query:$merged,type:ISSUE,first:100){nodes{... on PullRequest{...Base mergedAt}}}}
+fragment Base on PullRequest{number title headRefName url updatedAt createdAt isDraft repository{nameWithOwner} author{login ... on User{name}}}
+fragment Reviews on PullRequest{latestReviews(first:20){nodes{author{login ... on User{name}} authorAssociation state submittedAt}}}`;
+
+/** A pull request as the search in TOGETHER_QUERY gives it. */
+export interface SearchedPullRequest extends Omit<GhPullRequest, 'statusCheckRollup' | 'reviewRequests' | 'latestReviews'> {
+    repository?: { nameWithOwner?: string };
+    commits?: {
+        nodes?: { commit?: { statusCheckRollup?: { contexts?: { nodes?: { conclusion?: string | null; state?: string }[] } } | null } }[];
+    };
+    reviewRequests?: { nodes?: { requestedReviewer?: { __typename?: string; login?: string; name?: string } | null }[] };
+    latestReviews?: { nodes?: NonNullable<GhPullRequest['latestReviews']> };
+    timelineItems?: { nodes?: { createdAt?: string; requestedReviewer?: { __typename?: string; login?: string } | null }[] };
+}
+
+export interface TogetherAnswer {
+    data?: Partial<Record<'mine' | 'asked' | 'reviewed' | 'merged', { nodes?: SearchedPullRequest[] }>>;
+    errors?: { message?: string }[];
+}
+
+/** The search's shape turned into the shape of `gh pr list`, so the rest reads them the same. */
+export function fromSearch(pr: SearchedPullRequest): GhPullRequest {
+    const contexts = pr.commits?.nodes?.at(-1)?.commit?.statusCheckRollup?.contexts?.nodes ?? [];
+    return {
+        number: pr.number,
+        title: pr.title,
+        headRefName: pr.headRefName,
+        url: pr.url,
+        reviewDecision: pr.reviewDecision ?? undefined,
+        mergeable: pr.mergeable,
+        statusCheckRollup: contexts.map(c => ({ conclusion: c.conclusion ?? undefined, state: c.state })),
+        updatedAt: pr.updatedAt,
+        createdAt: pr.createdAt,
+        mergedAt: pr.mergedAt,
+        isDraft: pr.isDraft,
+        author: pr.author ?? undefined,
+        reviewRequests: (pr.reviewRequests?.nodes ?? []).flatMap(r => (r.requestedReviewer ? [r.requestedReviewer] : [])),
+        latestReviews: pr.latestReviews?.nodes ?? [],
+    };
+}
+
+/** The four lists from one answer, as pull requests of the repositories asked for (in their spelling). */
+export function pullRequestsOf(answer: TogetherAnswer, repos: string[], me: string): PullRequest[] {
+    if (!answer.data) throw new Error(answer.errors?.[0]?.message || 'GitHub gave no answer.');
+    const byName = new Map(repos.map(repo => [repo.toLowerCase(), repo]));
+    const lists: [keyof NonNullable<TogetherAnswer['data']>, Relation][] = [
+        ['mine', 'mine'],
+        ['asked', 'reviewRequested'],
+        ['reviewed', 'reviewedByMe'],
+        ['merged', 'recentlyMerged'],
+    ];
+    const asked = askedTimes({ data: { search: { nodes: answer.data.asked?.nodes ?? [] } } }, me);
+    return lists.flatMap(([list, relation]) =>
+        (answer.data?.[list]?.nodes ?? []).flatMap(node => {
+            const repo = byName.get(node.repository?.nameWithOwner?.toLowerCase() ?? '');
+            if (!repo || node.number === undefined) return [];
+            // A team review request can include you on your own pull request: that one is a pet, not a shelter animal.
+            if (REVIEW_RELATIONS.has(relation) && me && node.author?.login === me) return [];
+            const pr = toPullRequest(repo, fromSearch(node), relation, me);
+            return relation === 'reviewRequested' ? [{ ...pr, requestedAt: asked.get(pr.number) ?? null }] : [pr];
+        }),
+    );
 }
 
 const ASKED_QUERY =

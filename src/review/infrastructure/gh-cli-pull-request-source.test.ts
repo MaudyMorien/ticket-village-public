@@ -5,9 +5,11 @@ import {
     GhCliPullRequestSource,
     type GhPullRequest,
     myReviewOf,
+    pullRequestsOf,
     reviewersOf,
     signalsOf,
     toPullRequest,
+    type TogetherAnswer,
 } from './gh-cli-pull-request-source.js';
 
 // Shaped like `gh pr list --json ...` output, trimmed.
@@ -216,5 +218,86 @@ describe('askedTimes', () => {
                 [2, '2026-12-02T08:00:00Z'],
             ],
         );
+    });
+});
+
+describe('pullRequestsOf', () => {
+    const base = { title: 'CAM-1 A change', headRefName: 'feature/CAM-1', url: 'u', isDraft: false, updatedAt: 'x', createdAt: 'y' };
+    const answer: TogetherAnswer = {
+        data: {
+            mine: {
+                nodes: [
+                    {
+                        ...base,
+                        number: 1,
+                        repository: { nameWithOwner: 'Org/Cat' },
+                        author: { login: 'me' },
+                        reviewDecision: 'APPROVED',
+                        mergeable: 'MERGEABLE',
+                        commits: {
+                            nodes: [
+                                {
+                                    commit: {
+                                        statusCheckRollup: { contexts: { nodes: [{ conclusion: 'FAILURE' }, { state: 'SUCCESS' }] } },
+                                    },
+                                },
+                            ],
+                        },
+                        reviewRequests: {
+                            nodes: [{ requestedReviewer: { __typename: 'User', login: 'ann', name: 'Ann' } }, { requestedReviewer: null }],
+                        },
+                        latestReviews: {
+                            nodes: [
+                                { author: { login: 'bob', name: 'Bob' }, authorAssociation: 'MEMBER', state: 'APPROVED', submittedAt: 'z' },
+                            ],
+                        },
+                    },
+                    { ...base, number: 9, repository: { nameWithOwner: 'other/repo' } },
+                ],
+            },
+            asked: {
+                nodes: [
+                    {
+                        ...base,
+                        number: 2,
+                        repository: { nameWithOwner: 'org/cat' },
+                        author: { login: 'ann' },
+                        timelineItems: {
+                            nodes: [{ createdAt: '2026-12-01T10:00:00Z', requestedReviewer: { __typename: 'User', login: 'me' } }],
+                        },
+                    },
+                    { ...base, number: 3, repository: { nameWithOwner: 'org/cat' }, author: { login: 'me' } },
+                ],
+            },
+            reviewed: { nodes: [] },
+            merged: { nodes: [{ ...base, number: 4, repository: { nameWithOwner: 'org/cat' }, mergedAt: '2026-12-02' }] },
+        },
+    };
+
+    it('reads the four lists of every repository, in the spelling of the settings', () => {
+        const prs = pullRequestsOf(answer, ['org/cat'], 'me');
+        assert.deepEqual(
+            prs.map(p => [p.repo, p.number, p.relation]),
+            [
+                ['org/cat', 1, 'mine'],
+                ['org/cat', 2, 'reviewRequested'],
+                ['org/cat', 4, 'recentlyMerged'],
+            ],
+        );
+        const [mine, asked] = prs;
+        assert.equal(mine?.health, 'ciFailing');
+        assert.equal(mine?.issueKey, 'CAM-1');
+        assert.deepEqual(
+            mine?.reviewers.map(r => [r.login, r.name, r.state]),
+            [
+                ['ann', 'Ann', 'requested'],
+                ['bob', 'Bob', 'approved'],
+            ],
+        );
+        assert.equal(asked?.requestedAt, '2026-12-01T10:00:00Z');
+    });
+
+    it('fails when GitHub gave errors and no data', () => {
+        assert.throws(() => pullRequestsOf({ errors: [{ message: 'Bad credentials' }] }, ['org/cat'], 'me'), /Bad credentials/);
     });
 });
