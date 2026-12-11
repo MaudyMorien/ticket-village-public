@@ -92,6 +92,24 @@ export interface SweepResult {
     failed: { path: string; error: string }[];
 }
 
+/** How many worktrees git looks at side by side, and how many `du`s run at once: enough to overlap, not to flood the disk. */
+const WORKTREES_AT_ONCE = 4;
+const SIZES_AT_ONCE = 2;
+
+/** `work` over the items, at most `limit` at a time; the answers in the items' order. */
+async function inTurns<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+    const answers = new Array<R>(items.length);
+    let next = 0;
+    const worker = async (): Promise<void> => {
+        while (next < items.length) {
+            const i = next++;
+            answers[i] = await work(items[i]);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+    return answers;
+}
+
 const nameOf = (path: string): string => path.replace(/\/+$/, '').split('/').pop() || path;
 
 /**
@@ -162,33 +180,23 @@ export class Sweeper {
         this.leftovers = await this.lookAtDocker();
         try {
             const roots = [...new Set((await Promise.all(this.settings.folders().map(f => this.git.root(f)))).filter(r => r !== null))];
-            const loose: LooseWorktree[] = [];
-            let kept = 0;
-            for (const root of roots) {
-                const entries = await this.git.list(root);
-                if (!entries.length) continue;
-                const prs = await this.git.prs(root);
-                for (const entry of entries) {
-                    const reason = sweepReason(entry, await this.facts(root, entry, prs));
-                    if (!reason) {
-                        if (!entry.prunable) kept++;
-                        continue;
-                    }
-                    const pr = entry.branch ? (prs.get(entry.branch)?.number ?? null) : null;
-                    const bytes = this.sizes.get(`${entry.path}@${entry.head}`) ?? null;
-                    loose.push({ path: entry.path, repo: nameOf(root), root, head: entry.head, branch: entry.branch, reason, pr, bytes });
-                }
-            }
+            // Every repository at once, and in each the pull requests while the worktrees are looked at.
+            const found = await Promise.all(roots.map(root => this.lookAt(root)));
+            const loose = found.flatMap(f => f.loose);
+            const kept = found.reduce((n, f) => n + f.kept, 0);
             this.loose = loose.filter(w => !this.gone.has(w.path));
             this.kept = kept;
             this.error = null;
             this.scannedAt = this.clock.now();
             // The sizes come one at a time after the list, so the list shows up first.
-            for (const w of this.loose) {
-                if (w.bytes !== null) continue;
-                w.bytes = await this.git.size(w.path);
-                if (w.bytes !== null) this.sizes.set(`${w.path}@${w.head}`, w.bytes);
-            }
+            await inTurns(
+                this.loose.filter(w => w.bytes === null),
+                SIZES_AT_ONCE,
+                async w => {
+                    w.bytes = await this.git.size(w.path);
+                    if (w.bytes !== null) this.sizes.set(`${w.path}@${w.head}`, w.bytes);
+                },
+            );
         } catch (err) {
             this.error = (err as Error).message;
             this.scannedAt = this.clock.now();
@@ -210,15 +218,40 @@ export class Sweeper {
         }
     }
 
-    private async facts(root: string, entry: WorktreeEntry, prs: Map<string, NonNullable<WorktreeFacts['pr']>>): Promise<WorktreeFacts> {
+    private async lookAt(root: string): Promise<{ loose: LooseWorktree[]; kept: number }> {
+        const entries = await this.git.list(root);
+        if (!entries.length) return { loose: [], kept: 0 };
+        const [prs, facts] = await Promise.all([this.git.prs(root), inTurns(entries, WORKTREES_AT_ONCE, entry => this.facts(root, entry))]);
+        const loose: LooseWorktree[] = [];
+        let kept = 0;
+        entries.forEach((entry, i) => {
+            const pr = entry.branch ? (prs.get(entry.branch) ?? null) : null;
+            const reason = sweepReason(entry, { ...facts[i], pr: facts[i].busy ? null : pr });
+            if (!reason) {
+                if (!entry.prunable) kept++;
+                return;
+            }
+            const bytes = this.sizes.get(`${entry.path}@${entry.head}`) ?? null;
+            loose.push({
+                path: entry.path,
+                repo: nameOf(root),
+                root,
+                head: entry.head,
+                branch: entry.branch,
+                reason,
+                pr: pr?.number ?? null,
+                bytes,
+            });
+        });
+        return { loose, kept };
+    }
+
+    /** What git knows of a worktree; its pull request is added by the caller. */
+    private async facts(root: string, entry: WorktreeEntry): Promise<Omit<WorktreeFacts, 'pr'>> {
         const busy = this.settings.busy().some(folder => inside(folder, entry.path));
-        if (busy || entry.locked || entry.prunable) return { dirty: false, merged: false, pr: null, busy };
-        return {
-            dirty: await this.git.dirty(entry.path),
-            merged: await this.git.merged(root, entry.head),
-            pr: entry.branch ? (prs.get(entry.branch) ?? null) : null,
-            busy,
-        };
+        if (busy || entry.locked || entry.prunable) return { dirty: false, merged: false, busy };
+        const [dirty, merged] = await Promise.all([this.git.dirty(entry.path), this.git.merged(root, entry.head)]);
+        return { dirty, merged, busy };
     }
 
     /**
@@ -282,10 +315,9 @@ export class Sweeper {
                 if (!offered) throw new Error('The sweeper does not offer this worktree.');
                 const entry = (await this.git.list(offered.root)).find(e => e.path === path);
                 if (!entry) throw new Error('It is gone already.');
-                const prs = new Map(
-                    offered.pr && entry.branch ? [[entry.branch, { number: offered.pr, state: prState(offered.reason) }]] : [],
-                );
-                if (!sweepReason(entry, await this.facts(offered.root, entry, prs)))
+                const pr = offered.pr && entry.branch ? { number: offered.pr, state: prState(offered.reason) } : null;
+                const facts = await this.facts(offered.root, entry);
+                if (!sweepReason(entry, { ...facts, pr: facts.busy ? null : pr }))
                     throw new Error('It changed since the sweeper looked: it stays.');
                 await this.git.remove(offered.root, path);
                 result.removed.push(path);

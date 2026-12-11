@@ -98,6 +98,32 @@ describe('Sweeper', () => {
         assert.equal(status.kept, 3, 'open, dirty and the one a helper works in');
     });
 
+    it('looks at a few worktrees side by side, and asks for the pull requests meanwhile', async () => {
+        const git = new FakeGit();
+        git.entries = Array.from({ length: 10 }, (_, i) => wt(`w${i}`));
+        let busy = 0;
+        let most = 0;
+        const plainDirty = git.dirty;
+        git.dirty = async path => {
+            most = Math.max(most, ++busy);
+            await new Promise(resolve => setImmediate(resolve));
+            busy--;
+            return plainDirty(path);
+        };
+        let prsWhileLooking = false;
+        git.prs = async () => {
+            await new Promise(resolve => setImmediate(resolve));
+            prsWhileLooking = busy > 0;
+            return git.pulls;
+        };
+        const { sweeper } = setup(git);
+        sweeper.status();
+        await sweeper.settled();
+        assert.equal(most, 4);
+        assert.equal(prsWhileLooking, true);
+        assert.equal(sweeper.status().kept, 10);
+    });
+
     it('looks again only when the last look is old, and measures a worktree once', async () => {
         const { git, sweeper, later } = setup();
         sweeper.status();
