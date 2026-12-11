@@ -2,9 +2,9 @@
 import { byId } from './dom.js';
 import type { Layout } from './layout.js';
 import { BARN_SCALE, epicSlots, H, ISLAND, LIGHTHOUSE, PENS, plotPos, SQUARE, T, W } from './map.js';
-import { esc, MOODS, prMoodLabel, STAGES } from './panel.js';
+import { esc, gigabytes, MOODS, prMoodLabel, STAGES } from './panel.js';
 import { appColor, STAGE_COLOR } from './sprites.js';
-import { generatorShown, mayorBoard, type Selectable, selected, st } from './state.js';
+import { generatorShown, mayorBoard, sweeperShown, type Selectable, selected, st } from './state.js';
 
 export interface Labels {
     rebuild(lay: Layout): void;
@@ -118,6 +118,8 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
             if (lay.library) label(lay.library, lay.library.hx + 24, lay.library.hy + 50, 'Library', 'Library: the memory of Claude Code');
             // Its text follows the generator, which is read more often than the village: see sync().
             if (lay.generator) label(lay.generator, lay.generator.hx + 20, lay.generator.hy + 36, '', 'Generator');
+            // Its text follows the sweeper, which is read on its own: see sync().
+            if (lay.sweeper) label(lay.sweeper, lay.sweeper.hx + 6, lay.sweeper.hy + 21, '', 'Sweeper');
             if (lay.lab) label(lay.lab, lay.lab.hx + 20, lay.lab.hy + 38, 'Laboratory', 'Laboratory: a helper tests an issue');
             if (lay.barn) {
                 const n = lay.barn.merged.length;
@@ -202,6 +204,18 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
                     if (el.textContent !== text) {
                         el.textContent = text;
                         el.title = `Generator: ${up} of ${envs.length} docker environments up`;
+                        el.setAttribute('aria-label', el.title);
+                    }
+                }
+                if (obj.kind === 'sweeper') {
+                    el.hidden = !sweeperShown();
+                    const loose = st.sweeper?.worktrees ?? [];
+                    const bytes = loose.reduce((sum, w) => sum + (w.bytes ?? 0), 0);
+                    const busy = st.sweeper?.sweeping;
+                    const text = busy ? `Sweeping ${busy.done}/${busy.total}` : `Sweeper${bytes ? `: ${gigabytes(bytes)}` : ''}`;
+                    if (el.textContent !== text) {
+                        el.textContent = text;
+                        el.title = `Sweeper: ${loose.length} worktree${loose.length === 1 ? '' : 's'} can go`;
                         el.setAttribute('aria-label', el.title);
                     }
                 }

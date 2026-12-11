@@ -4,7 +4,7 @@
 import { byId } from './dom.js';
 import { H, PLOT_W, T, W } from './map.js';
 import type { Camera } from './render.js';
-import { generatorShown, prefs, rectOf, reduceMotion, type Selectable, st } from './state.js';
+import { generatorShown, prefs, sweeperShown, rectOf, reduceMotion, type Selectable, st } from './state.js';
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 6;
@@ -93,6 +93,7 @@ export function createViewport(
             (st.lay.barn && inside(rectOf(st.lay.barn)) ? st.lay.barn : null) ||
             (generatorShown() && st.lay.generator && inside(rectOf(st.lay.generator)) ? st.lay.generator : null) ||
             (st.lay.lab && inside(rectOf(st.lay.lab)) ? st.lay.lab : null) ||
+            (sweeperShown() && st.lay.sweeper && inside(rectOf(st.lay.sweeper)) ? st.lay.sweeper : null) ||
             st.lay.booths.find(b => inside(rectOf(b))) ||
             st.lay.visitors.find(v => inside([v.hx - 5, v.hy - 18, v.hx + 5, v.hy + 3]))?.pr ||
             st.lay.decorations.find(d => inside(rectOf(d))) ||

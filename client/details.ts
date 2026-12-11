@@ -29,6 +29,7 @@ import {
     setupPanel,
     standupPanel,
     boardPanel,
+    sweeperPanel,
 } from './panel.js';
 import {
     allPrs,
@@ -91,6 +92,7 @@ const OPEN_CUE: Partial<Record<Selectable['kind'], Cue>> = {
     tower: 'ding',
     mayor: 'ding',
     generator: 'hum',
+    sweeper: 'click',
     lab: 'hum',
 };
 
@@ -112,6 +114,8 @@ interface TaskRequest {
 /** What the details need from the page: a wake-up wants the generator read more often. */
 export interface DetailsDeps {
     generatorBusy(): void;
+    /** The sweeper set off: read him more often until he is done. */
+    sweeperBusy(): void;
     /** Shows something on the map and opens it. */
     focus(obj: Selectable): void;
     /** Something changed in Jira terms: read the world again. */
@@ -184,7 +188,8 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         else if (sel.kind === 'museum') {
             const crystal = st.crystal === null ? null : [...sel.crystals, sel.growing].find(c => c.start === st.crystal);
             html = crystal ? crystalPanel(crystal, crystal === sel.growing) : museumPanel(sel);
-        } else if (sel.kind === 'generator') html = st.generator ? generatorPanel(st.generator) : setupPanel(st.world);
+        } else if (sel.kind === 'sweeper') html = st.sweeper ? sweeperPanel(st.sweeper, st.sweepTicked) : '';
+        else if (sel.kind === 'generator') html = st.generator ? generatorPanel(st.generator) : setupPanel(st.world);
         else if (sel.kind === 'barn') html = barnPanel(sel, st.world?.sprint?.name ?? null);
         else if (sel.kind === 'flat')
             html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []), st.tasks?.epic?.label ?? null);
@@ -609,6 +614,27 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         }
     }
 
+    /**
+     * Sends the sweeper off with the ticked worktrees (ADR 0060). He sweeps in the background, so the details
+     * close; the page reads him more often until he is done, and says what he did.
+     */
+    async function sweepAway(b: HTMLButtonElement): Promise<void> {
+        const paths = [...st.sweepTicked];
+        if (!paths.length) return;
+        b.disabled = true;
+        try {
+            st.sweeper = await api.sweep(paths);
+            st.sweepTicked.clear();
+            setTimeout(() => modal.close(), 0);
+            toast(`The sweeper is on it: ${paths.length} worktree${paths.length === 1 ? '' : 's'}.`);
+            deps.sweeperBusy();
+        } catch (err) {
+            toast(`Could not sweep: ${(err as Error).message}`);
+            b.disabled = false;
+        }
+        changed();
+    }
+
     async function wake(name: string | null): Promise<void> {
         try {
             st.generator = await api.wake(name);
@@ -705,6 +731,12 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             void relinkHelper(target.dataset.relink, target.value);
             return;
         }
+        if (target instanceof HTMLInputElement && target.dataset.sweep) {
+            if (target.checked) st.sweepTicked.add(target.dataset.sweep);
+            else st.sweepTicked.delete(target.dataset.sweep);
+            changed();
+            return;
+        }
         if (target instanceof HTMLInputElement && target.id === 'useWorktree') {
             st.worktree = target.checked;
             prefs.set('worktree', st.worktree);
@@ -740,6 +772,12 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             void powerServer(b, sel);
         } else if (act === 'wake-village' || act === 'restart-env') {
             void wake(act === 'restart-env' ? (b.dataset.name ?? null) : null);
+        } else if (act === 'sweep-tick-all' && st.sweeper) {
+            const all = st.sweeper.worktrees.every(w => st.sweepTicked.has(w.path));
+            st.sweepTicked = new Set(all ? [] : st.sweeper.worktrees.map(w => w.path));
+            changed();
+        } else if (act === 'sweep-away') {
+            void sweepAway(b);
         } else if (act === 'museum-back') {
             st.crystal = null;
             changed();

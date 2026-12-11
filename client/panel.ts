@@ -5,6 +5,7 @@ import type {
     BookResponse,
     DockerEnvironmentStatus,
     GeneratorStatus,
+    SweeperStatus,
     LibraryResponse,
     Reviewer,
     AccApp,
@@ -1008,6 +1009,47 @@ export function generatorPanel(status: GeneratorStatus): string {
             <ul class="envs">${rows}</ul>
             <div class="actions">${button('wake-village', busy ? 'Waking up…' : 'Wake up the village', true, off)}</div>
             <p class="hint">Restarts every environment, one at a time${first ? `, ${esc(first)} first` : ''}. The order and the folders come from DOCKER_ENVS in .env.</p>
+        </div>`;
+}
+
+/** A size on disk, for people: 7.1 GB, 420 MB. */
+export const gigabytes = (bytes: number): string =>
+    bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+
+const SWEEP_WHY: Record<SweeperStatus['worktrees'][number]['reason'], string> = {
+    merged: 'in the main branch',
+    'pr-merged': 'pull request merged',
+    'pr-closed': 'pull request closed',
+};
+
+/** The sweeper's list (ADR 0060): worktrees whose work is done, none ticked until you tick them. */
+export function sweeperPanel(status: SweeperStatus, ticked: ReadonlySet<string>): string {
+    const rows = status.worktrees
+        .map(
+            w => `<li class="env">
+                <input type="checkbox" data-sweep="${esc(w.path)}" aria-label="Sweep away ${esc(w.path)}"${ticked.has(w.path) ? ' checked' : ''}>
+                <div>
+                    <b>${esc(w.repo)} · ${esc(w.path.split('/').pop() ?? w.path)}</b>
+                    <span class="muted">${esc(w.branch ?? 'no branch')}, ${SWEEP_WHY[w.reason]}${w.pr ? ` (#${w.pr})` : ''}</span>
+                </div>
+                <span class="muted">${w.bytes === null ? '…' : gigabytes(w.bytes)}</span>
+            </li>`,
+        )
+        .join('');
+    const chosen = status.worktrees.filter(w => ticked.has(w.path));
+    const bytes = chosen.reduce((sum, w) => sum + (w.bytes ?? 0), 0);
+    const busy = status.sweeping;
+    const off = chosen.length && !busy ? '' : ' disabled';
+    return `
+        <div class="p-head"><span>Sweeper</span><span class="type t-tower">Worktrees</span></div>
+        <div class="p-body">
+            <p class="hint">Worktrees whose work is done. Their branches stay; a worktree with changes or a helper in it is not on the list.${status.kept ? ` ${status.kept} other${status.kept === 1 ? '' : 's'} stay.` : ''}</p>
+            ${status.error ? `<p class="err">${esc(status.error)}</p>` : ''}
+            <div class="actions">${button('sweep-tick-all', chosen.length === status.worktrees.length ? 'Tick none' : 'Tick all')}</div>
+            <ul class="envs">${rows}</ul>
+            ${busy ? `<p class="hint">Sweeping: ${busy.done} of ${busy.total} done.</p>` : ''}
+            <div class="actions">${button('sweep-away', chosen.length ? `Sweep away ${chosen.length}${bytes ? `, ${gigabytes(bytes)}` : ''}` : 'Sweep away', true, off)}</div>
+            <p class="hint">Gone straight away, not to the Trash. Right before, the sweeper looks at each once more.${status.scanning ? ' Looking…' : ''}</p>
         </div>`;
 }
 

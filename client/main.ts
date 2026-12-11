@@ -6,7 +6,18 @@ import { createLabels } from './labels.js';
 import { drawLegend } from './legend.js';
 import { syncPostman } from './postman.js';
 import { createRenderer } from './render.js';
-import { changed, loadGenerator, loadSessions, loadTasks, loadWorld, onChange, st, towerRinging, unreadMail } from './state.js';
+import {
+    changed,
+    loadGenerator,
+    loadSweeper,
+    loadSessions,
+    loadTasks,
+    loadWorld,
+    onChange,
+    st,
+    towerRinging,
+    unreadMail,
+} from './state.js';
 import { toast } from './toast.js';
 import { createToolbar } from './toolbar.js';
 import { createViewport, type Viewport } from './viewport.js';
@@ -28,6 +39,7 @@ const dock = createDock({
 });
 const details = createDetails(dock, {
     generatorBusy: () => void refreshGenerator(),
+    sweeperBusy: () => void refreshSweeper(),
     worldChanged: () => refreshWorld(true),
     focus: obj => viewport.focus(obj),
 });
@@ -105,6 +117,30 @@ async function refreshGenerator(): Promise<void> {
     generatorTimer = setTimeout(() => void refreshGenerator(), st.generator?.busy ? 2000 : 20_000);
 }
 void refreshGenerator();
+
+// The sweeper: read every minute, and every two seconds while he sweeps; the server looks at the worktrees
+// again every quarter of an hour (ADR 0060).
+let sweeperTimer: ReturnType<typeof setTimeout> | null = null;
+async function refreshSweeper(): Promise<void> {
+    if (sweeperTimer) clearTimeout(sweeperTimer);
+    try {
+        const done = await loadSweeper();
+        if (done) {
+            const n = done.removed.length;
+            const swept = `Swept away ${n} worktree${n === 1 ? '' : 's'}`;
+            if (done.failed.length)
+                toast(
+                    `${swept}; ${done.failed.length} stayed: ${done.failed.map(f => `${f.path.split('/').pop()} (${f.error})`).join(', ')}`,
+                );
+            else toast(`${swept}.`, 'ok');
+        }
+        changed();
+    } catch {
+        // The server is probably restarting; try again on the next tick.
+    }
+    sweeperTimer = setTimeout(() => void refreshSweeper(), st.sweeper?.sweeping ? 2000 : 60_000);
+}
+void refreshSweeper();
 
 // The bell: it rings when the stand-up comes near and again every five minutes until you open it.
 const BELL_AGAIN = 5 * 60 * 1000;

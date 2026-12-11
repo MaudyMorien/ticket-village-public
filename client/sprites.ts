@@ -3135,6 +3135,27 @@ export function broom(c: Ctx, x: number, y: number, swish: number): void {
 }
 
 /**
+ * A heap of leaves and dust on the cobbles, bottom middle at (x, y): what the sweeper has to sweep away (ADR 0060).
+ * `size` 1 to 3 makes it bigger.
+ */
+export function leafPile(c: Ctx, x: number, y: number, size: 1 | 2 | 3): void {
+    const w = 4 + size * 3;
+    const h = 1 + size;
+    R(c, x - w / 2, y, w, 0.5, 'rgba(0,0,0,.2)');
+    for (let row = 0; row < h; row++) {
+        const rw = w - row * 2.5;
+        if (rw <= 0) break;
+        R(c, x - rw / 2, y - row - 1, rw, 1, row % 2 ? '#8a6a3a' : '#a07a40');
+    }
+    const rnd = mulberry32(60 + size);
+    for (let i = 0; i < 3 + size * 3; i++) {
+        const lx = x - w / 2 + rnd() * w;
+        const ly = y - 1 - rnd() * h;
+        R(c, lx, ly, 1, 1, ['#c86a30', '#d8a040', '#a04a28', '#8a9a40'][i % 4] ?? '#c86a30');
+    }
+}
+
+/**
  * A food bowl on the ground, 7 by 3 pixels from (x, y): full, half, empty, or empty with flies buzzing over it
  * (ADR 0039). `t` moves the flies.
  */

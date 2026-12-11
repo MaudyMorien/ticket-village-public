@@ -13,6 +13,7 @@ import { liveSigns, type LiveSigns } from './live.js';
 import {
     allPrs,
     generatorShown,
+    sweeperShown,
     lampState,
     mayorBoard,
     paperWaiting,
@@ -626,6 +627,15 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 const y = sq.y + sq.h - 30;
                 S.person(sctx, x, y, '#5a8ac0', '#3a3346', { step: reduceMotion ? 0 : Math.floor(t * 3) % 2 });
                 S.broom(sctx, x + 3, y + 7, reduceMotion ? 0 : Math.sin(t * 5));
+            }
+            // The sweeper by his heap of worktrees that can go (ADR 0060); now and then he sweeps a little.
+            if (lay.sweeper && sweeperShown() && seen(lay.sweeper.hx, lay.sweeper.hy)) {
+                const { hx, hy } = lay.sweeper;
+                const n = st.sweeper?.worktrees.length ?? 0;
+                S.leafPile(sctx, hx + 16, hy + 17, n > 15 ? 3 : n > 5 ? 2 : 1);
+                const sweeping = !reduceMotion && (!!st.sweeper?.sweeping || t % 6 < 1.5);
+                S.person(sctx, hx, hy, '#5a8ac0', '#3a3346');
+                S.broom(sctx, hx + 3, hy + 7, sweeping ? Math.sin(t * 6) : 0.6);
             }
             for (const b of lay.booths) {
                 if (!seen(b.hx, b.hy)) continue;

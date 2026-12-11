@@ -21,6 +21,9 @@ import { TmuxHelperRuntime } from '../helpers/infrastructure/tmux-helper-runtime
 import { Generator } from '../generator/application/generator.js';
 import { DockerCliEngine } from '../generator/infrastructure/docker-cli-engine.js';
 import { generatorRoutes } from '../interfaces/http/generator-routes.js';
+import { sweeperRoutes } from '../interfaces/http/sweeper-routes.js';
+import { Sweeper } from '../sweeper/application/sweeper.js';
+import { GitCliWorktrees } from '../sweeper/infrastructure/git-cli-worktrees.js';
 import { helperRoutes } from '../interfaces/http/helper-routes.js';
 import { libraryRoutes } from '../interfaces/http/library-routes.js';
 import { ListShelves, ReadBook } from '../library/application/library.js';
@@ -198,6 +201,17 @@ export function compose(cfg: Config) {
         engineInterval: 2000,
     });
 
+    // The sweeper on the square: worktrees whose work is done, in the folders helpers work in (ADR 0060)
+    const sweeper = new Sweeper(
+        new GitCliWorktrees(),
+        {
+            folders: () => [cfg.helpers.cwd, ...cfg.docker.map(env => env.path), ...projects.execute().map(project => project.path)],
+            busy: () => helpers.listHelpers.execute().running.map(session => session.cwd),
+            staleAfter: 15 * 60_000,
+        },
+        clock,
+    );
+
     // HTTP
     const guard = originGuard([`http://localhost:${cfg.port}`, `http://127.0.0.1:${cfg.port}`]);
     const handle = router([
@@ -213,6 +227,7 @@ export function compose(cfg: Config) {
         libraryRoutes({ listShelves: new ListShelves(books), readBook: new ReadBook(books) }),
         helperRoutes(helpers, guard),
         generatorRoutes(generator, guard),
+        sweeperRoutes(sweeper, guard),
         hostingRoutes(powerServer, guard, line => console.log(`${new Date().toISOString()} ${line}`)),
         terminalRoutes(helpers, runtime, guard),
         staticFiles({ publicDir: join(ROOT, 'public'), clientDir: join(ROOT, 'dist', 'client') }),

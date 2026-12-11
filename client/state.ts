@@ -8,6 +8,7 @@ import type {
     QueuedHelperInfo,
     Session,
     Standup,
+    SweeperStatus,
     Tasks,
     World,
 } from '../contract/index.js';
@@ -23,6 +24,7 @@ import {
     layoutWorld,
     type Library,
     type GeneratorHouse,
+    type SweeperSpot,
     type Lab,
     type Museum,
     type Ornament,
@@ -65,7 +67,7 @@ export const GOODBYE_MS = 1400;
 
 /** Anything you can click on the map. */
 export type Selectable =
-    Place | Animal | Helper | Tower | MayorHouse | Booth | Ornament | Library | Museum | GeneratorHouse | Lab | Flat | Barn;
+    Place | Animal | Helper | Tower | MayorHouse | Booth | Ornament | Library | Museum | GeneratorHouse | SweeperSpot | Lab | Flat | Barn;
 type SelectionRef =
     | { kind: 'tower' }
     | { kind: 'mayor' }
@@ -73,6 +75,7 @@ type SelectionRef =
     | { kind: 'museum' }
     | { kind: 'barn' }
     | { kind: 'generator' }
+    | { kind: 'sweeper' }
     | { kind: 'lab' }
     | { kind: 'decoration'; key: string }
     | { kind: 'booth'; key: string }
@@ -135,7 +138,34 @@ export const st = {
     libraryError: null as string | null,
     /** How the docker environments are doing; null until read or when the server could not tell. */
     generator: null as GeneratorStatus | null,
+    /** The worktrees that can go (ADR 0060); null until read. */
+    sweeper: null as SweeperStatus | null,
+    /** The worktrees you ticked in the sweeper's panel, by folder. */
+    sweepTicked: new Set<string>(),
 };
+
+/** The sweeper comes to the square from this many worktrees that can go, or this many bytes of them. */
+export const SWEEP_FROM = { worktrees: 5, bytes: 2e9 } as const;
+
+/** Whether the sweeper stands on the square: while he sweeps, or once enough can go (ADR 0060). */
+export const sweeperShown = (): boolean => {
+    const sweeper = st.sweeper;
+    if (!st.lay?.sweeper || !sweeper) return false;
+    const bytes = sweeper.worktrees.reduce((sum, w) => sum + (w.bytes ?? 0), 0);
+    return !!sweeper.sweeping || sweeper.worktrees.length >= SWEEP_FROM.worktrees || bytes >= SWEEP_FROM.bytes;
+};
+
+/**
+ * Reads what the sweeper found and forgets ticks on worktrees that are no longer offered. Resolves to the
+ * sweep that just finished, if one did.
+ */
+export async function loadSweeper(): Promise<SweeperStatus['last']> {
+    const wasSweeping = !!st.sweeper?.sweeping;
+    st.sweeper = await api.sweeper();
+    const offered = new Set(st.sweeper.worktrees.map(w => w.path));
+    for (const path of st.sweepTicked) if (!offered.has(path)) st.sweepTicked.delete(path);
+    return wasSweeping && !st.sweeper.sweeping ? st.sweeper.last : null;
+}
 
 /** Whether the generator house stands on the map: only with environments in DOCKER_ENVS. */
 export const generatorShown = (): boolean => !!st.lay?.generator && !!st.generator?.environments.length;
@@ -174,6 +204,7 @@ function resolve(ref: SelectionRef | null): Selectable | null {
     if (ref.kind === 'museum') return st.lay.museum;
     if (ref.kind === 'barn') return st.lay.barn;
     if (ref.kind === 'generator') return generatorShown() ? st.lay.generator : null;
+    if (ref.kind === 'sweeper') return sweeperShown() ? st.lay.sweeper : null;
     if (ref.kind === 'lab') return st.lay.lab;
     if (ref.kind === 'decoration') return st.lay.decorations.find(d => d.key === ref.key) || null;
     if (ref.kind === 'booth') return st.lay.booths.find(b => b.key === ref.key) || null;
@@ -194,8 +225,8 @@ export function select(obj: Selectable | null): void {
             ? { kind: 'library' }
             : obj.kind === 'museum' || obj.kind === 'barn'
               ? { kind: obj.kind }
-              : obj.kind === 'generator'
-                ? { kind: 'generator' }
+              : obj.kind === 'generator' || obj.kind === 'sweeper'
+                ? { kind: obj.kind }
                 : obj.kind === 'decoration'
                   ? { kind: 'decoration', key: obj.key }
                   : obj.kind === 'booth'
@@ -230,6 +261,7 @@ export function rectOf(obj: Selectable): [number, number, number, number] {
     if (obj.kind === 'library' || obj.kind === 'museum') return [obj.hx, obj.hy + 2, obj.hx + 48, obj.hy + 48];
     if (obj.kind === 'barn') return [obj.hx, obj.hy - 8, obj.hx + 52 * BARN_SCALE, obj.hy + 44 * BARN_SCALE];
     if (obj.kind === 'generator') return [obj.hx, obj.hy, obj.hx + 40, obj.hy + 34];
+    if (obj.kind === 'sweeper') return [obj.hx - 5, obj.hy - 2, obj.hx + 24, obj.hy + 19];
     if (obj.kind === 'lab') return [obj.hx, obj.hy, obj.hx + 40, obj.hy + 36];
     if (obj.kind === 'decoration') return [obj.hx, obj.hy, obj.hx + 16, obj.hy + 16];
     if (obj.kind === 'booth') return [obj.hx - 2, obj.hy - 6, obj.hx + 34, obj.hy + 31];

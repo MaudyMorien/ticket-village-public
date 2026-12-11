@@ -567,3 +567,35 @@ export interface PowerServerResponse {
 export interface WakeRequest {
     name?: string | null;
 }
+
+/** A git worktree the sweeper on the square can clear away (ADR 0060). */
+export interface LooseWorktreeView {
+    path: string;
+    /** The repository, by the name of its main checkout's folder. */
+    repo: string;
+    branch: string | null;
+    /** `merged`: its work is in the main branch on origin; `pr-merged`, `pr-closed`: its pull request is done. */
+    reason: 'merged' | 'pr-merged' | 'pr-closed';
+    pr: number | null;
+    /** Null until measured. */
+    bytes: number | null;
+}
+
+/** GET /api/sweeper. */
+export interface SweeperStatus {
+    scanning: boolean;
+    scannedAt: number | null;
+    worktrees: LooseWorktreeView[];
+    /** Worktrees that stay: work in progress, uncommitted work, a helper in them or a lock. */
+    kept: number;
+    error: string | null;
+    /** Busy removing: how many of how many are done. */
+    sweeping: { total: number; done: number } | null;
+    /** What the last sweep did, and when it finished (ms since 1970). */
+    last: { removed: string[]; failed: { path: string; error: string }[]; at: number } | null;
+}
+
+/** POST /api/sweeper/sweep: the worktrees you ticked, by folder. */
+export interface SweepRequest {
+    paths: string[];
+}

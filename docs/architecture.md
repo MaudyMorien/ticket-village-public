@@ -76,6 +76,7 @@ flowchart LR
 | **Acceptance** | Feature environments and the state of acceptance | Storm: when Redis on acceptance is too full                                                                                                  | `AcceptanceHost`                                                                                                                | ssh to the acceptance host                                                                                                   |
 | **Hosting**    | Your private projects' live sites                | Site health, certificate days, whether the name points at the server, what is not deployed yet                                               | `SiteProbe`, `NameResolver`, `DeployRuns`, `CloudServers`                                                                       | HTTPS, DNS, the `gh` CLI, Oracle Cloud's API                                                                                 |
 | **Generator**  | The docker environments of your projects         | Which containers belong to an environment; up, partly, down; one wake-up at a time, in order                                                 | `DockerEngine`                                                                                                                  | `docker` CLI, Docker Desktop                                                                                                 |
+| **Sweeper**    | Git worktrees whose work is done                 | When a worktree can go: merged, or its pull request done, and no changes, helper or lock                                                     | `WorktreeGit`                                                                                                                   | `git`, `gh` and `du` CLIs                                                                                                    |
 | **Library**    | Claude Code's memory notes                       | Titles from the index, kinds from the frontmatter                                                                                            | `BookSource`                                                                                                                    | `~/.claude/projects/*/memory`                                                                                                |
 | **Village**    | One view for the page                            | `placeOf`, where a pull request lives; otherwise a read model that combines Work, Review and Projects into houses, buildings and animals     | uses the other contexts' application layer                                                                                      |                                                                                                                              |
 
@@ -211,6 +212,10 @@ The Acceptance context reads the acceptance host with one read-only ssh command 
 
 The Generator context ([ADR 0017](adr/0017-the-generator-restarts-docker-environments.md)) knows the docker environments from `DOCKER_ENVS`: folders with a compose file, in order. `Generator.status()` asks `docker ps -a` which containers belong to each folder (by the compose working-directory label) and how many run. `Generator.wake()` restarts them in the background, one at a time (`docker compose stop`, then `up -d`, which also creates missing containers), and starts Docker Desktop first when docker does not answer. The first folder goes first, as it may hold a proxy the others need. The page reads `GET /api/generator` on its own, every twenty seconds and every two during a wake-up, like the helpers; the generator is not part of the village read model.
 
+### The sweeper
+
+The Sweeper context ([ADR 0060](adr/0060-a-sweeper-clears-worktrees-whose-work-is-done.md)) finds the git worktrees whose work is done in the repositories of `TERMINAL_CWD`, `DOCKER_ENVS` and `projects.json`: merged into the main branch on origin, or with a merged or closed pull request, and without changes, a helper or a lock. `Sweeper.status()` starts a new look when the last is older than fifteen minutes and measures sizes after the list. `Sweeper.sweep()` removes the ticked worktrees in the background, checking each again and running `git worktree remove` without force, then `prune`; branches stay. The page reads `GET /api/sweeper` every minute, every two seconds while he sweeps; the sweeper stands on the square from five worktrees or 2 GB.
+
 ### Private projects
 
 A helper belongs to a private project when it runs in the project's folder (or a worktree inside it), or when you chose the project under "Belongs to". A project wins over an issue key, so a helper is in one place only. The Helpers context only sees projects through its `ProjectDirectory` port ("which project is this folder", "where does this project live"), which `bootstrap/project-directory.ts` fills from the Projects context. Tasks for a project go through the same task router, matched on the project instead of the key, and a new helper starts in the project's folder. The pull requests of a project's repository live next to its building. `projects.json` is read on every use, so a change shows without a restart.
@@ -260,6 +265,10 @@ src/
     domain/               DockerEnvironment, Container, status per environment
     application/          Generator (status and wake-up), DockerEngine (port)
     infrastructure/       DockerCliEngine
+  sweeper/
+    domain/               WorktreeEntry, the porcelain parser, sweepReason
+    application/          Sweeper (status, look, sweep), WorktreeGit (port)
+    infrastructure/       GitCliWorktrees (git, gh, du)
   projects/
     domain/               Project, Building, which folder belongs to which project
     application/          ListProjects, ProjectSource (port)

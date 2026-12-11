@@ -178,6 +178,13 @@ export interface GeneratorHouse {
     hy: number;
 }
 
+/** The sweeper on the square, by a heap of worktrees that can go (ADR 0060). `hx, hy` is the top of his hat. */
+export interface SweeperSpot {
+    kind: 'sweeper';
+    hx: number;
+    hy: number;
+}
+
 /** The laboratory below the museum: start a helper that tests an issue (ADR 0047). */
 export interface Lab {
     kind: 'lab';
@@ -252,6 +259,7 @@ export interface Layout {
     museum: Museum | null;
     barn: Barn | null;
     generator: GeneratorHouse | null;
+    sweeper: SweeperSpot | null;
     lab: Lab | null;
     /**
      * This season's decorations that fit around the square, oldest nearest; `hiddenDecorations` did not fit.
@@ -528,6 +536,8 @@ export function layoutWorld(world: World): Layout {
             const at = generatorSpot();
             return at ? { kind: 'generator' as const, hx: at.x, hy: at.y } : null;
         })(),
+        // Right of the mayor's house, above the bench: the free part of the square.
+        sweeper: SQUARE ? { kind: 'sweeper' as const, hx: SQUARE.vx * T + 196, hy: SQUARE.vy * T + 28 } : null,
         lab: (() => {
             const at = labSpot();
             return at ? { kind: 'lab' as const, hx: at.x, hy: at.y } : null;
