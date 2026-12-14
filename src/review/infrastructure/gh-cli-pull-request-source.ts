@@ -265,12 +265,35 @@ function checkOutcome(check: { conclusion?: string; state?: string }): CheckOutc
     return 'pending';
 }
 
+/**
+ * Whether everyone who asked for changes was asked to review again (ADR 0068). GitHub keeps saying "changes
+ * requested" until they review once more, but the work is back with them. Someone asked again drops out of
+ * the latest reviews, so: nobody left whose latest review asks for changes, and someone asked to review.
+ */
+export function changesAnswered(pr: GhPullRequest): boolean {
+    const asked = new Set((pr.reviewRequests ?? []).flatMap(r => (r.__typename !== 'Team' && r.login ? [r.login] : [])));
+    const stillBlocking = (pr.latestReviews ?? []).some(
+        r =>
+            r.state === 'CHANGES_REQUESTED' &&
+            !!r.author?.login &&
+            r.author.login !== pr.author?.login &&
+            r.authorAssociation !== 'NONE' &&
+            !asked.has(r.author.login),
+    );
+    return asked.size > 0 && !stillBlocking;
+}
+
 /** What gh says about a pull request, in the words of the health policy. */
 export function signalsOf(pr: GhPullRequest): ReviewSignals {
     return {
         checks: (pr.statusCheckRollup ?? []).map(checkOutcome),
         conflicting: pr.mergeable === 'CONFLICTING',
-        decision: pr.reviewDecision === 'APPROVED' ? 'approved' : pr.reviewDecision === 'CHANGES_REQUESTED' ? 'changesRequested' : null,
+        decision:
+            pr.reviewDecision === 'APPROVED'
+                ? 'approved'
+                : pr.reviewDecision === 'CHANGES_REQUESTED' && !changesAnswered(pr)
+                  ? 'changesRequested'
+                  : null,
     };
 }
 

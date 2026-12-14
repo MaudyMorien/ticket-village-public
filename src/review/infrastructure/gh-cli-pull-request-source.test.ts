@@ -45,6 +45,25 @@ describe('signalsOf', () => {
             },
         );
     });
+    it('waits for the review again once everyone who asked for changes is asked again', () => {
+        const review = (login: string, state: string) => ({ author: { login }, state, authorAssociation: 'MEMBER' });
+        const asked = (login: string) => ({ __typename: 'User', login });
+        const changes: GhPullRequest = {
+            ...mine,
+            author: { login: 'me', name: '' },
+            reviewDecision: 'CHANGES_REQUESTED',
+            latestReviews: [review('sam', 'CHANGES_REQUESTED'), review('alex', 'CHANGES_REQUESTED'), review('dana', 'APPROVED')],
+            reviewRequests: [asked('sam')],
+        };
+        assert.equal(signalsOf(changes).decision, 'changesRequested', 'alex was not asked again');
+        assert.equal(signalsOf({ ...changes, reviewRequests: [asked('sam'), asked('alex')] }).decision, null);
+        assert.equal(signalsOf({ ...changes, latestReviews: [], reviewRequests: [] }).decision, 'changesRequested');
+        // GitHub drops the review of someone asked again from the latest reviews.
+        assert.equal(
+            signalsOf({ ...changes, latestReviews: [review('dana', 'APPROVED')], reviewRequests: [asked('alex')] }).decision,
+            null,
+        );
+    });
 });
 
 describe('toPullRequest', () => {
