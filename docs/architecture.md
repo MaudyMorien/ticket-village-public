@@ -182,6 +182,10 @@ The GitHub source reads every repository's pull requests in one GraphQL call: fo
 
 A house grows weeds by the workdays since its issue last changed in Jira, never in Staging or Done (`work/domain/overgrowth.ts`). With `JIRA_STAKEHOLDER_FIELD` set the village knows who tests an issue; whether you asked them is your own mark, kept in `state/testers-asked.json` by `AskTester` and dropped when the issue leaves Testing; three workdays after an ask or a poke the village suggests a poke (`timeToPoke`). The village does not write it to Jira ([ADR 0036](adr/0036-weeds-and-asking-the-tester.md)). In the same way a pull request waiting for review gets a food bowl that empties by the workdays since it last changed on GitHub (`review/domain/hunger.ts`, [ADR 0039](adr/0039-an-emptying-food-bowl-for-pull-requests-waiting-for-review.md)); counting workdays lives in `shared-kernel/workdays.ts`.
 
+### Bundles
+
+Issues that belong together without an epic can be put in a bundle of your own: `BundleIssues` keeps names with issue keys in `state/bundles.json`, behind `GET` and `POST /api/bundles`; Jira does not see them. The page shows one bundle at a time: pennants on its houses, faded labels elsewhere and a card over the map with each issue's status (`client/bundles.ts`, `client/bundle-bar.ts`, [ADR 0064](adr/0064-bundles-put-issues-together-in-the-village.md)).
+
 ### The mailbox
 
 Jira does not know which comments you read, so the village decides what a letter is: a comment by someone else after your own last comment on the issue, of the last two weeks (`village/application/mail.ts`). On a colleague's house only letters that mention you count. The comments come with the sprint search (one request), as plain text with the people they mention (`JiraWorkItemSource` reads the Atlassian Document Format). Which letters you opened is remembered per browser; opening the house puts the flag down.

@@ -34,6 +34,9 @@ import { router } from '../interfaces/http/router.js';
 import { staticFiles } from '../interfaces/http/static-files.js';
 import { terminalRoutes } from '../interfaces/http/terminal-routes.js';
 import { villageRoutes } from '../interfaces/http/village-routes.js';
+import { bundleRoutes } from '../interfaces/http/bundle-routes.js';
+import { BundleIssues } from '../work/application/bundle-issues.js';
+import { FileBundleStore } from '../work/infrastructure/file-bundle-store.js';
 import { CheckEnvironments } from '../acceptance/application/check-environments.js';
 import { CheckVpn } from '../acceptance/application/check-vpn.js';
 import { ReadAcceptance } from '../acceptance/application/read-acceptance.js';
@@ -232,6 +235,7 @@ export function compose(cfg: Config) {
         helperRoutes(helpers, guard),
         generatorRoutes(generator, guard),
         sweeperRoutes(sweeper, guard),
+        bundleRoutes(new BundleIssues(new FileBundleStore(STATE_DIR)), guard),
         hostingRoutes(powerServer, guard, line => console.log(`${new Date().toISOString()} ${line}`)),
         terminalRoutes(helpers, runtime, guard),
         staticFiles({ publicDir: join(ROOT, 'public'), clientDir: join(ROOT, 'dist', 'client') }),

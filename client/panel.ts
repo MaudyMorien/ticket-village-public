@@ -1,6 +1,7 @@
 // HTML for the details modal. All text from Jira, GitHub and sessions goes through esc().
 import type {
     BookInfo,
+    Bundle,
     SessionState,
     BookResponse,
     DockerEnvironmentStatus,
@@ -238,6 +239,8 @@ export interface IssueContext extends PanelContext {
     liveTerminals?: TerminalInfo[];
     /** Helpers for this house waiting in line to start. */
     queued?: QueuedHelperInfo[];
+    /** Your bundles of issues (ADR 0064). */
+    bundles?: Bundle[];
 }
 
 /** A time of day as HH:MM. */
@@ -315,6 +318,7 @@ export function issuePanel(it: House, ctx: IssueContext): string {
             ${queueBox(queued)}
             ${mailBox(it, ctx.site, ctx.freshMail ?? [])}
             ${ctx.prs.map(pr => prCard(pr, ctx)).join('')}
+            ${bundleBox(it.key, ctx.bundles ?? [])}
             ${free && last ? lastHelperBox(last) : ''}
             <div class="actions">
                 ${ctx.terminals.length && !ctx.helpers.length ? button('open-term', 'Open terminal', true, ` data-id="${esc(ctx.terminals[0].id)}"`) : ''}
@@ -344,6 +348,24 @@ export function issuePanel(it: House, ctx: IssueContext): string {
                     : ''
             }
         </div>`;
+}
+
+/** Your bundles, ticked when the issue is in them, and a field to start a new one (ADR 0064). */
+function bundleBox(key: string, bundles: Bundle[]): string {
+    return `<div class="box">
+        <p class="section-title">Bundles</p>
+        ${
+            bundles.length
+                ? `<div class="bundle-picks">${bundles
+                      .map(
+                          b =>
+                              `<label class="check"><input type="checkbox" data-bundle="${esc(b.name)}"${b.keys.includes(key) ? ' checked' : ''}> ${esc(b.name)} <span class="muted">${b.keys.length}</span></label>`,
+                      )
+                      .join('')}</div>`
+                : '<p class="hint">Put issues that belong together in a bundle, such as the ones to test at once. Only here, never in Jira.</p>'
+        }
+        <div class="actions"><input class="prompt bundle-name" id="bundleName" maxlength="40" placeholder="New bundle" aria-label="Name of a new bundle">${button('bundle-new', 'Put in')}</div>
+    </div>`;
 }
 
 /** The button to the next stage, or why it is not there yet (ADR 0046). */

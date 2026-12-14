@@ -36,6 +36,7 @@
                             Terminals
                         </button>
                         <button class="btn" id="refresh" type="button">Refresh</button>
+                        <select class="btn" id="bundlePick" aria-label="Bundle shown on the map"></select>
                         <button class="btn" id="dayNight" type="button">Time: follows theme</button>
                         <button class="btn" id="sound" type="button" aria-pressed="true">Sound: on</button>
                         <button class="btn" id="music" type="button" aria-pressed="false">Music: off</button>
@@ -51,6 +52,7 @@
 
             <main class="layout">
                 <section class="mapcard">
+                    <section class="bundle-bar" id="bundleBar" hidden aria-label="The bundle shown on the map"></section>
                     <div class="viewport" id="viewport">
                         <div class="world" id="world">
                             <canvas id="cv" aria-label="Village map with a house per issue"></canvas>

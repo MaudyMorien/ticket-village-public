@@ -17,6 +17,9 @@ import { router } from './router.js';
 import { staticFiles } from './static-files.js';
 import { terminalRoutes, type TerminalUseCases } from './terminal-routes.js';
 import { villageRoutes } from './village-routes.js';
+import { bundleRoutes } from './bundle-routes.js';
+import { BundleIssues } from '../../work/application/bundle-issues.js';
+import type { Bundles } from '../../work/domain/bundle.js';
 
 const ORIGIN = 'http://village.test';
 const book = {
@@ -147,6 +150,13 @@ before(async () => {
             guard,
             line => logged.push(line),
         ),
+        bundleRoutes(
+            new BundleIssues({
+                all: () => bundleStore,
+                save: bundles => void (bundleStore = bundles),
+            }),
+            guard,
+        ),
         staticFiles({ publicDir: dir, clientDir: join(dir, 'client') }),
     ]);
     server = createServer((req, res) => void handle(req, res));
@@ -166,6 +176,7 @@ const post = (path: string, body: unknown, origin: string | null = ORIGIN, metho
         body: JSON.stringify(body),
     });
 
+let bundleStore: Bundles = {};
 const handedOver: string[] = [];
 const logged: string[] = [];
 
@@ -369,5 +380,17 @@ describe('HTTP interface', () => {
             }).end(),
         );
         assert.notEqual(raw, 200);
+    });
+
+    it('puts issues in a bundle and takes them out, only from the village', async () => {
+        assert.equal((await post('/api/bundles', { name: ' SprayPay ', key: 'cam-1', in: true })).status, 200);
+        const answer = await post('/api/bundles', { name: 'spraypay', key: 'CAM-2', in: true });
+        assert.deepEqual(await answer.json(), { bundles: [{ name: 'SprayPay', keys: ['CAM-1', 'CAM-2'] }] });
+        assert.equal((await post('/api/bundles', { name: '', key: 'CAM-3', in: true })).status, 400);
+        assert.equal((await post('/api/bundles', { name: 'A', key: 'nope', in: true })).status, 400);
+        assert.equal((await post('/api/bundles', { name: 'A', key: 'CAM-3', in: true }, 'http://evil.test')).status, 403);
+        await post('/api/bundles', { name: 'SprayPay', key: 'CAM-1', in: false });
+        const listed = await fetch(`${base}/api/bundles`);
+        assert.deepEqual(await listed.json(), { bundles: [{ name: 'SprayPay', keys: ['CAM-2'] }] });
     });
 });

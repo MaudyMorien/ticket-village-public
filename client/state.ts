@@ -1,6 +1,7 @@
 // The page state: what the server told us, what you selected, and the helpers walking around.
 import type {
     BookResponse,
+    Bundle,
     GeneratorStatus,
     HelperRoom,
     Letter,
@@ -143,6 +144,9 @@ export const st = {
     sweeper: null as SweeperStatus | null,
     /** What you ticked in the sweeper's panel, by the keys of `sweepRows`. */
     sweepTicked: new Set<string>(),
+    /** Your bundles of issues, and the one shown on the map (ADR 0064). */
+    bundles: [] as Bundle[],
+    bundleShown: prefs.get<string | null>('bundle', null),
 };
 
 /** The sweeper comes to the square from this many worktrees that can go, or this many bytes of anything he offers. */
@@ -167,6 +171,27 @@ export async function loadSweeper(): Promise<SweeperStatus['last']> {
     for (const path of st.sweepTicked) if (!offered.has(path)) st.sweepTicked.delete(path);
     return wasSweeping && !st.sweeper.sweeping ? st.sweeper.last : null;
 }
+
+/** Reads your bundles; forgets the shown one when it is gone. */
+export async function loadBundles(): Promise<void> {
+    setBundles((await api.bundles()).bundles);
+}
+
+export function setBundles(bundles: Bundle[]): void {
+    st.bundles = bundles;
+    if (st.bundleShown && !bundles.some(b => b.name === st.bundleShown)) showBundle(null);
+}
+
+export function showBundle(name: string | null): void {
+    st.bundleShown = name;
+    prefs.set('bundle', name);
+}
+
+/** The bundle shown on the map, if any. */
+export const shownBundle = (): Bundle | null => st.bundles.find(b => b.name === st.bundleShown) ?? null;
+
+/** Whether the map marks this issue: it is in the shown bundle. */
+export const bundled = (key: string): boolean => shownBundle()?.keys.includes(key) ?? false;
 
 /** Whether the generator house stands on the map: only with environments in DOCKER_ENVS. */
 export const generatorShown = (): boolean => !!st.lay?.generator && !!st.generator?.environments.length;

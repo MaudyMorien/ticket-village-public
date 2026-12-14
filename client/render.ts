@@ -12,6 +12,7 @@ import { postmanNow, undelivered, updatePostman } from './postman.js';
 import { liveSigns, type LiveSigns } from './live.js';
 import {
     allPrs,
+    bundled,
     generatorShown,
     sweeperShown,
     lampState,
@@ -565,6 +566,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     if (it.overgrown) S.weeds(sctx, it.hx, it.hy, it.overgrown, Number(it.key.split('-').pop()) || 1);
                     if (it.testerAskedAt === null) S.askTesterSign(sctx, it.hx + 9, it.hy + 34, t);
                     if (it.pokeTester) S.dozingTester(sctx, it.hx + 14, it.hy + 36, t);
+                    if (bundled(it.key)) S.pennant(sctx, it.hx + 4, it.hy - 14, reduceMotion ? 0 : t);
                     if (it.owner) S.lamp(sctx, it.hx + 49, it.hy + 10, lay.people[it.owner].color, lampState(it), t, lights);
                     else S.forSale(sctx, it.hx, it.hy);
                     // Your mailbox always stands; someone else's only when a letter there mentions you.

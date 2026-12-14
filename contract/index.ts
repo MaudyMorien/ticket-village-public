@@ -610,3 +610,20 @@ export interface SweepRequest {
     images: string[];
     buildCache: boolean;
 }
+
+/** Issues you put together yourself, such as the ones to test at once (ADR 0064). Only in this village, never in Jira. */
+export interface Bundle {
+    name: string;
+    keys: string[];
+}
+
+export interface BundlesResponse {
+    bundles: Bundle[];
+}
+
+/** Puts an issue in a bundle, or takes it out; a bundle without issues is gone. */
+export interface BundleRequest {
+    name: string;
+    key: string;
+    in: boolean;
+}

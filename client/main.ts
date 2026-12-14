@@ -9,6 +9,7 @@ import { createRenderer } from './render.js';
 import {
     changed,
     loadGenerator,
+    loadBundles,
     loadSweeper,
     loadSessions,
     loadTasks,
@@ -20,6 +21,7 @@ import {
 } from './state.js';
 import { toast } from './toast.js';
 import { createToolbar } from './toolbar.js';
+import { createBundleBar } from './bundle-bar.js';
 import { createViewport, type Viewport } from './viewport.js';
 import { showInTab } from './favicon.js';
 import { sound } from './sound.js';
@@ -54,8 +56,11 @@ const toolbar = createToolbar({
     trouble: (source, error) => void details.trouble(source, error),
 });
 
+const bundleBar = createBundleBar({ open: details.open, focus: obj => viewport.focus(obj) });
+
 onChange(() => {
     details.render();
+    bundleBar.render();
     toolbar.renderStats();
     labels.sync();
     renderer.redraw();
@@ -99,6 +104,9 @@ loadTasks()
     .catch(() => toast('Could not load tasks.json.'));
 void refreshWorld(false);
 void refreshSessions();
+loadBundles()
+    .then(changed)
+    .catch(() => toast('Could not read your bundles.'));
 setInterval(() => {
     if (Date.now() - worldAt >= (document.hidden ? WORLD_EVERY_HIDDEN : WORLD_EVERY) - 1000) void refreshWorld(false);
 }, WORLD_EVERY);

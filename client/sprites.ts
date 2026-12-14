@@ -2444,6 +2444,17 @@ export function forSale(c: Ctx, x: number, y: number): void {
     R(c, x + 50, y + 31, 5, 1, '#8e9886');
 }
 
+/** A pennant on a pole: the house is in the bundle shown on the map (ADR 0064). */
+export function pennant(c: Ctx, x: number, y: number, t: number): void {
+    R(c, x, y, 1, 16, '#5b3f26');
+    R(c, x - 1, y - 1, 3, 1, '#d9b44a');
+    const wave = Math.round(Math.sin(t / 300) * 1);
+    for (let i = 0; i < 9; i++) {
+        const h = Math.max(1, 6 - Math.floor((i * 6) / 9));
+        R(c, x + 1 + i, y + 1 + Math.floor((6 - h) / 2) + (i > 4 ? wave : 0), 1, h, i % 3 === 2 ? '#c9452f' : '#f0c43a');
+    }
+}
+
 export function cobweb(c: Ctx, x: number, y: number): void {
     const col = 'rgba(240,240,245,.9)';
     for (let i = 0; i < 7; i++) {

@@ -26,6 +26,8 @@ import type {
     MoveIssueRequest,
     SweeperStatus,
     SweepRequest,
+    BundleRequest,
+    BundlesResponse,
 } from '../contract/index.js';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -51,6 +53,8 @@ export const api = {
     powerServer: (project: string): Promise<PowerServerResponse> => post(`/api/projects/${encodeURIComponent(project)}/server/power`),
     sweeper: (): Promise<SweeperStatus> => request('/api/sweeper'),
     sweep: (order: SweepRequest): Promise<SweeperStatus> => post('/api/sweeper/sweep', order),
+    bundles: (): Promise<BundlesResponse> => request('/api/bundles'),
+    bundle: (change: BundleRequest): Promise<BundlesResponse> => post('/api/bundles', change),
     wake: (name: string | null = null): Promise<GeneratorStatus> => post('/api/generator/wake', { name } satisfies WakeRequest),
     sendTask: (task: SendTaskRequest): Promise<SendTaskResponse> => post('/api/tasks/send', task),
     createIssue: (issue: NewIssueRequest): Promise<NewIssueResponse> => post('/api/issues', issue),

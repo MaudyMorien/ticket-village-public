@@ -5,7 +5,7 @@ import { BARN_SCALE, epicSlots, H, ISLAND, LIGHTHOUSE, PENS, plotPos, SQUARE, T,
 import { esc, gigabytes, MOODS, prMoodLabel, STAGES } from './panel.js';
 import { appColor, STAGE_COLOR } from './sprites.js';
 import { sweepBytes, sweepRows } from './sweep.js';
-import { generatorShown, mayorBoard, sweeperShown, type Selectable, selected, st } from './state.js';
+import { bundled, generatorShown, mayorBoard, shownBundle, sweeperShown, type Selectable, selected, st } from './state.js';
 
 export interface Labels {
     rebuild(lay: Layout): void;
@@ -195,7 +195,13 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
         },
         sync() {
             const sel = selected();
+            const bundle = shownBundle();
             for (const [obj, el] of labels) {
+                // A shown bundle marks its houses and flats and fades the other ones (ADR 0064).
+                const inBundle =
+                    obj.kind === 'issue' ? bundled(obj.key) : obj.kind === 'flat' ? obj.floors.some(f => bundled(f.key)) : null;
+                el.classList.toggle('bundled', !!bundle && inBundle === true);
+                el.classList.toggle('faded', !!bundle && inBundle === false);
                 el.classList.toggle('sel', obj === sel);
                 if (obj.kind === 'generator') {
                     el.hidden = !generatorShown();

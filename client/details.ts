@@ -46,6 +46,8 @@ import {
     myProjects,
     mayorBoard,
     prefs,
+    setBundles,
+    showBundle,
     type Selectable,
     select,
     selected,
@@ -158,6 +160,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                 prs: lay?.housePrs.filter(p => p.house === sel) ?? [],
                 freshMail: freshMail?.key === sel.key ? freshMail.ids : [],
                 queued: st.queued.filter(q => q.key === sel.key && !q.project),
+                bundles: st.bundles,
             });
         else if (sel.kind === 'project')
             html = projectPanel(sel, {
@@ -726,10 +729,27 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         }
     }
 
+    /** Puts an issue in one of your bundles or takes it out (ADR 0064); a new bundle is shown on the map at once. */
+    async function putInBundle(name: string, key: string, inside: boolean): Promise<void> {
+        const isNew = !st.bundles.some(b => b.name.toLowerCase() === name.toLowerCase());
+        try {
+            setBundles((await api.bundle({ name, key, in: inside })).bundles);
+            if (isNew && inside) showBundle(st.bundles.find(b => b.name.toLowerCase() === name.toLowerCase())?.name ?? null);
+        } catch (err) {
+            toast(`Could not change the bundle: ${(err as Error).message}`);
+        }
+        changed();
+    }
+
     panel.addEventListener('change', e => {
         const target = e.target as HTMLInputElement | HTMLSelectElement;
         if (target.dataset.relink) {
             void relinkHelper(target.dataset.relink, target.value);
+            return;
+        }
+        if (target instanceof HTMLInputElement && target.dataset.bundle !== undefined) {
+            const sel = selected();
+            if (sel?.kind === 'issue') void putInBundle(target.dataset.bundle, sel.key, target.checked);
             return;
         }
         if (target instanceof HTMLInputElement && target.dataset.sweep) {
@@ -811,6 +831,10 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             st.standupError = null;
             render();
             void loadStandup(true).then(changed);
+        } else if (act === 'bundle-new' && sel.kind === 'issue') {
+            const name = byId<HTMLInputElement>('bundleName').value.trim();
+            if (!name) toast('Give the bundle a name first.');
+            else void putInBundle(name, sel.key, true);
         } else if (sel.kind === 'issue') issueAction(b, sel);
         else if (sel.kind === 'project') projectAction(b, sel);
     });
