@@ -217,11 +217,11 @@ describe('GetVillage', () => {
         const world = await village(undefined, inSprint, [], result).getVillage.execute();
         assert.deepEqual(world.sprint, { name: 'Sprint 48', start, end: null });
         assert.deepEqual(
-            world.prs.map(p => [p.num, p.place]),
+            world.prs.map(p => [p.num, p.place, p.mood]),
             [
-                [1, 'house'],
-                [3, 'leaving'],
-                [5, 'shelter'],
+                [1, 'house', 'merged'],
+                [3, 'leaving', 'asleep'],
+                [5, 'shelter', 'chatty'],
             ],
         );
     });

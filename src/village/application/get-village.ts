@@ -308,8 +308,9 @@ export class GetVillage {
     private animal(pr: PullRequest, projects: Project[], now: number, sprintStart: number | null): PullRequestView | null {
         const place = placeOf(pr, sprintStart, now);
         if (!place) return null;
-        // One you reviewed without approving waits for its author: it talks, not hungry for you.
-        const mood: Mood = pr.relation === 'reviewedByMe' ? 'chatty' : MOOD[pr.health];
+        // One you reviewed without approving waits for its author: it talks, not hungry for you. One you
+        // approved leaves with a heart.
+        const mood: Mood = pr.relation === 'reviewedByMe' ? (pr.myReview?.state === 'approved' ? 'asleep' : 'chatty') : MOOD[pr.health];
         const repo = this.settings.repos.find(r => r.repo === pr.repo);
         const project = projects.find(p => p.repo?.toLowerCase() === pr.repo.toLowerCase()) ?? null;
         return {
