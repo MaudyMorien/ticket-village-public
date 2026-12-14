@@ -13,6 +13,7 @@ import { liveSigns, type LiveSigns } from './live.js';
 import {
     allPrs,
     bundled,
+    bundleHouse,
     generatorShown,
     sweeperShown,
     lampState,
@@ -573,6 +574,9 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     const unread = mail.get(it.key) ?? 0;
                     if (it.owner === 'me' || unread) S.mailbox(sctx, it.hx - 1, it.hy + 33, unread > 0, t);
                 });
+            // The foreman of the bundle shown on the map, by its first house (ADR 0066).
+            const bundleAt = st.tasks?.bundle ? bundleHouse(st.bundleShown) : undefined;
+            if (bundleAt && seen(bundleAt.hx, bundleAt.hy)) S.foreman(sctx, bundleAt.hx - 14, bundleAt.hy + 36, reduceMotion ? 0 : t);
             // A moving van in front of a house whose pull request may be merged (ADR 0033).
             for (const it of lay.moving) {
                 if (!seen(it.hx, it.hy)) continue;

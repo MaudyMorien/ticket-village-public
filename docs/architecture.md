@@ -184,7 +184,7 @@ A house grows weeds by the workdays since its issue last changed in Jira, never 
 
 ### Bundles
 
-Issues that belong together without an epic can be put in a bundle of your own: `BundleIssues` keeps names with issue keys in `state/bundles.json`, behind `GET` and `POST /api/bundles`; Jira does not see them. The page shows one bundle at a time: pennants on its houses, faded labels elsewhere and a card over the map with each issue's status (`client/bundles.ts`, `client/bundle-bar.ts`, [ADR 0064](adr/0064-bundles-put-issues-together-in-the-village.md)).
+Issues that belong together without an epic can be put in a bundle of your own: `BundleIssues` keeps names with issue keys in `state/bundles.json`, behind `GET` and `POST /api/bundles`; Jira does not see them. The page shows one bundle at a time: pennants on its houses, faded labels elsewhere and a card over the map with each issue's status (`client/bundles.ts`, `client/bundle-bar.ts`, [ADR 0064](adr/0064-bundles-put-issues-together-in-the-village.md)). A bundle has a foreman: a helper whose first message starts with `[bundle: name]` belongs to the bundle and to none of the issues it names (`findBundle` in `helpers/domain/helper-session.ts`), and the task router sends the bundle's tasks to him only ([ADR 0066](adr/0066-a-bundle-has-a-foreman.md)).
 
 ### The mailbox
 

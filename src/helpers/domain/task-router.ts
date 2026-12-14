@@ -1,13 +1,15 @@
 import type { IssueKey } from '../../shared-kernel/issue-key.js';
 import type { ProjectId } from '../../shared-kernel/project-id.js';
 import { type PullRequestRef, samePullRequest } from '../../shared-kernel/pull-request-ref.js';
-import type { HelperSession } from './helper-session.js';
+import { type HelperSession, sameBundle } from './helper-session.js';
 
 /** Where a helper works: a private project, or else a work item; and the pull request it is about. */
 export interface Home {
     key: IssueKey | null;
     project: ProjectId | null;
     pr?: PullRequestRef | null;
+    /** The bundle it is the foreman of (ADR 0066). */
+    bundle?: string | null;
 }
 
 /** A helper running in one of the village's terminals. */
@@ -21,6 +23,8 @@ export interface VillageTerminal extends Home {
  * otherwise a project wins over a key, so a helper is at one place only.
  */
 export function worksAt(home: Home, place: Home): boolean {
+    // A bundle's foreman works for the bundle only (ADR 0066).
+    if (home.bundle || place.bundle) return sameBundle(home.bundle, place.bundle);
     if (samePullRequest(home.pr, place.pr)) return true;
     if (home.project) return place.project === home.project;
     return !!home.key && !place.project && place.key === home.key;
@@ -48,8 +52,8 @@ export interface RoutingSituation {
  * message, you linked it by hand, or it works in a private project's folder. A key that only comes from the branch
  * is a guess: in a shared checkout every session there gets the branch's issue, whatever it works on.
  */
-export const surelyLinked = (session: Pick<HelperSession, 'keySource' | 'project' | 'pr'>): boolean =>
-    !!session.project || !!session.pr || session.keySource === 'prompt' || session.keySource === 'manual';
+export const surelyLinked = (session: Pick<HelperSession, 'keySource' | 'project' | 'pr' | 'bundle'>): boolean =>
+    !!session.project || !!session.pr || !!session.bundle || session.keySource === 'prompt' || session.keySource === 'manual';
 
 /**
  * A task goes to the helper that already knows the work item or project, in this order:
@@ -61,7 +65,7 @@ export const surelyLinked = (session: Pick<HelperSession, 'keySource' | 'project
  * issue's branch are tried, in the same order.
  */
 export function routeTask({ home, forceNew, terminals, running, history }: RoutingSituation): Route {
-    if ((!home.key && !home.project && !home.pr) || forceNew) {
+    if ((!home.key && !home.project && !home.pr && !home.bundle) || forceNew) {
         return { kind: 'start' };
     }
     const live = terminals.filter(terminal => terminal.alive);

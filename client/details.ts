@@ -82,6 +82,12 @@ export interface Details {
     render(): void;
     /** A source the village cannot read: shows what it said, and offers a helper to find out why (ADR 0059). */
     trouble(source: string, error: string): Promise<void>;
+    /** Asks the foreman of a bundle, or starts him (ADR 0066). */
+    bundleForeman(name: string, keys: string[], button: HTMLButtonElement): void;
+    /** Continues an ended helper in a village terminal. */
+    continueHelper(id: string, at: string, button: HTMLButtonElement): void;
+    /** Shows a helper's terminal. */
+    showTerminal(id: string): void;
 }
 
 /** Fills {key}, {url}, ... in a prompt from tasks.json. */
@@ -113,6 +119,8 @@ interface TaskRequest {
     pr?: { repo: string; num: number };
     /** What a new helper is for, such as testing from the laboratory. */
     purpose?: HelperPurpose | null;
+    /** The bundle the helper is the foreman of (ADR 0066). */
+    bundle?: string;
 }
 
 /** What the details need from the page: a wake-up wants the generator read more often. */
@@ -368,10 +376,30 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     }
 
     /** The server routes a task to the helper that already knows the work item (see the task router). */
-    async function routeTask({ key, project, prompt, title, label, forceNew = false, pr, purpose = null }: TaskRequest): Promise<void> {
-        const request: SendTaskRequest = { key, project: project?.id ?? null, pr, title, prompt, forceNew, worktree: st.worktree, purpose };
+    async function routeTask({
+        key,
+        project,
+        prompt,
+        title,
+        label,
+        forceNew = false,
+        pr,
+        purpose = null,
+        bundle,
+    }: TaskRequest): Promise<void> {
+        const request: SendTaskRequest = {
+            key,
+            project: project?.id ?? null,
+            pr,
+            title,
+            prompt,
+            forceNew,
+            worktree: st.worktree,
+            purpose,
+            bundle: bundle ?? null,
+        };
         const result = await api.sendTask(request);
-        const at = project?.name ?? key;
+        const at = project?.name ?? (bundle ? `bundle ${bundle}` : key);
         if (result.outcome === 'app') {
             const where =
                 result.focused || !result.error ? 'runs in the Claude app' : `runs in the Claude app, which did not open (${result.error})`;
@@ -864,6 +892,28 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     });
 
     return {
+        bundleForeman(name, keys, button) {
+            const task = st.tasks?.bundle;
+            if (!task) return;
+            sendTask(button, {
+                key: null,
+                bundle: name,
+                prompt: fill(task.prompt, { title: name, keys: keys.join(', ') }),
+                label: task.label.toLowerCase(),
+            });
+        },
+        continueHelper(id, at, button) {
+            button.disabled = true;
+            dock.resume(null, id)
+                .then(result => resumed(result, at))
+                .catch((err: Error) => {
+                    button.disabled = false;
+                    toast(`Could not continue the helper: ${err.message}`);
+                });
+        },
+        showTerminal(id) {
+            dock.show(id);
+        },
         async trouble(source, error) {
             const task = st.tasks?.trouble;
             if (!task) {

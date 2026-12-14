@@ -1,5 +1,5 @@
 // The bundle picker in the bar and the card over the map with the shown bundle's issues (ADR 0064).
-import { bundleRows, bundleSummary } from './bundles.js';
+import { bundleForeman, bundleRows, bundleSummary } from './bundles.js';
 import { byId } from './dom.js';
 import { esc } from './panel.js';
 import { STAGE_COLOR } from './sprites.js';
@@ -9,7 +9,16 @@ export interface BundleBar {
     render(): void;
 }
 
-export function createBundleBar(deps: { open(obj: Selectable): void; focus(obj: Selectable): void }): BundleBar {
+export interface BundleBarDeps {
+    open(obj: Selectable): void;
+    focus(obj: Selectable): void;
+    /** Asks the bundle's foreman, or starts him (ADR 0066). */
+    foreman(name: string, keys: string[], button: HTMLButtonElement): void;
+    continueHelper(id: string, at: string, button: HTMLButtonElement): void;
+    showTerminal(id: string): void;
+}
+
+export function createBundleBar(deps: BundleBarDeps): BundleBar {
     const pick = byId<HTMLSelectElement>('bundlePick');
     const bar = byId('bundleBar');
     pick.addEventListener('change', () => {
@@ -18,11 +27,16 @@ export function createBundleBar(deps: { open(obj: Selectable): void; focus(obj: 
     });
     bar.addEventListener('click', e => {
         const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-bundle-key]');
+        const bundle = shownBundle();
         if (b?.dataset.act === 'bundle-close') {
             showBundle(null);
             changed();
             return;
         }
+        if (b?.dataset.act === 'bundle-foreman' && bundle) return deps.foreman(bundle.name, bundle.keys, b);
+        if (b?.dataset.act === 'bundle-resume' && bundle && b.dataset.id)
+            return deps.continueHelper(b.dataset.id, `bundle ${bundle.name}`, b);
+        if (b?.dataset.act === 'bundle-term' && b.dataset.id) return deps.showTerminal(b.dataset.id);
         const key = b?.dataset.bundleKey;
         if (!key) return;
         const house = st.lay?.houses.find(h => h.key === key);
@@ -34,6 +48,23 @@ export function createBundleBar(deps: { open(obj: Selectable): void; focus(obj: 
     });
 
     let shownPicker = '';
+    let shownCard = '';
+
+    /** The bundle's foreman: his session, or a button to start one (ADR 0066). */
+    const foremanLine = (name: string): string => {
+        const task = st.tasks?.bundle;
+        const { working, last } = bundleForeman(name, st.sessions, st.history);
+        const button = (act: string, label: string, primary: boolean, id = ''): string =>
+            `<button class="btn${primary ? ' primary' : ''}" type="button" data-act="${act}" data-bundle-key=""${id ? ` data-id="${esc(id)}"` : ''}>${label}</button>`;
+        const parts: string[] = [];
+        if (working) {
+            parts.push(`<span>The foreman ${working.state === 'waiting' ? '<b>waits for you</b>' : 'is at work'}</span>`);
+            if (working.terminalId) parts.push(button('bundle-term', 'Open terminal', true, working.terminalId));
+            else parts.push('<span class="muted">in the Claude app</span>');
+        } else if (last) parts.push(button('bundle-resume', 'Continue the last session', true, last.id));
+        if (!working && task) parts.push(button('bundle-foreman', esc(task.label), !last));
+        return parts.length ? `<div class="bundle-foreman">${parts.join(' ')}</div>` : '';
+    };
     return {
         render() {
             const names = st.bundles.map(b => b.name);
@@ -54,7 +85,7 @@ export function createBundleBar(deps: { open(obj: Selectable): void; focus(obj: 
             bar.hidden = !bundle;
             if (!bundle) return;
             const rows = bundleRows(bundle, st.world?.issues ?? []);
-            bar.innerHTML = `
+            const html = `
                 <div class="bundle-head"><b>${esc(bundle.name)}</b> <span class="muted">${esc(bundleSummary(rows))}</span>
                     <button class="btn" type="button" data-act="bundle-close" data-bundle-key="" aria-label="Stop showing the bundle">Close</button></div>
                 <div class="bundle-rows">${rows
@@ -65,7 +96,12 @@ export function createBundleBar(deps: { open(obj: Selectable): void; focus(obj: 
                                 <small>${esc(row.issue.title)}</small></button>`
                             : `<span class="bundle-row gone"><b>${esc(row.key)}</b> not in the sprint</span>`,
                     )
-                    .join('')}</div>`;
+                    .join('')}</div>
+                ${foremanLine(bundle.name)}`;
+            if (html !== shownCard) {
+                shownCard = html;
+                bar.innerHTML = html;
+            }
         },
     };
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ProjectId } from '../../shared-kernel/project-id.js';
-import { asksSomething, ended, type HelperSession, linkIssue, nextSession } from './helper-session.js';
+import { asksSomething, bundleMark, ended, findBundle, type HelperSession, linkIssue, nextSession } from './helper-session.js';
 
 const base = {
     event: 'SessionStart',
@@ -154,5 +154,21 @@ describe('asksSomething', () => {
         assert.equal(asksSomething('Wat ging er mis? Niets.\n\nHerlaad de pagina.'), false);
         assert.equal(asksSomething('Welke wil je:\n\n- A\n- B?'), true);
         assert.equal(asksSomething(''), false);
+    });
+});
+
+describe('nextSession and bundles', () => {
+    it("is a bundle's foreman by the mark in its first message, and belongs to none of the issues it names", () => {
+        const prompt = `${bundleMark('SprayPay')} Read CAM-9670 and CAM-9676.`;
+        assert.equal(findBundle(prompt), 'SprayPay');
+        assert.equal(findBundle('Pak CAM-1 op'), null);
+        const first = nextSession('s1', {}, { ...base, event: 'UserPromptSubmit', prompt, branch: 'feature/CAM-1' });
+        assert.deepEqual([first.bundle, first.key], ['SprayPay', null]);
+        const later = nextSession('s1', first, { ...base, event: 'Stop', branch: 'feature/CAM-1' });
+        assert.deepEqual([later.bundle, later.key], ['SprayPay', null]);
+    });
+    it('leaves its bundle when you link it by hand', () => {
+        const linked = { firstPrompt: `${bundleMark('SprayPay')} Go`, key: null, keySource: 'manual' as const, project: null };
+        assert.equal(nextSession('s1', linked, { ...base, event: 'Stop' }).bundle, null);
     });
 });

@@ -126,4 +126,24 @@ describe('routeTask', () => {
         const onBranch = session({ id: 'branch-helper', keySource: 'branch', state: 'waiting' });
         assert.deepEqual(routeTask({ ...nobody, running: [onBranch] }), { kind: 'app', sessionId: 'branch-helper' });
     });
+    it("sends a bundle's task to its foreman only, and starts one when there is none", () => {
+        const foreman = session({ id: 's1', terminalId: 't1', key: null, keySource: null, bundle: 'SprayPay' });
+        const situation = {
+            ...nobody,
+            home: { key: null, project: null, bundle: 'spraypay' },
+            terminals: [
+                { id: 't0', key: KEY, project: null, alive: true },
+                { id: 't1', key: null, project: null, alive: true },
+            ],
+            running: [session({ id: 's0', terminalId: 't0' }), foreman],
+        };
+        assert.deepEqual(routeTask(situation), { kind: 'type', terminalId: 't1' });
+        assert.deepEqual(routeTask({ ...situation, running: [session({ id: 's0', terminalId: 't0' })] }), { kind: 'start' });
+        assert.deepEqual(
+            routeTask({ ...nobody, running: [session({ id: 's1', terminalId: null, key: KEY, bundle: 'SprayPay', state: 'working' })] }),
+            {
+                kind: 'start',
+            },
+        );
+    });
 });

@@ -3,7 +3,7 @@ import type { IssueKey } from '../../shared-kernel/issue-key.js';
 import type { ProjectId } from '../../shared-kernel/project-id.js';
 import type { PullRequestRef } from '../../shared-kernel/pull-request-ref.js';
 import { type HelperMemory, memoryOf } from '../domain/backpack.js';
-import type { HelperSession } from '../domain/helper-session.js';
+import { bundleMark, findBundle, type HelperSession } from '../domain/helper-session.js';
 import type { TaskCatalog } from '../domain/task.js';
 import { type Home, routeTask } from '../domain/task-router.js';
 import {
@@ -76,6 +76,8 @@ export interface StartHelperRequest {
     size: TerminalSize;
     /** What the helper is for, such as testing from the laboratory. */
     purpose?: HelperPurpose | null;
+    /** The bundle it is the foreman of (ADR 0066); its prompt carries the mark. */
+    bundle?: string | null;
 }
 
 /**
@@ -95,7 +97,7 @@ export class StartHelper {
         this.clock = clock;
     }
 
-    execute({ key, project, title, prompt, worktree, size, purpose = null }: StartHelperRequest): StartResult {
+    execute({ key, project, title, prompt, worktree, size, purpose = null, bundle = null }: StartHelperRequest): StartResult {
         if (!prompt.trim()) {
             throw new HelperRequestError('invalid', 'Send a prompt for the new helper.');
         }
@@ -103,13 +105,14 @@ export class StartHelper {
         if (project && !place) {
             throw new HelperRequestError('invalid', 'That project is not in projects.json.');
         }
-        const label = place?.name || key || title || 'Helper';
+        const label = place?.name || (bundle ? `Bundle ${bundle}` : null) || key || title || 'Helper';
         return this.starter.start({
-            key: project ? null : key,
+            key: project || bundle ? null : key,
             project,
             title: worktree ? `${label} ⎇` : label,
             cwd: place?.path || this.settings.cwd,
-            prompt,
+            // The mark makes the new helper the bundle's foreman (ADR 0066).
+            prompt: bundle && !findBundle(prompt) ? `${bundleMark(bundle)} ${prompt}` : prompt,
             resume: null,
             worktree: worktree ? `village-${(project || key || 'helper').toLowerCase()}-${this.clock.now().toString(36)}` : null,
             size,
@@ -141,9 +144,13 @@ export class ContinueHelper {
     }
 
     resume(session: HelperSession, prompt: string | null, size: TerminalSize): StartResult {
-        const label = (session.project && this.projects.find(session.project)?.name) || session.key || 'Helper';
+        const label =
+            (session.project && this.projects.find(session.project)?.name) ||
+            (session.bundle ? `Bundle ${session.bundle}` : null) ||
+            session.key ||
+            'Helper';
         return this.starter.start({
-            key: session.project ? null : session.key,
+            key: session.project || session.bundle ? null : session.key,
             project: session.project,
             title: `${label} ↺`,
             cwd: session.cwd || this.settings.cwd,
@@ -194,7 +201,11 @@ export class SendTask {
     async execute(request: SendTaskRequest): Promise<SendTaskOutcome> {
         const terminals = this.runtime.list();
         const route = routeTask({
-            home: request.project ? { key: null, project: request.project } : { key: request.key, project: null, pr: request.pr ?? null },
+            home: request.bundle
+                ? { key: null, project: null, bundle: request.bundle }
+                : request.project
+                  ? { key: null, project: request.project }
+                  : { key: request.key, project: null, pr: request.pr ?? null },
             forceNew: request.forceNew,
             terminals,
             running: this.store.running(),

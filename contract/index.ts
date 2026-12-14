@@ -278,6 +278,8 @@ export interface Session {
     project: string | null;
     /** The pull request it works on, from a link in its first message; the helper stands by that animal. */
     pr?: PullRequestRef | null;
+    /** The bundle it is the foreman of, from `[bundle: name]` in its first message (ADR 0066). */
+    bundle?: string | null;
     /** Set when the village started this session in one of its terminals. */
     terminalId: string | null;
     cwd: string;
@@ -398,6 +400,8 @@ export interface Tasks {
     epic?: PrTask;
     /** A session with the foreman about where an epic's stories stand, to ask about (ADR 0065); {key}, {title}, {keys}. */
     overview?: PrTask;
+    /** A session with the foreman of one of your bundles (ADR 0066); {title} is its name, {keys} its issues. */
+    bundle?: PrTask;
 }
 
 export interface OpenSessionRequest {
@@ -489,6 +493,8 @@ export interface SendTaskRequest {
     worktree?: boolean;
     /** What a new helper is for, such as testing from the laboratory. */
     purpose?: HelperPurpose | null;
+    /** The bundle the helper is the foreman of (ADR 0066): a helper already on it gets the task. */
+    bundle?: string | null;
     cols?: number;
     rows?: number;
 }

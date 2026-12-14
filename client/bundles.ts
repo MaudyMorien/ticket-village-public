@@ -1,6 +1,6 @@
 // Bundles (ADR 0064): the issues you put together, as a list with where each one stands. A plain module, so it
 // can be tested without a page.
-import type { Bundle, Issue, Stage } from '../contract/index.js';
+import type { Bundle, Issue, Session, Stage } from '../contract/index.js';
 
 export interface BundleRow {
     key: string;
@@ -27,4 +27,15 @@ export function bundleSummary(rows: BundleRow[]): string {
         counts.set(where, (counts.get(where) ?? 0) + 1);
     }
     return [...counts].map(([where, n]) => `${n} ${where}`).join(', ');
+}
+
+/** A bundle's foreman (ADR 0066): the helper at work for it, or else the last one that ended. */
+export function bundleForeman(
+    name: string,
+    running: Pick<Session, 'id' | 'bundle' | 'state' | 'terminalId' | 'updatedAt'>[],
+    history: Pick<Session, 'id' | 'bundle'>[],
+): { working: (typeof running)[number] | null; last: (typeof history)[number] | null } {
+    const his = (s: { bundle?: string | null }): boolean => !!s.bundle && s.bundle.toLowerCase() === name.toLowerCase();
+    const working = running.filter(his).sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
+    return { working, last: working ? null : (history.find(his) ?? null) };
 }

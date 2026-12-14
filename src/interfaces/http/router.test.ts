@@ -272,6 +272,7 @@ describe('HTTP interface', () => {
             pr: null,
             worktree: false,
             purpose: null,
+            bundle: null,
             size: { cols: 90, rows: 32 },
         });
         // A test from the laboratory says so; anything else is no purpose.

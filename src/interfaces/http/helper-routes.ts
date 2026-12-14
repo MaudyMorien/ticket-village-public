@@ -1,3 +1,4 @@
+import { bundleName } from '../../work/domain/bundle.js';
 import type {
     LinkSessionRequest,
     OkResponse,
@@ -98,6 +99,7 @@ export const helperRoutes =
                 pr: pullRequestFrom(body.pr),
                 worktree: Boolean(body.worktree),
                 purpose: body.purpose === 'test' ? 'test' : null,
+                bundle: bundleName(body.bundle),
                 size: sizeOf(body),
             });
             sendJson(res, 200, result);

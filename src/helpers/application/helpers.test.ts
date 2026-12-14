@@ -150,6 +150,22 @@ describe('StartHelper', () => {
         });
         assert.equal(runtime.started[0]?.title, '#2668');
     });
+    it("marks a bundle's foreman in his first message and names the tab after the bundle", () => {
+        const runtime = new FakeRuntime();
+        new StartHelper(startNow(runtime), { cwd: '/' }, projects, clock).execute({
+            key: KEY,
+            project: null,
+            title: null,
+            prompt: 'Read CAM-1',
+            worktree: false,
+            size,
+            bundle: 'SprayPay',
+        });
+        assert.deepEqual(
+            [runtime.started[0]?.title, runtime.started[0]?.prompt, runtime.started[0]?.key],
+            ['Bundle SprayPay', '[bundle: SprayPay] Read CAM-1', null],
+        );
+    });
 });
 
 describe('ContinueHelper', () => {

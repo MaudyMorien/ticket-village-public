@@ -1698,3 +1698,15 @@ button.stat:active {
 .lbl.faded {
     opacity: 0.35;
 }
+.bundle-foreman {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+}
+.bundle-foreman .btn {
+    padding: 3px 8px;
+    font-size: 12px;
+}

@@ -56,7 +56,13 @@ const toolbar = createToolbar({
     trouble: (source, error) => void details.trouble(source, error),
 });
 
-const bundleBar = createBundleBar({ open: details.open, focus: obj => viewport.focus(obj) });
+const bundleBar = createBundleBar({
+    open: details.open,
+    focus: obj => viewport.focus(obj),
+    foreman: details.bundleForeman,
+    continueHelper: details.continueHelper,
+    showTerminal: details.showTerminal,
+});
 
 onChange(() => {
     details.render();

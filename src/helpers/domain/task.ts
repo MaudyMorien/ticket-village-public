@@ -31,4 +31,6 @@ export interface TaskCatalog {
     epic?: PullRequestTask;
     /** A session with the foreman about where an epic's stories stand (ADR 0065); may hold {key}, {title} and {keys}. */
     overview?: PullRequestTask;
+    /** A session with the foreman of a bundle (ADR 0066); may hold {title} and {keys}. */
+    bundle?: PullRequestTask;
 }

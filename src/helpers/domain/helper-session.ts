@@ -17,6 +17,8 @@ export interface HelperSession {
     project: ProjectId | null;
     /** The pull request it works on, from a link in its first message: the helper then stands by that animal. */
     pr?: PullRequestRef | null;
+    /** The bundle it is the foreman of, from `[bundle: name]` in its first message (ADR 0066). */
+    bundle?: string | null;
     /** Set when the village started this session in one of its terminals. */
     terminalId: string | null;
     /** Claude Code's process; when it is gone, so is the session, even without an end event. */
@@ -62,6 +64,20 @@ const STATE: Partial<Record<string, HelperState>> = {
 };
 const TEXT = 160;
 
+const BUNDLE = /\[bundle: ([^\]\n]{1,40})\]/;
+
+/** The mark that makes a helper the foreman of a bundle (ADR 0066), put before its first message. */
+export const bundleMark = (name: string): string => `[bundle: ${name}]`;
+
+/** The bundle named in a message with `bundleMark`, or null. */
+export function findBundle(text: string | null | undefined): string | null {
+    return (text ?? '').match(BUNDLE)?.[1]?.trim() || null;
+}
+
+/** Whether two bundle names are the same bundle: names match whatever their case. */
+export const sameBundle = (a: string | null | undefined, b: string | null | undefined): boolean =>
+    !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
 /** Claude Code's reminder after a minute of quiet: it says nothing new, the helper waits only if it already did. */
 const IDLE_REMINDER = /waiting for your input/i;
 
@@ -95,11 +111,16 @@ export function linkIssue(
     prompt: string,
     branch: string,
     pr: PullRequestRef | null = null,
+    bundle: string | null = null,
 ): Pick<HelperSession, 'key' | 'keySource'> {
     const key = previous?.key ?? null;
     const keySource = previous?.keySource ?? null;
     if (keySource === 'manual') {
         return { key, keySource };
+    }
+    // The foreman of a bundle names its issues, but belongs to none of them.
+    if (bundle) {
+        return { key: null, keySource: null };
     }
     const promptKey = findIssueKey(prompt);
     if (promptKey && !previous?.firstPrompt) {
@@ -126,12 +147,16 @@ export function nextSession(id: string, previous: Partial<HelperSession>, happen
     const { event } = happening;
     // From the first message; a session recorded before pull requests were read gets it from there too.
     const pr = previous.pr ?? findPullRequest(previous.firstPrompt || happening.prompt);
+    const marked = findBundle(previous.firstPrompt || happening.prompt);
     const link = linkIssue(
         { key: previous.key ?? null, keySource: previous.keySource ?? null, firstPrompt: previous.firstPrompt ?? '' },
         happening.prompt,
         happening.branch,
         pr,
+        marked,
     );
+    // A link you made by hand takes the helper away from its bundle.
+    const bundle = link.keySource === 'manual' ? null : marked;
     // A project you chose stays; otherwise the folder the session runs in decides.
     const project = link.keySource === 'manual' ? (previous.project ?? null) : happening.project;
     const asksForYou = event === 'Stop' || event === 'Notification';
@@ -142,6 +167,7 @@ export function nextSession(id: string, previous: Partial<HelperSession>, happen
         ...link,
         project,
         pr,
+        bundle,
         terminalId: happening.terminalId ?? previous.terminalId ?? null,
         pid: happening.pid ?? previous.pid ?? null,
         cwd: happening.cwd,

@@ -1,6 +1,6 @@
 # 0065. The foreman keeps a session about the epic
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0066](0066-a-bundle-has-a-foreman.md)
 - **Date:** 2026-12-14
 
 ## Context

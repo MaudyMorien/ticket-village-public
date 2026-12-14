@@ -297,6 +297,16 @@ export function rectOf(obj: Selectable): [number, number, number, number] {
 
 // ---------- helpers ----------
 /** Gives every active session a figure and sends it to the door of its house. */
+/** Where a bundle's foreman stands: by the first of its houses on the map (ADR 0066). */
+export function bundleHouse(name: string | null | undefined): House | undefined {
+    const bundle = name ? st.bundles.find(b => b.name.toLowerCase() === name.toLowerCase()) : undefined;
+    for (const key of bundle?.keys ?? []) {
+        const house = st.lay?.houses.find(h => h.key === key);
+        if (house) return house;
+    }
+    return undefined;
+}
+
 const flatOf = (key: string | null) => (key ? st.lay?.flats.find(f => f.key === key) : undefined);
 
 export function syncHelpers(): void {
@@ -322,6 +332,7 @@ export function syncHelpers(): void {
                   ? st.lay?.projectHouses.find(h => h.id === session.project)
                   : st.lay?.houses.find(h => h.key === session.key)) || null;
         const flat = home ? undefined : flatOf(session.key);
+        const atBundle = home || flat ? undefined : bundleHouse(session.bundle);
         let tx: number;
         let ty: number;
         if (pr && !home) {
@@ -336,6 +347,12 @@ export function syncHelpers(): void {
             const side = n === 1 ? 0 : (n % 2 === 0 ? -1 : 1) * Math.ceil((n - 1) / 2);
             tx = home.hx + 24 + side * 11;
             ty = home.hy + 44;
+        } else if (atBundle) {
+            // A bundle's foreman stands left of its first house, beside the foreman figure (ADR 0066).
+            const id = `bundle:${atBundle.key}`;
+            const n = (perHome[id] = (perHome[id] || 0) + 1);
+            tx = atBundle.hx - 24 - (n - 1) * 10;
+            ty = atBundle.hy + 44;
         } else if (flat) {
             // A helper of an epic stands beside its flat, next to the foreman (ADR 0065).
             const id = `flat:${flat.key}`;
