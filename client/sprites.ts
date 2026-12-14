@@ -3304,6 +3304,48 @@ export function foreman(c: Ctx, x: number, y: number, t: number): void {
     R(c, px + 8.5, py + 6 + tap, 0.5, 1.5, '#5b8bc0');
 }
 
+/** A bundle's site hut (ADR 0067): a white cabin on blocks with blue trim; (x, y) is its left and the ground. */
+export const SITE_W = 40;
+export const SITE_H = 24;
+export function siteHut(c: Ctx, x: number, y: number): void {
+    const top = y - SITE_H;
+    R(c, x + 1, y - 1, SITE_W - 2, 1, 'rgba(0,0,0,.25)');
+    // Blocks under the cabin.
+    R(c, x + 3, y - 4, 5, 4, '#7d776c');
+    R(c, x + SITE_W - 8, y - 4, 5, 4, '#7d776c');
+    // The cabin with its ribs.
+    R(c, x, top + 2, SITE_W, SITE_H - 6, '#ece7da');
+    for (let i = 4; i < SITE_W; i += 6) R(c, x + i, top + 2, 1, SITE_H - 6, '#d3cbb8');
+    R(c, x - 1, top, SITE_W + 2, 2, '#34588c');
+    R(c, x, y - 6, SITE_W, 2, '#34588c');
+    // Two windows and a door.
+    for (const wx of [x + 4, x + 15]) {
+        R(c, wx, top + 6, 8, 6, '#34588c');
+        R(c, wx + 1, top + 7, 6, 4, '#a9d3ef');
+        R(c, wx + 1, top + 7, 2, 1, '#e6f4fd');
+    }
+    R(c, x + 28, top + 5, 8, 13, '#34588c');
+    R(c, x + 29, top + 6, 6, 12, '#4a72a8');
+    R(c, x + 34, top + 12, 1, 1, '#f0c43a');
+    // A step in front of the door.
+    R(c, x + 27, y - 4, 10, 2, '#8e8879');
+}
+
+/** A bundle's site manager (ADR 0067): a white helmet, a blue jacket and a clipboard he ticks off now and then. */
+export function siteManager(c: Ctx, x: number, y: number, t: number): void {
+    person(c, x, y, '#2f5d9e', '#f4f4f0', {});
+    const px = Math.round(x) - 3;
+    const py = Math.round(y);
+    // The helmet's ridge and brim.
+    R(c, px + 3, py - 0.5, 1, 1, '#ffffff');
+    R(c, px, py + 1.5, 7, 0.5, '#c9c9c2');
+    // A clipboard with a sheet, and a pen that ticks.
+    R(c, px + 5.5, py + 5, 3, 4, '#8a5a32');
+    R(c, px + 6, py + 5.5, 2, 3, '#f7f5ee');
+    const tick = Math.sin(t * 1.3) > 0.6 ? 0.5 : 0;
+    R(c, px + 6.5, py + 6.5 + tick, 1, 0.5, '#2f5d9e');
+}
+
 /** The mayor: a dark coat with a red sash, a gold chain of office and a top hat; (x, y) as for a person. */
 export function mayor(c: Ctx, x: number, y: number, t: number): void {
     person(c, x, y, '#2e2a3a', '#1a1822', {});

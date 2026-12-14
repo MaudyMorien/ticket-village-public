@@ -64,10 +64,24 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
                 sign((p.vx + 1) * T, (p.vy - 1) * T + 1, `${esc(p.name)}<small>${esc(p.note)}</small>${extra}`);
             }
             const district = epicSlots()[0];
-            if (district !== undefined && lay.flats.length) {
+            if (district !== undefined && (lay.flats.length || lay.sites.length)) {
                 const at = plotPos(district);
                 const n = lay.flats.length;
-                sign((at.vx + 1) * T, (at.vy - 1) * T + 1, `Epic district<small>${n} epic${n === 1 ? '' : 's'} in the village</small>`);
+                const b = lay.sites.length;
+                const what = [n ? `${n} epic${n === 1 ? '' : 's'}` : '', b ? `${b} bundle${b === 1 ? '' : 's'}` : '']
+                    .filter(Boolean)
+                    .join(', ');
+                sign((at.vx + 1) * T, (at.vy - 1) * T + 1, `Epic district<small>${what} in the village</small>`);
+            }
+            for (const site of lay.sites) {
+                const n = site.keys.length;
+                label(
+                    site,
+                    site.hx + 20,
+                    site.hy + 4,
+                    `${esc(site.name)} <small>${n} issue${n === 1 ? '' : 's'}</small>`,
+                    `Bundle ${site.name}: ${n} issues`,
+                );
             }
             for (const f of lay.flats) {
                 const more = f.hidden ? ` +${f.hidden}` : '';
@@ -199,7 +213,13 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
             for (const [obj, el] of labels) {
                 // A shown bundle marks its houses and flats and fades the other ones (ADR 0064).
                 const inBundle =
-                    obj.kind === 'issue' ? bundled(obj.key) : obj.kind === 'flat' ? obj.floors.some(f => bundled(f.key)) : null;
+                    obj.kind === 'issue'
+                        ? bundled(obj.key)
+                        : obj.kind === 'flat'
+                          ? obj.floors.some(f => bundled(f.key))
+                          : obj.kind === 'site'
+                            ? obj.name === st.bundleShown
+                            : null;
                 el.classList.toggle('bundled', !!bundle && inBundle === true);
                 el.classList.toggle('faded', !!bundle && inBundle === false);
                 el.classList.toggle('sel', obj === sel);

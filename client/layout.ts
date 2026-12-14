@@ -1,7 +1,7 @@
 // Turns the world (issues and PRs) into positions on the map.
 import { type Season, seasonOf, seasonStart } from './clock.js';
 import { type Crystal, crystalsOf, type DecorationLook, growingCrystal, lookOf } from './decorations.js';
-import type { AccBooth, AccIsland, Decoration, Issue, Project, PullRequest, Reviewer, Stage, World } from '../contract/index.js';
+import type { AccBooth, AccIsland, Bundle, Decoration, Issue, Project, PullRequest, Reviewer, Stage, World } from '../contract/index.js';
 import {
     boothPos,
     configureMap,
@@ -67,6 +67,20 @@ export interface Flat {
     /** The left of the flat and the ground it stands on, in map pixels. */
     hx: number;
     hy: number;
+    /** The road below the district, where helpers walk to the flat. */
+    roadY?: number;
+}
+
+/** A bundle's site hut in the epic district, with its site manager in front (ADR 0067). */
+export interface Site {
+    kind: 'site';
+    name: string;
+    keys: string[];
+    /** The left of the hut and the ground it stands on, in map pixels. */
+    hx: number;
+    hy: number;
+    /** The road below the district, where helpers walk to the hut. */
+    roadY: number;
 }
 
 /** Someone with a village: you, a colleague or a pull request author. */
@@ -238,6 +252,8 @@ export interface Layout {
     projectHouses: ProjectHouse[];
     /** The epics with a story in the village, as flats in the epic district. */
     flats: Flat[];
+    /** Your bundles, as site huts after the flats (ADR 0067). */
+    sites: Site[];
     housePrs: Animal[];
     /** Houses with the deploy label whose pull request is not merged yet: a moving van waits at the door (ADR 0033). */
     moving: House[];
@@ -334,7 +350,7 @@ interface Group {
     streets: number;
 }
 
-export function layoutWorld(world: World): Layout {
+export function layoutWorld(world: World, bundles: Bundle[] = []): Layout {
     const people: People = { me: resident('me') };
     for (const issue of world.issues) {
         if (issue.owner && !people[issue.owner]) {
@@ -399,7 +415,8 @@ export function layoutWorld(world: World): Layout {
     // The epics with a story in a house get a flat each in the epic district (ADR 0032).
     const housed = new Set(groups.flatMap(group => group.members.slice(0, group.streets * HOUSES_PER_ROW).map(issue => issue.key)));
     const epics = epicsOf(world.issues, housed);
-    const epicPlots = Math.ceil(epics.length / FLATS_PER_PLOT);
+    // Your bundles get a site hut each after the flats (ADR 0067).
+    const epicPlots = Math.ceil((epics.length + bundles.length) / FLATS_PER_PLOT);
 
     // One row more than the villages need: the hub with the pens and the square, second from the top.
     // Then whole rows for the epic district.
@@ -436,11 +453,20 @@ export function layoutWorld(world: World): Layout {
             roadY: (roadRow(village.row) + 1) * T,
         };
     };
-    const district = epicSlots().map(plotPos);
+    const districtSlots = epicSlots();
+    const lotAt = (n: number) => {
+        const slot = districtSlots[Math.floor(n / FLATS_PER_PLOT)] ?? districtSlots[0];
+        const plot = slot === undefined ? { vx: 0, vy: 0 } : plotPos(slot);
+        return {
+            hx: (plot.vx + 1 + (n % FLATS_PER_PLOT) * FLAT_STEP) * T + 16,
+            hy: flatGroundRow(plot.vy) * T + 4,
+            roadY: slot === undefined ? 0 : (roadRow(plotRowOf(slot)) + 1) * T,
+        };
+    };
     const flats: Flat[] = epics.map((epic, n) => {
-        const plot = district[Math.floor(n / FLATS_PER_PLOT)] ?? district[0] ?? { vx: 0, vy: 0 };
-        return { ...epic, hx: (plot.vx + 1 + (n % FLATS_PER_PLOT) * FLAT_STEP) * T + 16, hy: flatGroundRow(plot.vy) * T + 4 };
+        return { ...epic, ...lotAt(n) };
     });
+    const sites: Site[] = bundles.map((bundle, i) => ({ kind: 'site', name: bundle.name, keys: bundle.keys, ...lotAt(epics.length + i) }));
     const houses: House[] = [];
     const projectHouses: ProjectHouse[] = [];
     villages.forEach(village => {
@@ -520,6 +546,7 @@ export function layoutWorld(world: World): Layout {
         houses,
         projectHouses,
         flats,
+        sites,
         housePrs,
         moving,
         shelter: shownShelter,

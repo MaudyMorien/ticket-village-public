@@ -515,4 +515,21 @@ describe('layoutWorld', () => {
         assert.deepEqual(boothLooks(keys), looks);
         assert.equal(boothLooks([keys[3]!])[0], boothLooks([keys[3]!, keys[0]!])[0]);
     });
+
+    it('gives every bundle a site hut in the epic district, after the flats', () => {
+        const lay = layoutWorld(world([issue('CAM-1')]), [
+            { name: 'SprayPay', keys: ['CAM-1', 'CAM-2'] },
+            { name: 'Gent', keys: ['CAM-3'] },
+        ]);
+        assert.deepEqual(
+            lay.sites.map(site => [site.kind, site.name, site.keys.length]),
+            [
+                ['site', 'SprayPay', 2],
+                ['site', 'Gent', 1],
+            ],
+        );
+        assert.equal(lay.sites[0]!.hy, lay.sites[1]!.hy);
+        assert.ok(lay.sites[1]!.hx > lay.sites[0]!.hx);
+        assert.ok(lay.sites[0]!.roadY > lay.sites[0]!.hy);
+    });
 });

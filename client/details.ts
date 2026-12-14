@@ -22,6 +22,7 @@ import {
     crystalPanel,
     helperPanel,
     issuePanel,
+    sitePanel,
     type LinkChoices,
     lineReason,
     PROJECT_VALUE,
@@ -69,6 +70,8 @@ const TERMINAL_ACTIONS = [
     'draft-issue',
     'foreman',
     'overview',
+    'site-foreman',
+    'site-resume',
     'pr-task',
     'project-task',
     'resume-helper',
@@ -204,6 +207,12 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         } else if (sel.kind === 'sweeper') html = st.sweeper ? sweeperPanel(st.sweeper, st.sweepTicked) : '';
         else if (sel.kind === 'generator') html = st.generator ? generatorPanel(st.generator) : setupPanel(st.world);
         else if (sel.kind === 'barn') html = barnPanel(sel, st.world?.sprint?.name ?? null);
+        else if (sel.kind === 'site')
+            html = sitePanel(sel, st.world?.issues ?? [], new Set(lay?.houses.map(h => h.key) ?? []), {
+                task: st.tasks?.bundle?.label ?? null,
+                running: st.sessions,
+                history: st.history,
+            });
         else if (sel.kind === 'flat')
             html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []), {
                 order: st.tasks?.epic?.label ?? null,
@@ -856,6 +865,10 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             const item = (b.dataset.list === 'others' ? board?.others : board?.mine)?.[Number(b.dataset.i)];
             if (item && act === 'mayor-act') mayorAct(b, item);
             if (item?.target) deps.focus(item.target);
+        } else if (act === 'site-foreman' && sel.kind === 'site') {
+            startBundleForeman(sel.name, sel.keys, b);
+        } else if (act === 'site-resume' && sel.kind === 'site' && b.dataset.id) {
+            continueSession(b.dataset.id, `bundle ${sel.name}`, b);
         } else if (act === 'overview' && sel.kind === 'flat' && st.tasks?.overview) {
             const task = st.tasks.overview;
             const keys = sel.floors.map(floor => floor.key).join(', ');
@@ -891,26 +904,31 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         else if (sel.kind === 'project') projectAction(b, sel);
     });
 
-    return {
-        bundleForeman(name, keys, button) {
-            const task = st.tasks?.bundle;
-            if (!task) return;
-            sendTask(button, {
-                key: null,
-                bundle: name,
-                prompt: fill(task.prompt, { title: name, keys: keys.join(', ') }),
-                label: task.label.toLowerCase(),
+    /** Asks a bundle's site manager, or starts him (ADR 0066). */
+    function startBundleForeman(name: string, keys: string[], button: HTMLButtonElement): void {
+        const task = st.tasks?.bundle;
+        if (!task) return;
+        sendTask(button, {
+            key: null,
+            bundle: name,
+            prompt: fill(task.prompt, { title: name, keys: keys.join(', ') }),
+            label: task.label.toLowerCase(),
+        });
+    }
+
+    function continueSession(id: string, at: string, button: HTMLButtonElement): void {
+        button.disabled = true;
+        dock.resume(null, id)
+            .then(result => resumed(result, at))
+            .catch((err: Error) => {
+                button.disabled = false;
+                toast(`Could not continue the helper: ${err.message}`);
             });
-        },
-        continueHelper(id, at, button) {
-            button.disabled = true;
-            dock.resume(null, id)
-                .then(result => resumed(result, at))
-                .catch((err: Error) => {
-                    button.disabled = false;
-                    toast(`Could not continue the helper: ${err.message}`);
-                });
-        },
+    }
+
+    return {
+        bundleForeman: startBundleForeman,
+        continueHelper: continueSession,
         showTerminal(id) {
             dock.show(id);
         },

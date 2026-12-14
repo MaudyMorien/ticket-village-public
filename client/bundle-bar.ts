@@ -58,7 +58,7 @@ export function createBundleBar(deps: BundleBarDeps): BundleBar {
             `<button class="btn${primary ? ' primary' : ''}" type="button" data-act="${act}" data-bundle-key=""${id ? ` data-id="${esc(id)}"` : ''}>${label}</button>`;
         const parts: string[] = [];
         if (working) {
-            parts.push(`<span>The foreman ${working.state === 'waiting' ? '<b>waits for you</b>' : 'is at work'}</span>`);
+            parts.push(`<span>The site manager ${working.state === 'waiting' ? '<b>waits for you</b>' : 'is at work'}</span>`);
             if (working.terminalId) parts.push(button('bundle-term', 'Open terminal', true, working.terminalId));
             else parts.push('<span class="muted">in the Claude app</span>');
         } else if (last) parts.push(button('bundle-resume', 'Continue the last session', true, last.id));

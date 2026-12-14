@@ -69,7 +69,7 @@
     "prompt": "Be my foreman for epic {key}: {title}, with the stories {keys}. Read the epic and each story in Jira (status, links such as blocks and relates to, and the latest comments) and look up their pull requests. Give me a short overview: per story where it stands, what it waits for and what can be tested together. Then wait for my questions. Do not change code or Jira."
   },
   "bundle": {
-    "label": "Open a session with the foreman",
-    "prompt": "Be the foreman of my bundle {title}: the issues {keys}, which belong together without an epic. Read each issue in Jira (status, links such as blocks and relates to, and the latest comments) and look up their pull requests. Give me a short overview: per issue where it stands, what it waits for, and whether they can be tested together, and if not, what is missing. Then wait for my questions. Do not change code or Jira."
+    "label": "Open a session with the site manager",
+    "prompt": "Be the site manager of my bundle {title}: the issues {keys}, which belong together without an epic. Read each issue in Jira (status, links such as blocks and relates to, and the latest comments) and look up their pull requests. Give me a short overview: per issue where it stands, what it waits for, and whether they can be tested together, and if not, what is missing. Then wait for my questions. Do not change code or Jira."
   }
 }

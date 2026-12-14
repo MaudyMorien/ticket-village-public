@@ -2,6 +2,7 @@
 import type {
     BookInfo,
     Bundle,
+    Issue,
     SessionState,
     BookResponse,
     DockerEnvironmentStatus,
@@ -28,7 +29,8 @@ import type {
     ProjectServer,
     DeployRunInfo,
 } from '../contract/index.js';
-import type { Animal, Barn, Booth, Flat, House, Museum, Ornament, People, ProjectHouse, Resident } from './layout.js';
+import type { Animal, Barn, Booth, Flat, House, Museum, Ornament, People, ProjectHouse, Resident, Site } from './layout.js';
+import { bundleForeman, bundleRows, bundleSummary } from './bundles.js';
 import { type SweepGroup, sweepBytes, sweepRows } from './sweep.js';
 import { movingOut } from './layout.js';
 import { type NextStep, nextStep } from './next-stage.js';
@@ -897,6 +899,45 @@ export function flatPanel(f: Flat, people: People, site: string | null, housed: 
             ${more}
             ${foremanBox(f, foreman)}
             <div class="actions">${link(url, 'Open in Jira')}</div>
+        </div>`;
+}
+
+/** A bundle's site hut (ADR 0067): its issues, and its site manager's session (ADR 0066). */
+export function sitePanel(
+    site: Site,
+    issues: Issue[],
+    housed: Set<string>,
+    ctx: { task: string | null; running: Session[]; history: Session[] },
+): string {
+    const rows = bundleRows({ name: site.name, keys: site.keys }, issues);
+    const { working, last } = bundleForeman(site.name, ctx.running, ctx.history);
+    const list = rows
+        .map(row => {
+            const show = housed.has(row.key) ? ` ${button('show-house', 'Show the house', false, ` data-key="${esc(row.key)}"`)}` : '';
+            return row.issue
+                ? `<li>${pip(STAGE_COLOR[row.issue.status])}<b>${esc(row.key)}</b> ${esc(row.issue.title)}<br><span class="muted">${esc(row.issue.statusName)}${row.issue.ownerName ? ` · ${esc(row.issue.ownerName)}` : ''}</span>${show}${linksLine(row.issue)}</li>`
+                : `<li><b>${esc(row.key)}</b> <span class="muted">not in the sprint</span></li>`;
+        })
+        .join('');
+    const buttons = [
+        working?.terminalId ? button('open-term', 'Open terminal', true, ` data-id="${esc(working.terminalId)}"`) : '',
+        last ? button('site-resume', 'Continue the last session', true, ` data-id="${esc(last.id)}"`) : '',
+        !working && ctx.task ? button('site-foreman', esc(ctx.task), !last) : '',
+    ].join('');
+    const state = working
+        ? `<p>The site manager ${working.state === 'waiting' ? '<b>waits for you</b>' : 'is at work'}${working.terminalId ? '' : ', in the Claude app'}.</p>`
+        : '<p>A session of his own about this bundle: where each issue stands, what it waits for and whether they can be tested together.</p>';
+    return `
+        <div class="p-head"><span>Bundle</span><span class="type t-tower">Site hut</span></div>
+        <div class="p-body">
+            <h2>${esc(site.name)}</h2>
+            <p class="muted">${esc(bundleSummary(rows))}</p>
+            <ul class="list">${list}</ul>
+            <div class="box">
+                <p class="section-title">The site manager</p>
+                ${state}
+                ${buttons ? `<div class="actions">${buttons}</div>` : ''}
+            </div>
         </div>`;
 }
 

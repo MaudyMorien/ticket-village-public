@@ -21,6 +21,7 @@ import {
     type Barn,
     type Booth,
     type Flat,
+    type Site,
     type House,
     type Layout,
     layoutWorld,
@@ -35,7 +36,7 @@ import {
     type Tower,
 } from './layout.js';
 import { BARN_SCALE, crossroads, roadCol, T } from './map.js';
-import { FLAT_W, flatHeight, type LampState } from './sprites.js';
+import { FLAT_W, flatHeight, type LampState, SITE_H, SITE_W } from './sprites.js';
 
 /** A Claude Code session at work, drawn as a figure walking to the house of its work item. */
 export interface Helper {
@@ -69,7 +70,21 @@ export const GOODBYE_MS = 1400;
 
 /** Anything you can click on the map. */
 export type Selectable =
-    Place | Animal | Helper | Tower | MayorHouse | Booth | Ornament | Library | Museum | GeneratorHouse | SweeperSpot | Lab | Flat | Barn;
+    | Place
+    | Animal
+    | Helper
+    | Tower
+    | MayorHouse
+    | Booth
+    | Ornament
+    | Library
+    | Museum
+    | GeneratorHouse
+    | SweeperSpot
+    | Lab
+    | Flat
+    | Site
+    | Barn;
 type SelectionRef =
     | { kind: 'tower' }
     | { kind: 'mayor' }
@@ -83,6 +98,7 @@ type SelectionRef =
     | { kind: 'booth'; key: string }
     | { kind: 'issue'; key: string }
     | { kind: 'flat'; key: string }
+    | { kind: 'site'; name: string }
     | { kind: 'project'; id: string }
     | { kind: 'pr'; repo: string; num: number }
     | { kind: 'helper'; id: string };
@@ -147,6 +163,8 @@ export const st = {
     /** Your bundles of issues, and the one shown on the map (ADR 0064). */
     bundles: [] as Bundle[],
     bundleShown: prefs.get<string | null>('bundle', null),
+    /** The map was laid out again outside a world read: the page fits it and rebuilds the labels. */
+    relaid: false,
 };
 
 /** The sweeper comes to the square from this many worktrees that can go, or this many bytes of anything he offers. */
@@ -179,6 +197,12 @@ export async function loadBundles(): Promise<void> {
 
 export function setBundles(bundles: Bundle[]): void {
     st.bundles = bundles;
+    // Every bundle has a site hut in the epic district (ADR 0067): lay the map out again.
+    if (st.world) {
+        st.lay = layoutWorld(st.world, bundles);
+        st.relaid = true;
+        syncHelpers();
+    }
     if (st.bundleShown && !bundles.some(b => b.name === st.bundleShown)) showBundle(null);
 }
 
@@ -236,6 +260,7 @@ function resolve(ref: SelectionRef | null): Selectable | null {
     if (ref.kind === 'booth') return st.lay.booths.find(b => b.key === ref.key) || null;
     if (ref.kind === 'issue') return st.lay.houses.find(h => h.key === ref.key) || null;
     if (ref.kind === 'flat') return st.lay.flats.find(f => f.key === ref.key) || null;
+    if (ref.kind === 'site') return siteOf(ref.name) || null;
     if (ref.kind === 'project') return st.lay.projectHouses.find(h => h.id === ref.id) || null;
     if (ref.kind === 'pr') return allPrs().find(p => p.repo === ref.repo && p.num === ref.num) || null;
     return st.helpers.get(ref.id) || null;
@@ -257,13 +282,15 @@ export function select(obj: Selectable | null): void {
                   ? { kind: 'decoration', key: obj.key }
                   : obj.kind === 'booth'
                     ? { kind: 'booth', key: obj.key }
-                    : obj.kind === 'issue' || obj.kind === 'flat'
-                      ? { kind: obj.kind, key: obj.key }
-                      : obj.kind === 'project'
-                        ? { kind: 'project', id: obj.id }
-                        : obj.kind === 'pr'
-                          ? { kind: 'pr', repo: obj.repo, num: obj.num }
-                          : { kind: 'helper', id: obj.id };
+                    : obj.kind === 'site'
+                      ? { kind: 'site', name: obj.name }
+                      : obj.kind === 'issue' || obj.kind === 'flat'
+                        ? { kind: obj.kind, key: obj.key }
+                        : obj.kind === 'project'
+                          ? { kind: 'project', id: obj.id }
+                          : obj.kind === 'pr'
+                            ? { kind: 'pr', repo: obj.repo, num: obj.num }
+                            : { kind: 'helper', id: obj.id };
     changed();
 }
 
@@ -282,6 +309,8 @@ export function rectOf(obj: Selectable): [number, number, number, number] {
     if (obj.kind === 'issue' || obj.kind === 'project') return [obj.hx - 3, obj.hy - 1, obj.hx + 64, obj.hy + 50];
     // The flat with its foreman beside the door.
     if (obj.kind === 'flat') return [obj.hx - 3, obj.hy - flatHeight(obj.floors.length), obj.hx + FLAT_W + 12, obj.hy + 2];
+    // The hut with its site manager in front.
+    if (obj.kind === 'site') return [obj.hx - 2, obj.hy - SITE_H - 3, obj.hx + SITE_W + 2, obj.hy + 2];
     if (obj.kind === 'tower') return [obj.hx - 2, obj.hy - 8, obj.hx + 34, obj.hy + 66];
     if (obj.kind === 'mayor') return [obj.hx - 2, obj.hy - 8, obj.hx + 46, obj.hy + 60];
     if (obj.kind === 'library' || obj.kind === 'museum') return [obj.hx, obj.hy + 2, obj.hx + 48, obj.hy + 48];
@@ -297,15 +326,8 @@ export function rectOf(obj: Selectable): [number, number, number, number] {
 
 // ---------- helpers ----------
 /** Gives every active session a figure and sends it to the door of its house. */
-/** Where a bundle's foreman stands: by the first of its houses on the map (ADR 0066). */
-export function bundleHouse(name: string | null | undefined): House | undefined {
-    const bundle = name ? st.bundles.find(b => b.name.toLowerCase() === name.toLowerCase()) : undefined;
-    for (const key of bundle?.keys ?? []) {
-        const house = st.lay?.houses.find(h => h.key === key);
-        if (house) return house;
-    }
-    return undefined;
-}
+const siteOf = (name: string | null | undefined) =>
+    name ? st.lay?.sites.find(site => site.name.toLowerCase() === name.toLowerCase()) : undefined;
 
 const flatOf = (key: string | null) => (key ? st.lay?.flats.find(f => f.key === key) : undefined);
 
@@ -332,7 +354,7 @@ export function syncHelpers(): void {
                   ? st.lay?.projectHouses.find(h => h.id === session.project)
                   : st.lay?.houses.find(h => h.key === session.key)) || null;
         const flat = home ? undefined : flatOf(session.key);
-        const atBundle = home || flat ? undefined : bundleHouse(session.bundle);
+        const site = home || flat ? undefined : siteOf(session.bundle);
         let tx: number;
         let ty: number;
         if (pr && !home) {
@@ -347,18 +369,18 @@ export function syncHelpers(): void {
             const side = n === 1 ? 0 : (n % 2 === 0 ? -1 : 1) * Math.ceil((n - 1) / 2);
             tx = home.hx + 24 + side * 11;
             ty = home.hy + 44;
-        } else if (atBundle) {
-            // A bundle's foreman stands left of its first house, beside the foreman figure (ADR 0066).
-            const id = `bundle:${atBundle.key}`;
-            const n = (perHome[id] = (perHome[id] || 0) + 1);
-            tx = atBundle.hx - 24 - (n - 1) * 10;
-            ty = atBundle.hy + 44;
         } else if (flat) {
             // A helper of an epic stands beside its flat, next to the foreman (ADR 0065).
             const id = `flat:${flat.key}`;
             const n = (perHome[id] = (perHome[id] || 0) + 1);
             tx = flat.hx + FLAT_W + 18 + (n - 1) * 10;
             ty = flat.hy - 2;
+        } else if (site) {
+            // A bundle's foreman helper stands right of its site hut (ADR 0067).
+            const id = `site:${site.name}`;
+            const n = (perHome[id] = (perHome[id] || 0) + 1);
+            tx = site.hx + SITE_W + 8 + (n - 1) * 10;
+            ty = site.hy - 12;
         } else {
             tx = (roadCol(0) - 2) * T - homeless * 14;
             ty = 15 * T;
@@ -378,6 +400,8 @@ export function syncHelpers(): void {
             helper.ty = ty;
             // Down the main road to the village's road, along it to the gate, through the gate onto the
             // village path in front of the house, and up to the front door.
+            // To the epic district: down the main road to the district's road, along it, and up to the flat or hut.
+            const districtRoad = (flat?.roadY ?? site?.roadY) || null;
             helper.path = home
                 ? [
                       [crossroads().x, home.roadY],
@@ -386,7 +410,13 @@ export function syncHelpers(): void {
                       [tx, home.pathY],
                       [tx, ty],
                   ]
-                : [[tx, ty]];
+                : districtRoad
+                  ? [
+                        [crossroads().x, districtRoad],
+                        [tx, districtRoad],
+                        [tx, ty],
+                    ]
+                  : [[tx, ty]];
             if (reduceMotion) {
                 helper.x = tx;
                 helper.y = ty;
@@ -473,7 +503,7 @@ export function markMailRead(house: House): void {
 export async function loadWorld(fresh: boolean): Promise<World> {
     const world = await api.world(fresh);
     st.world = world;
-    st.lay = layoutWorld(world);
+    st.lay = layoutWorld(world, st.bundles);
     syncHelpers();
     return world;
 }

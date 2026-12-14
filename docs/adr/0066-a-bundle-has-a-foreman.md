@@ -1,6 +1,6 @@
 # 0066. A bundle has a foreman
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0067](0067-a-bundle-has-a-site-hut-in-the-epic-district.md)
 - **Date:** 2026-12-14
 
 ## Context

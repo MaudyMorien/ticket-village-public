@@ -13,7 +13,6 @@ import { liveSigns, type LiveSigns } from './live.js';
 import {
     allPrs,
     bundled,
-    bundleHouse,
     generatorShown,
     sweeperShown,
     lampState,
@@ -574,9 +573,6 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     const unread = mail.get(it.key) ?? 0;
                     if (it.owner === 'me' || unread) S.mailbox(sctx, it.hx - 1, it.hy + 33, unread > 0, t);
                 });
-            // The foreman of the bundle shown on the map, by its first house (ADR 0066).
-            const bundleAt = st.tasks?.bundle ? bundleHouse(st.bundleShown) : undefined;
-            if (bundleAt && seen(bundleAt.hx, bundleAt.hy)) S.foreman(sctx, bundleAt.hx - 14, bundleAt.hy + 36, reduceMotion ? 0 : t);
             // A moving van in front of a house whose pull request may be merged (ADR 0033).
             for (const it of lay.moving) {
                 if (!seen(it.hx, it.hy)) continue;
@@ -595,6 +591,13 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 S.flat(sctx, f.hx, f.hy, floors, f.look, t, lights);
                 // The foreman of an epic with work left (ADR 0050).
                 if (f.done < f.total) S.foreman(sctx, f.hx + S.FLAT_W + 6, f.hy - 12, reduceMotion ? 0 : t);
+            }
+            // A site hut per bundle, with its site manager in front (ADR 0067); the shown bundle flies a pennant.
+            for (const site of lay.sites) {
+                if (!seen(site.hx, site.hy - S.SITE_H)) continue;
+                S.siteHut(sctx, site.hx, site.hy);
+                S.siteManager(sctx, site.hx - 6, site.hy - 12, reduceMotion ? 0 : t);
+                if (site.name === st.bundleShown) S.pennant(sctx, site.hx + S.SITE_W - 4, site.hy - S.SITE_H - 15, reduceMotion ? 0 : t);
             }
             sctx.globalAlpha = 1;
             for (const d of lay.decorations) if (seen(d.hx, d.hy)) S.decoration(sctx, d.hx, d.hy, d.look, t, lights);

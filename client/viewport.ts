@@ -98,6 +98,7 @@ export function createViewport(
             st.lay.visitors.find(v => inside([v.hx - 5, v.hy - 18, v.hx + 5, v.hy + 3]))?.pr ||
             st.lay.decorations.find(d => inside(rectOf(d))) ||
             st.lay.flats.find(f => inside(rectOf(f))) ||
+            st.lay.sites.find(site => inside(rectOf(site))) ||
             [...st.lay.shelter, ...st.lay.farm].find(p => inside(rectOf(p))) ||
             [...st.lay.houses, ...st.lay.projectHouses].find(h => x >= h.hx - 2 && x < h.hx + 78 && y >= h.hy && y < h.hy + 50) ||
             null

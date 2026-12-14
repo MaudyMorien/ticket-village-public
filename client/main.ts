@@ -65,6 +65,12 @@ const bundleBar = createBundleBar({
 });
 
 onChange(() => {
+    // Bundles changed the map (ADR 0067): fit it and put the labels on it again.
+    if (st.relaid && st.lay) {
+        st.relaid = false;
+        if (renderer.resize()) viewport.refit();
+        labels.rebuild(st.lay);
+    }
     details.render();
     bundleBar.render();
     toolbar.renderStats();
