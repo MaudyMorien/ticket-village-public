@@ -68,6 +68,7 @@ const TERMINAL_ACTIONS = [
     'lab-start',
     'draft-issue',
     'foreman',
+    'overview',
     'pr-task',
     'project-task',
     'resume-helper',
@@ -196,7 +197,14 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         else if (sel.kind === 'generator') html = st.generator ? generatorPanel(st.generator) : setupPanel(st.world);
         else if (sel.kind === 'barn') html = barnPanel(sel, st.world?.sprint?.name ?? null);
         else if (sel.kind === 'flat')
-            html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []), st.tasks?.epic?.label ?? null);
+            html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []), {
+                order: st.tasks?.epic?.label ?? null,
+                overview: st.tasks?.overview?.label ?? null,
+                helpers: [...st.helpers.values()].filter(h => h.session.key === sel.key && !h.session.project),
+                terminals: dock.forKey(sel.key),
+                liveTerminals: dock.live(),
+                last: st.history.find(h => h.key === sel.key && !h.project) ?? null,
+            });
         else if (sel.kind === 'tower') html = standupPanel(st.standup, st.standupError, st.world?.standupTime ?? null);
         else if (sel.kind === 'mayor') html = boardPanel(mayorBoard(), Boolean(st.tasks?.draft));
         else if (sel.kind === 'lab') html = labPanel(Boolean(st.tasks?.lab), st.worktree, labTests());
@@ -820,6 +828,22 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             const item = (b.dataset.list === 'others' ? board?.others : board?.mine)?.[Number(b.dataset.i)];
             if (item && act === 'mayor-act') mayorAct(b, item);
             if (item?.target) deps.focus(item.target);
+        } else if (act === 'overview' && sel.kind === 'flat' && st.tasks?.overview) {
+            const task = st.tasks.overview;
+            const keys = sel.floors.map(floor => floor.key).join(', ');
+            sendTask(b, {
+                key: sel.key,
+                prompt: fill(task.prompt, { key: sel.key, title: sel.name, keys }),
+                label: task.label.toLowerCase(),
+            });
+        } else if (act === 'resume-helper' && sel.kind === 'flat' && b.dataset.id) {
+            b.disabled = true;
+            dock.resume(sel.key, b.dataset.id)
+                .then(result => resumed(result, sel.key))
+                .catch((err: Error) => {
+                    b.disabled = false;
+                    toast(`Could not continue the helper: ${err.message}`);
+                });
         } else if (act === 'foreman' && sel.kind === 'flat' && st.tasks?.epic) {
             const task = st.tasks.epic;
             sendTask(b, { key: sel.key, prompt: fill(task.prompt, { key: sel.key, title: sel.name }), label: task.label.toLowerCase() });

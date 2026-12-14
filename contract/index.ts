@@ -396,6 +396,8 @@ export interface Tasks {
     trouble?: PrTask;
     /** Asking the foreman of an epic's flat for the order of its stories (ADR 0050); {key}, {title}. */
     epic?: PrTask;
+    /** A session with the foreman about where an epic's stories stand, to ask about (ADR 0065); {key}, {title}, {keys}. */
+    overview?: PrTask;
 }
 
 export interface OpenSessionRequest {

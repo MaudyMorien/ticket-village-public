@@ -834,7 +834,45 @@ export function linksLine(links: { blockedBy?: string[]; blocks?: string[]; rela
     return parts.length ? `<br><span class="links">${parts.join(' · ')}</span>` : '';
 }
 
-export function flatPanel(f: Flat, people: People, site: string | null, housed: Set<string>, foreman: string | null = null): string {
+/** The foreman's helpers and tasks for a flat (ADR 0050, 0065). */
+export interface ForemanContext {
+    /** The label of the order task, when there is one. */
+    order: string | null;
+    /** The label of the overview task, when there is one. */
+    overview: string | null;
+    helpers: Helper[];
+    terminals: TerminalInfo[];
+    liveTerminals: TerminalInfo[];
+    /** The last ended helper for the epic, when none is at work. */
+    last: Session | null;
+}
+
+const NO_FOREMAN: ForemanContext = { order: null, overview: null, helpers: [], terminals: [], liveTerminals: [], last: null };
+
+/** The foreman's box: his session when there is one, and what you can ask him. */
+function foremanBox(f: Flat, fm: ForemanContext): string {
+    const open = f.done < f.total;
+    if (!fm.overview && !(fm.order && open) && !fm.helpers.length) return '';
+    const busy = fm.helpers.length > 0 || fm.terminals.length > 0;
+    const last = busy ? null : fm.last;
+    const buttons = [
+        fm.terminals.length && !fm.helpers.length
+            ? button('open-term', 'Open terminal', true, ` data-id="${esc(fm.terminals[0].id)}"`)
+            : '',
+        last ? button('resume-helper', 'Continue the last session', true, ` data-id="${esc(last.id)}"`) : '',
+        fm.overview ? button('overview', esc(fm.overview), !busy && !last) : '',
+        fm.order && open ? button('foreman', esc(fm.order), false, ` data-key="${esc(f.key)}"`) : '',
+    ].join('');
+    return `<div class="box">
+                <p class="section-title">The foreman</p>
+                <p>A session of its own about this epic: where each story stands, what it waits for and what can be tested together. Or ask him in which order to build the rest.${busy ? ' A question goes to the helper that is already here.' : ''}</p>
+                ${fm.helpers.map(helper => sessionBox(helper, fm.liveTerminals)).join('')}
+                ${last ? lastHelperBox(last) : ''}
+                <div class="actions">${buttons}</div>
+            </div>`;
+}
+
+export function flatPanel(f: Flat, people: People, site: string | null, housed: Set<string>, foreman: ForemanContext = NO_FOREMAN): string {
     const stageName = (stage: Stage): string => STAGES.find(([key]) => key === stage)?.[1] ?? stage;
     const url = site ? `${site}/browse/${encodeURIComponent(f.key)}` : null;
     const floors = [...f.floors]
@@ -857,15 +895,7 @@ export function flatPanel(f: Flat, people: People, site: string | null, housed: 
             <p class="section-title">Floors, from the top</p>
             <ul class="list">${floors}</ul>
             ${more}
-            ${
-                foreman && f.done < f.total
-                    ? `<div class="box">
-                <p class="section-title">The foreman</p>
-                <p>In which order should the rest be built? The foreman reads the epic and its stories, looks in the code at what builds on what, and tells you which to pick up first.</p>
-                <div class="actions">${button('foreman', esc(foreman), true, ` data-key="${esc(f.key)}"`)}</div>
-            </div>`
-                    : ''
-            }
+            ${foremanBox(f, foreman)}
             <div class="actions">${link(url, 'Open in Jira')}</div>
         </div>`;
 }

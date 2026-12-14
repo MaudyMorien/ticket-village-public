@@ -29,4 +29,6 @@ export interface TaskCatalog {
     draft?: PullRequestTask;
     /** Asking the foreman of an epic for the order of its stories (ADR 0050). */
     epic?: PullRequestTask;
+    /** A session with the foreman about where an epic's stories stand (ADR 0065); may hold {key}, {title} and {keys}. */
+    overview?: PullRequestTask;
 }
