@@ -8,7 +8,7 @@ export type IssueType = 'story' | 'bug' | 'spike';
 export type Mood = 'hungry' | 'sick' | 'restless' | 'chatty' | 'asleep' | 'merged';
 /** Where a pull request lives in the village. */
 export type PrPlace = 'house' | 'shelter' | 'leaving';
-export type Pet = 'dog' | 'cat' | 'rabbit' | 'chicken' | 'parrot';
+export type Pet = 'dog' | 'cat' | 'rabbit' | 'chicken' | 'parrot' | 'turtle' | 'guineaPig';
 export type FarmAnimal = 'sheep' | 'cow' | 'pig' | 'goat' | 'alpaca' | 'horse';
 /** How a private project is drawn. */
 export type Building = 'windmill' | 'workshop' | 'treehouse' | 'victorian' | 'chapel';

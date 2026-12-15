@@ -86,6 +86,8 @@ const ANIMALS: [string, S.Species, Mood | null][] = [
     ['Pet: rabbit', 'rabbit', null],
     ['Pet: chicken', 'chicken', null],
     ['Pet: parrot', 'parrot', null],
+    ['Pet: turtle', 'turtle', null],
+    ['Pet: guinea pig', 'guineaPig', null],
     ['Farm: sheep', 'sheep', null],
     ['Farm: cow', 'cow', null],
     ['Farm: pig', 'pig', null],

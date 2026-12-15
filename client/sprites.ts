@@ -2605,6 +2605,47 @@ export function animal(c: Ctx, sp: Species, x: number, y: number, o: AnimalOptio
         R(c, x + 11, hy + 2, 2, 1, '#3a3346');
         R(c, x + 12, hy + 3, 1, 1, '#3a3346');
         R(c, x + 11, hy + 3, 1, 0.5, '#8a8a96');
+    } else if (sp === 'turtle') {
+        // Short stubby legs, a domed green shell with darker plates and a light rim, a head that pokes out.
+        if (!o.lie) {
+            R(c, x + 3, y + 8, 1.5, 1.5 - st / 2, '#7a9a4a');
+            R(c, x + 8, y + 8, 1.5, 1.5, '#7a9a4a');
+        }
+        R(c, x + 1.5, y + 6.5 + b, 1, 1, '#7a9a4a');
+        R(c, x + 2, y + 4 + b, 9, 4, '#4a7a3a');
+        R(c, x + 3, y + 3 + b, 7, 1, '#4a7a3a');
+        R(c, x + 4, y + 2.5 + b, 5, 0.5, '#5a8a46');
+        R(c, x + 2, y + 7.5 + b, 9, 0.5, '#d9c46a');
+        R(c, x + 4, y + 4 + b, 2, 2, '#365a2c');
+        R(c, x + 7, y + 4 + b, 2, 2, '#365a2c');
+        R(c, x + 5.5, y + 5.5 + b, 2, 1.5, '#365a2c');
+        R(c, x + 4.5, y + 3.5 + b, 1, 0.5, '#7aa860');
+        const hy = y + 4 + b + g;
+        R(c, x + 11, hy + 1, 1.5, 2, '#7a9a4a');
+        R(c, x + 12, hy, 2.5, 2.5, '#8aac56');
+        R(c, x + 13, hy + 0.5, 1, 1, '#2a2233');
+        R(c, x + 13, hy + 0.5, 0.5, 0.5, '#ffffff');
+        R(c, x + 13.5, hy + 2, 1, 0.5, '#5a7a3a');
+    } else if (sp === 'guineaPig') {
+        if (!o.lie) {
+            R(c, x + 3, y + 8, 1, 1.5, '#e8a8a8');
+            R(c, x + 8, y + 8, 1, 1.5 - st / 2, '#e8a8a8');
+        }
+        // A round body without a tail, in white with ginger and dark patches, a blunt head with petal ears.
+        R(c, x + 1, y + 4 + b, 10, 4, '#f4efe2');
+        R(c, x + 2, y + 3 + b, 8, 1, '#f4efe2');
+        R(c, x + 1, y + 7 + b, 10, 1, '#ddd6c6');
+        R(c, x + 1, y + 4 + b, 3.5, 3, '#d9893a');
+        R(c, x + 2, y + 3 + b, 2.5, 1, '#d9893a');
+        R(c, x + 6, y + 3 + b, 2.5, 2.5, '#4a3a30');
+        R(c, x + 2, y + 3 + b, 6, 0.5, 'rgba(255,255,255,.35)');
+        const hy = y + 3 + b + g;
+        R(c, x + 9.5, hy, 4, 4, '#d9893a');
+        R(c, x + 12, hy + 1.5, 1.5, 2.5, '#f4efe2');
+        R(c, x + 9.5, hy - 0.5, 1.5, 1, '#e8a8a8');
+        R(c, x + 11, hy + 1, 1, 1, '#2a2233');
+        R(c, x + 11, hy + 1, 0.5, 0.5, '#ffffff');
+        R(c, x + 13, hy + 2.5, 0.5, 0.5, '#c27a7a');
     } else if (sp === 'pig') {
         legs([2, 4, 7, 9], '#c97a86');
         // A curly tail, a round pink body with a darker belly.

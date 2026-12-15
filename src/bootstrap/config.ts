@@ -70,7 +70,7 @@ export interface AccAppConfig {
 
 // Same set as your sprint board: everything in the open sprint, yours and your colleagues'.
 const DEFAULT_JQL = 'sprint in openSprints() ORDER BY updated DESC';
-const PETS: readonly Pet[] = ['dog', 'cat', 'rabbit', 'chicken', 'parrot'];
+const PETS: readonly Pet[] = ['dog', 'cat', 'rabbit', 'chicken', 'parrot', 'turtle', 'guineaPig'];
 const FARM_ANIMALS: readonly FarmAnimal[] = ['sheep', 'cow', 'pig', 'goat', 'alpaca', 'horse'];
 /** Farm animals that were renamed: the chicken on the farm became a pig when the chicken became a pet. */
 const FORMER_FARM_ANIMALS: Record<string, FarmAnimal> = { chicken: 'pig' };
