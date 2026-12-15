@@ -454,6 +454,12 @@ export interface CommentRequest {
     text: string;
 }
 
+/** GET /api/issues/:key/description: what an issue is about, as plain text (ADR 0069). */
+export interface IssueDescriptionResponse {
+    /** Empty when the issue has no description. */
+    text: string;
+}
+
 /** The answer to a new comment: its id, to change it later. */
 export interface CommentResponse {
     ok: true;

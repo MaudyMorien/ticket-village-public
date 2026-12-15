@@ -1183,6 +1183,10 @@ button.stat:active {
 .legend h3 {
     color: var(--label);
 }
+.say.description {
+    max-height: 260px;
+    overflow-y: auto;
+}
 .say {
     background: color-mix(in srgb, var(--box) 85%, #000000 15%);
     border-left: 3px solid var(--paper-edge);

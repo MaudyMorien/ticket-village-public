@@ -61,6 +61,7 @@ import { GetStandup } from '../village/application/get-standup.js';
 import { GetVillage } from '../village/application/get-village.js';
 import { FileDecorationStore } from '../village/infrastructure/file-decoration-store.js';
 import { CommentOnWorkItem } from '../work/application/comment-on-work-item.js';
+import { DescribeWorkItem } from '../work/application/describe-work-item.js';
 import { CreateWorkItem } from '../work/application/create-work-item.js';
 import { MoveWorkItem } from '../work/application/move-work-item.js';
 import { AskTester } from '../work/application/tester-asks.js';
@@ -230,6 +231,7 @@ export function compose(cfg: Config) {
             new CreateWorkItem(workItems),
             new MoveWorkItem(workItems),
             new CommentOnWorkItem(workItems),
+            new DescribeWorkItem(workItems),
         ),
         libraryRoutes({ listShelves: new ListShelves(books), readBook: new ReadBook(books) }),
         helperRoutes(helpers, guard),

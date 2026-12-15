@@ -32,6 +32,7 @@ import {
     standupPanel,
     boardPanel,
     sweeperPanel,
+    type Description,
 } from './panel.js';
 import {
     allPrs,
@@ -151,6 +152,27 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     byId('modalClose').addEventListener('click', () => modal.close());
 
     let lastHtml = '';
+    // Descriptions of issues, read once per key while the page is open (ADR 0069).
+    const descriptions = new Map<string, Description>();
+    function descriptionOf(key: string): Description {
+        const known = descriptions.get(key);
+        if (known) return known;
+        descriptions.set(key, { state: 'loading' });
+        api.description(key)
+            .then(
+                ({ text }) => descriptions.set(key, { state: 'read', text }),
+                (err: unknown) => {
+                    descriptions.set(key, { state: 'failed', error: err instanceof Error ? err.message : String(err) });
+                    // Try again the next time the house opens.
+                    setTimeout(() => descriptions.delete(key), 30_000);
+                },
+            )
+            .finally(() => {
+                const sel = selected();
+                if (sel?.kind === 'issue' && sel.key === key) render();
+            });
+        return { state: 'loading' };
+    }
     // The letters that were new when you opened a house; they stay marked while it is open.
     let freshMail: { key: string; ids: string[] } | null = null;
     function render(): void {
@@ -173,6 +195,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                 freshMail: freshMail?.key === sel.key ? freshMail.ids : [],
                 queued: st.queued.filter(q => q.key === sel.key && !q.project),
                 bundles: st.bundles,
+                description: descriptionOf(sel.key),
             });
         else if (sel.kind === 'project')
             html = projectPanel(sel, {

@@ -1,6 +1,15 @@
-import type { CommentResponse, IssueType, NewIssueResponse, OkResponse, Standup, World } from '../../../contract/index.js';
+import type {
+    CommentResponse,
+    IssueDescriptionResponse,
+    IssueType,
+    NewIssueResponse,
+    OkResponse,
+    Standup,
+    World,
+} from '../../../contract/index.js';
 import type { CommentOnWorkItem } from '../../work/application/comment-on-work-item.js';
 import type { CreateWorkItem } from '../../work/application/create-work-item.js';
+import type { DescribeWorkItem } from '../../work/application/describe-work-item.js';
 import { MOVABLE_STAGES, type MoveWorkItem } from '../../work/application/move-work-item.js';
 import type { AskTester } from '../../work/application/tester-asks.js';
 import { BadRequest, keyFrom, readJson, type RequestGuard, requireVillage, type Route, sendJson } from './http.js';
@@ -13,6 +22,7 @@ const TESTER = /^\/api\/issues\/([^/]+)\/tester$/;
 const STAGE = /^\/api\/issues\/([^/]+)\/stage$/;
 const COMMENTS = /^\/api\/issues\/([^/]+)\/comments$/;
 const COMMENT = /^\/api\/issues\/([^/]+)\/comments\/([^/]+)$/;
+const DESCRIPTION = /^\/api\/issues\/([^/]+)\/description$/;
 
 /**
  * GET /api/world: the village read model; GET /api/standup: the stand-up for the clock tower.
@@ -22,6 +32,7 @@ const COMMENT = /^\/api\/issues\/([^/]+)\/comments\/([^/]+)$/;
  * POST /api/issues/:key/stage { to }: one of your issues to its next stage by hand (ADR 0046).
  * POST /api/issues/:key/comments { text }: a helper places a comment you agreed to, in your name (ADR 0053).
  * POST /api/issues/:key/comments/:id { text }: a helper rewrites one of your comments (ADR 0057).
+ * GET /api/issues/:key/description: what an issue is about, as plain text (ADR 0069).
  */
 export const villageRoutes =
     (
@@ -32,8 +43,22 @@ export const villageRoutes =
         createWorkItem: Pick<CreateWorkItem, 'execute'> | null = null,
         moveWorkItem: Pick<MoveWorkItem, 'execute'> | null = null,
         commentOnWorkItem: Pick<CommentOnWorkItem, 'execute' | 'edit'> | null = null,
+        describeWorkItem: Pick<DescribeWorkItem, 'execute'> | null = null,
     ): Route =>
     async (req, res, url) => {
+        const description = url.pathname.match(DESCRIPTION);
+        if (description && req.method === 'GET' && describeWorkItem) {
+            const key = keyFrom(decodeURIComponent(description[1] ?? ''));
+            if (!key) throw new BadRequest(400, 'Not an issue key.');
+            let text: string;
+            try {
+                text = await describeWorkItem.execute(key);
+            } catch (err) {
+                throw new BadRequest(502, err instanceof Error ? err.message : String(err));
+            }
+            sendJson(res, 200, { text } satisfies IssueDescriptionResponse);
+            return true;
+        }
         const comments = url.pathname.match(COMMENTS);
         if (comments && req.method === 'POST' && commentOnWorkItem && guard) {
             requireVillage(guard, req, 'Send the village as Origin to place a comment.');

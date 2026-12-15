@@ -14,6 +14,8 @@ import type { NewWorkItem, WorkItemCreator } from '../application/create-work-it
 import type { MovableStage, WorkItemMover } from '../application/move-work-item.js';
 import type { Sprint, SprintPeriod, WorkItemSource } from '../application/work-item-source.js';
 import type { StatusMove } from '../domain/status-move.js';
+import type { WorkItemDescriber } from '../application/describe-work-item.js';
+import { type AdfNode as AdfReadNode, textOfAdf } from './adf-text.js';
 
 export interface JiraSettings {
     site: string;
@@ -121,7 +123,7 @@ interface JiraMyself {
 }
 
 /** Reads the open sprint from Jira Cloud's REST API (v3). */
-export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, WorkItemMover, WorkItemCommenter {
+export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, WorkItemMover, WorkItemCommenter, WorkItemDescriber {
     readonly site: string;
     private readonly settings: JiraSettings;
     private readonly policy: StagePolicy;
@@ -221,6 +223,14 @@ export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, Work
             throw new Error(`Jira offers no way for ${key} to ${STAGE_NAMES[stage]}; it can go to ${reachable}.`);
         }
         await this.call(path, { transition: { id: transition.id } }, true);
+    }
+
+    /** The description of a work item as plain text (ADR 0069). */
+    async describe(key: IssueKey): Promise<string> {
+        const issue = await this.call<{ fields?: { description?: AdfReadNode | null } }>(
+            `/rest/api/3/issue/${encodeURIComponent(key)}?fields=description`,
+        );
+        return textOfAdf(issue.fields?.description);
     }
 
     /** Places a comment in the name of the token's owner (ADR 0053) and answers with its id. */

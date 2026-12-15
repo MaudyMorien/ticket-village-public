@@ -243,6 +243,24 @@ export interface IssueContext extends PanelContext {
     queued?: QueuedHelperInfo[];
     /** Your bundles of issues (ADR 0064). */
     bundles?: Bundle[];
+    /** What the issue is about, read from Jira when its house opens (ADR 0069). */
+    description?: Description;
+}
+
+/** The description of an issue as read so far. */
+export type Description = { state: 'loading' } | { state: 'read'; text: string } | { state: 'failed'; error: string };
+
+function descriptionBox(description: Description | undefined): string {
+    if (!description) return '';
+    const body =
+        description.state === 'loading'
+            ? '<p class="muted">Reading it from Jira…</p>'
+            : description.state === 'failed'
+              ? `<p class="muted">Could not read it: ${esc(description.error)}</p>`
+              : description.text
+                ? `<div class="say description">${esc(description.text)}</div>`
+                : '<p class="muted">No description in Jira.</p>';
+    return `<div class="box"><p class="section-title">Description</p>${body}</div>`;
 }
 
 /** A time of day as HH:MM. */
@@ -306,6 +324,7 @@ export function issuePanel(it: House, ctx: IssueContext): string {
             ${deployBox(it, ctx.prs)}
             ${testerBox(it)}
             ${weedsBox(it)}
+            ${descriptionBox(ctx.description)}
             <dl class="meta">
                 <dt>Epic</dt><dd>${it.epic ? `${esc(it.epic.name)} <span class="muted">${esc(it.epic.key)}</span>` : '<span class="muted">none</span>'}</dd>
                 <dt>Resident</dt><dd>${person ? avatar(person) : 'Nobody yet, plot for sale'}</dd>

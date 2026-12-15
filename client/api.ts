@@ -28,6 +28,7 @@ import type {
     SweepRequest,
     BundleRequest,
     BundlesResponse,
+    IssueDescriptionResponse,
 } from '../contract/index.js';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -57,6 +58,7 @@ export const api = {
     bundle: (change: BundleRequest): Promise<BundlesResponse> => post('/api/bundles', change),
     wake: (name: string | null = null): Promise<GeneratorStatus> => post('/api/generator/wake', { name } satisfies WakeRequest),
     sendTask: (task: SendTaskRequest): Promise<SendTaskResponse> => post('/api/tasks/send', task),
+    description: (key: string): Promise<IssueDescriptionResponse> => request(`/api/issues/${encodeURIComponent(key)}/description`),
     createIssue: (issue: NewIssueRequest): Promise<NewIssueResponse> => post('/api/issues', issue),
     moveIssue: (key: string, to: MoveIssueRequest['to']): Promise<OkResponse> =>
         post(`/api/issues/${encodeURIComponent(key)}/stage`, { to } satisfies MoveIssueRequest),
