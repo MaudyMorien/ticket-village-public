@@ -196,13 +196,20 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
                     `${project.name}, private project`,
                 );
             }
-            for (const pr of [...lay.shelter, ...lay.farm].filter(p => p.place !== 'leaving')) {
+            const animals = [...lay.shelter, ...lay.farm].filter(p => p.place !== 'leaving');
+            const perKey = new Map<string, number>();
+            for (const pr of animals) if (pr.key) perKey.set(pr.key, (perKey.get(pr.key) ?? 0) + 1);
+            for (const pr of animals) {
+                // The issue's number when the branch names one, as on the houses; else the pull request's, with a #.
+                // When more of them share an issue, the pull request's number too, to tell them apart.
+                const name = pr.key
+                    ? `${esc(pr.key.split('-').pop())}${(perKey.get(pr.key) ?? 0) > 1 ? ` <small>#${pr.num}</small>` : ''}`
+                    : `#${pr.num}`;
                 label(
                     pr,
                     pr.bx + 7,
                     pr.by + 13,
-                    // The issue's number when the branch names one, as on the houses; else the pull request's, with a #.
-                    `<i class="sd" style="--sc:${pr.draft ? '#8e9886' : MOODS[pr.mood].color}"></i>${pr.key ? esc(pr.key.split('-').pop()) : `#${pr.num}`}${pr.author === 'me' ? '' : avatar(lay, pr.author)}`,
+                    `<i class="sd" style="--sc:${pr.draft ? '#8e9886' : MOODS[pr.mood].color}"></i>${name}${pr.author === 'me' ? '' : avatar(lay, pr.author)}`,
                     `${pr.key ? `${pr.key}, ` : ''}${pr.short} #${pr.num}: ${prMoodLabel(pr)}`,
                 );
             }
