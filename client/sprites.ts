@@ -2644,6 +2644,56 @@ export function animal(c: Ctx, sp: Species, x: number, y: number, o: AnimalOptio
         R(c, x + 9, hy + 1, 1.5, 0.5, '#8a6a4a');
         R(c, x + 14, hy + 1.5, 0.5, 0.5, '#5a4636');
         R(c, x + 12.5, hy + 3, 1, 1.5, '#e8dcc6');
+    } else if (sp === 'alpaca') {
+        legs([2, 4, 7, 9], '#8a7258');
+        // A fluffy cream body with a tuft of a tail, a long upright neck and a small head with banana ears.
+        R(c, x - 0.5, y + 3 + b, 1.5, 1.5, '#efe2c4');
+        R(c, x, y + 3 + b, 11, 5, '#efe2c4');
+        R(c, x + 1, y + 2 + b, 8, 1, '#efe2c4');
+        R(c, x, y + 7 + b, 11, 1, '#d9c8a4');
+        for (const [wx, wy] of [
+            [1.5, 3],
+            [4, 2.5],
+            [6.5, 3],
+            [2.5, 5],
+            [5.5, 4.5],
+            [8, 5],
+        ] as const)
+            R(c, x + wx, y + wy + b, 1, 0.5, '#fbf4e2');
+        const hy = y - 4 + b + g;
+        R(c, x + 9, hy + 3, 2.5, 6, '#efe2c4');
+        R(c, x + 9, hy + 3, 0.5, 6, '#d9c8a4');
+        R(c, x + 9.5, hy, 3.5, 3.5, '#efe2c4');
+        R(c, x + 9.5, hy - 1.5, 1, 1.5, '#d9c8a4');
+        R(c, x + 11.5, hy - 1.5, 1, 1.5, '#d9c8a4');
+        R(c, x + 9.5, hy - 0.5, 3.5, 1, '#fbf4e2');
+        R(c, x + 12.5, hy + 1.5, 1.5, 1.5, '#c8b48a');
+        R(c, x + 11.5, hy + 1, 1, 1, '#2a2233');
+        R(c, x + 11.5, hy + 1, 0.5, 0.5, '#ffffff');
+        R(c, x + 13.5, hy + 2, 0.5, 0.5, '#5a4636');
+    } else if (sp === 'horse') {
+        legs([1, 3, 8, 10], '#4a2e1c');
+        // A chestnut body with a dark tail and mane, a neck up and a long head with a white blaze.
+        R(c, x - 1, y + 3 + b, 1.5, 4, '#3a2418');
+        R(c, x - 1.5, y + 6 + b, 1, 2, '#3a2418');
+        R(c, x, y + 3 + b, 12, 5, '#9a5a32');
+        R(c, x, y + 7 + b, 12, 1, '#7a4426');
+        R(c, x + 1, y + 3 + b, 10, 0.5, '#b8744a');
+        const hy = y - 2 + b + g;
+        R(c, x + 9, hy + 2, 3, 4, '#9a5a32');
+        R(c, x + 10.5, hy, 3, 3, '#9a5a32');
+        R(c, x + 12.5, hy + 1, 2.5, 3, '#9a5a32');
+        R(c, x + 8.5, hy + 1, 1.5, 5, '#3a2418');
+        R(c, x + 10, hy - 0.5, 1.5, 1.5, '#3a2418');
+        R(c, x + 11, hy - 1.5, 1, 1.5, '#7a4426');
+        R(c, x + 13, hy + 0.5, 1, 2.5, '#f4efe2');
+        R(c, x + 11.5, hy + 1, 1, 1, '#2a2233');
+        R(c, x + 11.5, hy + 1, 0.5, 0.5, '#ffffff');
+        R(c, x + 14.5, hy + 3, 0.5, 0.5, '#3a2418');
+        if (!o.lie) {
+            R(c, x + 1, y + 9.5, 1, 0.5, '#2a2233');
+            R(c, x + 10, y + 9.5, 1, 0.5, '#2a2233');
+        }
     } else if (sp === 'cow') {
         legs([1, 3, 7, 9], '#6a5a50');
         R(c, x - 1, y + 3 + b, 1, 3, '#3a3346');

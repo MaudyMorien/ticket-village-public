@@ -24,6 +24,12 @@ describe('parseRepos', () => {
     it('reads a goat as a farm animal', () => {
         assert.deepEqual(parseRepos('acme/one:chicken/goat'), [{ repo: 'acme/one', pet: 'chicken', farm: 'goat' }]);
     });
+    it('reads an alpaca and a horse as farm animals', () => {
+        assert.deepEqual(parseRepos('acme/one:chicken/alpaca,acme/two:dog/horse'), [
+            { repo: 'acme/one', pet: 'chicken', farm: 'alpaca' },
+            { repo: 'acme/two', pet: 'dog', farm: 'horse' },
+        ]);
+    });
 });
 
 describe('config', () => {

@@ -20,7 +20,7 @@ A cozy pixel village on top of Jira, GitHub and your Claude Code sessions.
 
   ![The shelter: colleagues' pull requests as pets in their kennels, each with its mood in a bubble](docs/readme/shelter.png)
 
-- **The farm** is yours: your PRs whose house is not on the map, as farm animals (sheep, cow, pig or goat per repository), open ones on the field; the ones merged this sprint (the active Jira sprint) sleep in the **barn**, which lists everything you merged this sprint. With a house, they stay there: merged ones graze in front of their kennel.
+- **The farm** is yours: your PRs whose house is not on the map, as farm animals (sheep, cow, pig, goat, alpaca or horse per repository), open ones on the field; the ones merged this sprint (the active Jira sprint) sleep in the **barn**, which lists everything you merged this sprint. With a house, they stay there: merged ones graze in front of their kennel.
 
   ![The farm: a sheep, a cow and a pig on the field and the barn with a tally of what you merged this sprint](docs/readme/farm.png)
 
@@ -106,7 +106,7 @@ By default "your issues" are the ones assigned to you in an open sprint, the sam
 
 ### GitHub
 
-List the repositories in `GITHUB_REPOS` as `owner/repo:pet/farm-animal`: the pet at a house and in the shelter, the farm animal on the farm. Pets: `dog`, `cat`, `rabbit`, `chicken`, `parrot`; farm animals: `sheep`, `cow`, `pig`, `goat`, for example `dog/sheep`, `cat/cow`, `rabbit/pig`, `chicken/goat`.
+List the repositories in `GITHUB_REPOS` as `owner/repo:pet/farm-animal`: the pet at a house and in the shelter, the farm animal on the farm. Pets: `dog`, `cat`, `rabbit`, `chicken`, `parrot`; farm animals: `sheep`, `cow`, `pig`, `goat`, `alpaca`, `horse`, for example `dog/sheep`, `cat/cow`, `rabbit/pig`, `chicken/goat`.
 
 ### Claude Code helpers
 
