@@ -1,4 +1,4 @@
-import { findIssueKey, type IssueKey } from '../../shared-kernel/issue-key.js';
+import { findIssueKey, findIssueKeys, type IssueKey } from '../../shared-kernel/issue-key.js';
 import type { ProjectId } from '../../shared-kernel/project-id.js';
 import { findPullRequest, type PullRequestRef } from '../../shared-kernel/pull-request-ref.js';
 
@@ -21,6 +21,8 @@ export interface HelperSession {
     bundle?: string | null;
     /** A session about a topic, started from the library: `[library]` in its first message (ADR 0071). */
     library?: boolean;
+    /** The issues a library session's first message names, to find it again from their houses (ADR 0072). */
+    mentions?: IssueKey[];
     /** Set when the village started this session in one of its terminals. */
     terminalId: string | null;
     /** Claude Code's process; when it is gone, so is the session, even without an end event. */
@@ -156,7 +158,8 @@ export function nextSession(id: string, previous: Partial<HelperSession>, happen
     const { event } = happening;
     // From the first message; a session recorded before pull requests were read gets it from there too.
     const first = previous.firstPrompt || happening.prompt;
-    const atLibrary = previous.keySource !== 'manual' && (previous.library ?? findLibrary(first));
+    // From the first message every time: the session's start, before any message, already says no.
+    const atLibrary = previous.keySource !== 'manual' && findLibrary(first);
     // A session from the library stands there, whatever pull request it mentions.
     const pr = atLibrary ? null : (previous.pr ?? findPullRequest(first));
     const marked = findBundle(first);
@@ -182,6 +185,14 @@ export function nextSession(id: string, previous: Partial<HelperSession>, happen
         pr,
         bundle,
         library: link.keySource === 'manual' ? false : atLibrary,
+        // From the whole first message: the one kept is cut short.
+        ...(atLibrary
+            ? {
+                  mentions: previous.firstPrompt
+                      ? (previous.mentions ?? findIssueKeys(previous.firstPrompt))
+                      : findIssueKeys(happening.prompt),
+              }
+            : {}),
         terminalId: happening.terminalId ?? previous.terminalId ?? null,
         pid: happening.pid ?? previous.pid ?? null,
         cwd: happening.cwd,

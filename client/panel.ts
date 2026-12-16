@@ -245,6 +245,8 @@ export interface IssueContext extends PanelContext {
     bundles?: Bundle[];
     /** What the issue is about, read from Jira when its house opens (ADR 0069). */
     description?: Description;
+    /** Questions about the issue asked at the library, running first (ADR 0072). */
+    libraryAsks?: Session[];
 }
 
 /** The description of an issue as read so far. */
@@ -338,6 +340,7 @@ export function issuePanel(it: House, ctx: IssueContext): string {
             ${ctx.helpers.map(helper => sessionBox(helper, ctx.liveTerminals ?? ctx.terminals, ctx.choices)).join('')}
             ${queueBox(queued)}
             ${mailBox(it, ctx.site, ctx.freshMail ?? [])}
+            ${libraryAsksBox(ctx.libraryAsks)}
             ${ctx.prs.map(pr => prCard(pr, ctx)).join('')}
             ${bundleBox(it.key, ctx.bundles ?? [])}
             ${free && last ? lastHelperBox(last) : ''}
@@ -1188,6 +1191,15 @@ export interface LibraryTopics {
     ended: Session[];
 }
 
+/**
+ * Whether a session comes from the library, also one recorded before the village read its mark well
+ * (ADR 0072); a link by hand takes it away.
+ */
+export const fromLibrary = (s: Session): boolean => !!s.library || (s.keySource !== 'manual' && s.firstPrompt.includes('[library]'));
+
+/** The issues a library session names; for an older record, from its shortened first message. */
+export const mentionsOf = (s: Session): string[] => s.mentions ?? [...new Set(s.firstPrompt.match(/\b[A-Z][A-Z0-9]+-\d+\b/g) ?? [])];
+
 /** What a library session was asked, without its mark and the prompt around the question. */
 export const topicOf = (session: Session): string =>
     session.firstPrompt
@@ -1195,9 +1207,28 @@ export const topicOf = (session: Session): string =>
         .replace(/^\s*[^:\n]{0,30}:\s*/, '')
         .trim();
 
+/** A library session as a line: the question, the issues it names, when, and a button to go on with it. */
+function topicLine(s: Session): string {
+    const when = s.state === 'ended' ? ago(s.endedAt ?? s.updatedAt) : s.state;
+    const keys = mentionsOf(s)
+        .map(key => `<span class="topic-key">${esc(key)}</span>`)
+        .join(' ');
+    const act =
+        s.state === 'ended'
+            ? button('topic-resume', 'Continue', false, ` data-id="${esc(s.id)}"`)
+            : s.terminalId
+              ? button('open-term', 'Open terminal', false, ` data-id="${esc(s.terminalId)}"`)
+              : button('open-session', 'Open', false, ` data-id="${esc(s.id)}"`);
+    return `<div class="topic-line"><p>${esc(topicOf(s) || 'A topic')}</p><p class="muted">${keys ? `${keys} · ` : ''}${when} ${act}</p></div>`;
+}
+
+/** The questions about an issue asked at the library, to go on with them from its house (ADR 0072). */
+function libraryAsksBox(asks: Session[] | undefined): string {
+    if (!asks?.length) return '';
+    return `<div class="box"><p class="section-title">Asked about at the library</p>${asks.map(topicLine).join('')}</div>`;
+}
+
 function topicBox(topics: LibraryTopics): string {
-    const line = (s: Session, act: string): string =>
-        `<p>${esc(topicOf(s) || 'A topic')} <span class="muted">${s.state === 'ended' ? ago(s.endedAt ?? s.updatedAt) : s.state}</span> ${act}</p>`;
     const img = librarianImage();
     return `<div class="box librarian">
         <p class="section-title">The librarian</p>
@@ -1209,17 +1240,12 @@ function topicBox(topics: LibraryTopics): string {
                 <div class="actions">${button('topic-start', esc(topics.label), true)}</div>
             </div>
         </div>
-        ${topics.running
-            .map(s =>
-                line(
-                    s,
-                    s.terminalId
-                        ? button('open-term', 'Open terminal', false, ` data-id="${esc(s.terminalId)}"`)
-                        : button('open-session', 'Open', false, ` data-id="${esc(s.id)}"`),
-                ),
-            )
-            .join('')}
-        ${topics.ended.map(s => line(s, button('topic-resume', 'Continue', false, ` data-id="${esc(s.id)}"`))).join('')}
+        ${topics.running.map(topicLine).join('')}
+        ${
+            topics.ended.length
+                ? `<details class="earlier"><summary>Earlier questions <span class="muted">${topics.ended.length}</span></summary>${topics.ended.map(topicLine).join('')}</details>`
+                : ''
+        }
     </div>`;
 }
 

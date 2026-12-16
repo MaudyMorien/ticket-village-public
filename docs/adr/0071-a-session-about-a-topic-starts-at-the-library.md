@@ -1,6 +1,6 @@
 # 0071. A session about a topic starts at the library
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0072](0072-library-questions-are-kept-and-found-from-their-issues.md)
 - **Date:** 2026-12-16
 
 ## Context

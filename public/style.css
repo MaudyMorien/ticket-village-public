@@ -1218,6 +1218,23 @@ button.stat:active {
     border: 4px solid transparent;
     border-right-color: var(--paper-edge);
 }
+.topic-line {
+    padding: 4px 0;
+    border-top: 1px dashed var(--paper-edge);
+}
+.topic-line p {
+    margin: 2px 0;
+}
+.topic-key {
+    font-family: var(--f-display);
+    padding: 0 4px;
+    border: 1px solid var(--paper-edge);
+    border-radius: 3px;
+}
+.earlier summary {
+    cursor: pointer;
+    margin: 6px 0 2px;
+}
 .say.description {
     max-height: 260px;
     overflow-y: auto;

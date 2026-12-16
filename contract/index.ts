@@ -282,6 +282,8 @@ export interface Session {
     bundle?: string | null;
     /** A session about a topic, started from the library (ADR 0071): it stands there. */
     library?: boolean;
+    /** The issues a library session's first message names (ADR 0072). */
+    mentions?: string[];
     /** Set when the village started this session in one of its terminals. */
     terminalId: string | null;
     cwd: string;

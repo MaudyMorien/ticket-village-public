@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { findIssueKey, parseIssueKey } from './issue-key.js';
+import { findIssueKey, findIssueKeys, parseIssueKey } from './issue-key.js';
 
 describe('findIssueKey', () => {
     it('finds the first key in a branch or a sentence, in upper case', () => {
@@ -21,5 +21,12 @@ describe('parseIssueKey', () => {
         assert.equal(parseIssueKey('CAM-12 and more'), null);
         assert.equal(parseIssueKey('12'), null);
         assert.equal(parseIssueKey(''), null);
+    });
+});
+
+describe('findIssueKeys', () => {
+    it('finds every key in capitals once, in order, and skips lower-case look-alikes', () => {
+        assert.deepEqual(findIssueKeys('CAM-9856 should be solved after CAM-9017, see CAM-9856 and utf-8'), ['CAM-9856', 'CAM-9017']);
+        assert.deepEqual(findIssueKeys(''), []);
     });
 });

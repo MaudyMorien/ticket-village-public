@@ -27,7 +27,7 @@ const withProject = (session: HelperSession): HelperSession => ({ ...session, pr
  * One JSON file per session, so the hook (a separate process on every event) and the server can share them
  * without a database. In the state folder:
  * - `sessions/`: running sessions, rewritten by the hook on every event;
- * - `history/`: ended sessions that belong to a work item or project, kept for 30 days;
+ * - `history/`: ended sessions that belong to a work item, project, bundle or the library, kept for 30 days;
  * - `links/`: links you made by hand, apart from the session files so the hook cannot overwrite them.
  */
 export class FileSessionStore implements SessionStore {
@@ -156,7 +156,9 @@ export class FileSessionStore implements SessionStore {
     }
 
     private archive(session: HelperSession, path: string, at: number): void {
-        if (session.key || session.project) this.write(this.file(this.old, session.id), ended(session, at));
+        // A bundle's foreman and a session from the library have no key, but can be continued too (ADR 0072).
+        if (session.key || session.project || session.bundle || session.library)
+            this.write(this.file(this.old, session.id), ended(session, at));
         this.remove(path);
     }
 }

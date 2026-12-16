@@ -12,6 +12,13 @@ export function findIssueKey(text: string | null | undefined): IssueKey | null {
     return found ? (found.toUpperCase() as IssueKey) : null;
 }
 
+const EVERY = /\b[A-Z][A-Z0-9]+-\d+\b/g;
+
+/** Every issue key in a text written in capitals, as Jira writes them, each once, in order. */
+export function findIssueKeys(text: string | null | undefined): IssueKey[] {
+    return [...new Set((text ?? '').match(EVERY) ?? [])] as IssueKey[];
+}
+
 /** A text that is exactly one issue key, or null when it is anything else. */
 export function parseIssueKey(text: string | null | undefined): IssueKey | null {
     const candidate = (text ?? '').trim().toUpperCase();

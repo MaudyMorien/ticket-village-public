@@ -188,8 +188,15 @@ describe('nextSession and the library', () => {
         const prompt = `${LIBRARY_MARK} Help me with this: CAM-9856 should be solved after CAM-9017, see https://github.com/o/r/pull/12`;
         const first = nextSession('s1', {}, { ...base, event: 'UserPromptSubmit', prompt, branch: 'feature/CAM-1' });
         assert.deepEqual([first.library, first.key, first.pr], [true, null, null]);
+        assert.deepEqual(first.mentions, ['CAM-9856', 'CAM-9017']);
         const later = nextSession('s1', first, { ...base, event: 'UserPromptSubmit', prompt: 'And CAM-2?', branch: 'feature/CAM-1' });
         assert.deepEqual([later.library, later.key], [true, null]);
+    });
+    it('stands at the library after a start that came before its first message', () => {
+        const started = nextSession('s1', {}, { ...base, event: 'SessionStart', prompt: '' });
+        assert.equal(started.library, false);
+        const next = nextSession('s1', started, { ...base, event: 'UserPromptSubmit', prompt: `${LIBRARY_MARK} About CAM-9856?` });
+        assert.deepEqual([next.library, next.key, next.mentions], [true, null, ['CAM-9856']]);
     });
     it('leaves the library when you link it by hand', () => {
         const linked: Partial<HelperSession> = {

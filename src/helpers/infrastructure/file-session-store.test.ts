@@ -41,6 +41,15 @@ describe('FileSessionStore', () => {
         assert.equal(store.find('a')?.state, 'ended');
     });
 
+    it("keeps an ended session from the library and of a bundle's foreman, which have no key", () => {
+        store.save(session('lib', { key: null, library: true }));
+        store.save(session('bun', { key: null, bundle: 'SprayPay' }));
+        store.end('lib', now);
+        store.end('bun', now);
+        const kept = store.history().map(s => s.id);
+        assert.ok(kept.includes('lib') && kept.includes('bun'));
+    });
+
     it('keeps an ended session of a private project, and reads old files without a project', () => {
         store.save(session('p', { key: null, project: 'ticket-village' as ProjectId }));
         store.end('p', now);

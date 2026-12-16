@@ -33,6 +33,8 @@ import {
     boardPanel,
     sweeperPanel,
     type Description,
+    fromLibrary,
+    mentionsOf,
 } from './panel.js';
 import {
     allPrs,
@@ -200,6 +202,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                 queued: st.queued.filter(q => q.key === sel.key && !q.project),
                 bundles: st.bundles,
                 description: descriptionOf(sel.key),
+                libraryAsks: [...st.sessions, ...st.history].filter(s => fromLibrary(s) && mentionsOf(s).includes(sel.key)),
             });
         else if (sel.kind === 'project')
             html = projectPanel(sel, {
@@ -235,8 +238,8 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                       st.tasks?.topic
                           ? {
                                 label: st.tasks.topic.label,
-                                running: st.sessions.filter(s => s.library),
-                                ended: st.history.filter(s => s.library).slice(0, 3),
+                                running: st.sessions.filter(fromLibrary),
+                                ended: st.history.filter(fromLibrary).slice(0, 10),
                             }
                           : null,
                   );
