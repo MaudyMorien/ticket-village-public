@@ -122,7 +122,7 @@ describe('GhCliPullRequestSource', () => {
                 });
             }
             if (args[0] === 'api') return 'me\n';
-            if (args.includes('review-requested:@me')) return JSON.stringify([toReview, { ...mine, author: { login: 'me' } }]);
+            if (args.includes('user-review-requested:@me')) return JSON.stringify([toReview, { ...mine, author: { login: 'me' } }]);
             if (args.includes('reviewed-by:@me')) return JSON.stringify([reviewed]);
             if (args.includes('merged')) return JSON.stringify([{ ...mine, number: 2600 }]);
             return JSON.stringify([mine]);

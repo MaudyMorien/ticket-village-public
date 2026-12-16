@@ -38,8 +38,9 @@ const QUERIES: Record<Relation, { filter: string[]; limit: number; fields: strin
         limit: 50,
         fields: 'number,title,headRefName,url,reviewDecision,mergeable,statusCheckRollup,updatedAt,createdAt,isDraft,author,reviewRequests,latestReviews',
     },
+    // Asked by name only: a request to a team you are in is not yours to pick up (ADR 0070).
     reviewRequested: {
-        filter: ['--search', 'review-requested:@me', '--state', 'open'],
+        filter: ['--search', 'user-review-requested:@me', '--state', 'open'],
         limit: 30,
         fields: 'number,title,headRefName,url,author,updatedAt,createdAt,isDraft',
     },
@@ -126,7 +127,7 @@ export class GhCliPullRequestSource implements PullRequestSource {
             '-f',
             `mine=is:pr is:open author:@me ${where}`,
             '-f',
-            `asked=is:pr is:open review-requested:@me ${where}`,
+            `asked=is:pr is:open user-review-requested:@me ${where}`,
             '-f',
             `reviewed=is:pr is:open reviewed-by:@me ${where}`,
             '-f',
@@ -137,7 +138,7 @@ export class GhCliPullRequestSource implements PullRequestSource {
 
     /**
      * When your review was last asked on each open pull request waiting for you: a request to you by name, or
-     * else to a team (ADR 0055). `gh pr list` does not say; the timeline does. Empty when it cannot be read.
+     * else to a team (ADR 0055). Only requests to you by name wait for you (ADR 0070). `gh pr list` does not say; the timeline does. Empty when it cannot be read.
      */
     private async askedAt(repo: string, me: string): Promise<Map<number, string>> {
         try {
@@ -145,7 +146,7 @@ export class GhCliPullRequestSource implements PullRequestSource {
                 'api',
                 'graphql',
                 '-f',
-                `q=repo:${repo} is:pr is:open review-requested:@me`,
+                `q=repo:${repo} is:pr is:open user-review-requested:@me`,
                 '-f',
                 `query=${ASKED_QUERY}`,
             ]);
