@@ -280,6 +280,8 @@ export interface Session {
     pr?: PullRequestRef | null;
     /** The bundle it is the foreman of, from `[bundle: name]` in its first message (ADR 0066). */
     bundle?: string | null;
+    /** A session about a topic, started from the library (ADR 0071): it stands there. */
+    library?: boolean;
     /** Set when the village started this session in one of its terminals. */
     terminalId: string | null;
     cwd: string;
@@ -402,6 +404,8 @@ export interface Tasks {
     overview?: PrTask;
     /** A session with the foreman of one of your bundles (ADR 0066); {title} is its name, {keys} its issues. */
     bundle?: PrTask;
+    /** A session about a topic from the library (ADR 0071); {question} is what you ask. */
+    topic?: PrTask;
 }
 
 export interface OpenSessionRequest {
@@ -501,6 +505,8 @@ export interface SendTaskRequest {
     purpose?: HelperPurpose | null;
     /** The bundle the helper is the foreman of (ADR 0066): a helper already on it gets the task. */
     bundle?: string | null;
+    /** A session about a topic at the library (ADR 0071): always a new helper. */
+    library?: boolean;
     cols?: number;
     rows?: number;
 }

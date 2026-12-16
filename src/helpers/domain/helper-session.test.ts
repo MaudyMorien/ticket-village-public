@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
+import { findIssueKey } from '../../shared-kernel/issue-key.js';
 import { describe, it } from 'node:test';
 import type { ProjectId } from '../../shared-kernel/project-id.js';
-import { asksSomething, bundleMark, ended, findBundle, type HelperSession, linkIssue, nextSession } from './helper-session.js';
+import {
+    asksSomething,
+    bundleMark,
+    ended,
+    findBundle,
+    type HelperSession,
+    LIBRARY_MARK,
+    linkIssue,
+    nextSession,
+} from './helper-session.js';
 
 const base = {
     event: 'SessionStart',
@@ -170,5 +180,25 @@ describe('nextSession and bundles', () => {
     it('leaves its bundle when you link it by hand', () => {
         const linked = { firstPrompt: `${bundleMark('SprayPay')} Go`, key: null, keySource: 'manual' as const, project: null };
         assert.equal(nextSession('s1', linked, { ...base, event: 'Stop' }).bundle, null);
+    });
+});
+
+describe('nextSession and the library', () => {
+    it('stands at the library by the mark, whatever issue or pull request it names', () => {
+        const prompt = `${LIBRARY_MARK} Help me with this: CAM-9856 should be solved after CAM-9017, see https://github.com/o/r/pull/12`;
+        const first = nextSession('s1', {}, { ...base, event: 'UserPromptSubmit', prompt, branch: 'feature/CAM-1' });
+        assert.deepEqual([first.library, first.key, first.pr], [true, null, null]);
+        const later = nextSession('s1', first, { ...base, event: 'UserPromptSubmit', prompt: 'And CAM-2?', branch: 'feature/CAM-1' });
+        assert.deepEqual([later.library, later.key], [true, null]);
+    });
+    it('leaves the library when you link it by hand', () => {
+        const linked: Partial<HelperSession> = {
+            library: true,
+            key: findIssueKey('CAM-5'),
+            keySource: 'manual',
+            firstPrompt: `${LIBRARY_MARK} x`,
+        };
+        const next = nextSession('s1', linked, { ...base, event: 'Stop', lastMessage: 'Done.' });
+        assert.deepEqual([next.library, next.key], [false, 'CAM-5']);
     });
 });

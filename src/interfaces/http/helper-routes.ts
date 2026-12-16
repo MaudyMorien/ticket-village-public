@@ -100,6 +100,7 @@ export const helperRoutes =
                 worktree: Boolean(body.worktree),
                 purpose: body.purpose === 'test' ? 'test' : null,
                 bundle: bundleName(body.bundle),
+                library: body.library === true,
                 size: sizeOf(body),
             });
             sendJson(res, 200, result);

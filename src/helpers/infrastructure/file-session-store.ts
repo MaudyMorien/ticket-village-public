@@ -107,7 +107,7 @@ export class FileSessionStore implements SessionStore {
         // Show it right away; the hook applies the link itself from now on.
         for (const path of files) {
             const session = this.read(path);
-            if (session) this.write(path, { ...session, ...home, bundle: null, keySource: 'manual' });
+            if (session) this.write(path, { ...session, ...home, bundle: null, library: false, keySource: 'manual' });
         }
         return true;
     }

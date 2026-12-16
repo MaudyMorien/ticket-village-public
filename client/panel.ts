@@ -36,7 +36,7 @@ import { movingOut } from './layout.js';
 import { type NextStep, nextStep } from './next-stage.js';
 import type { Board, BoardItem } from './overview.js';
 import { type Crystal, CRYSTAL_STEPS, crystalSize, DECORATION_NAMES, MINERALS, toNextSize } from './decorations.js';
-import { appColor, crystalImage, ENV_COLORS } from './sprites.js';
+import { appColor, crystalImage, ENV_COLORS, librarianImage } from './sprites.js';
 import { STAGE_COLOR } from './sprites.js';
 import type { Helper } from './state.js';
 
@@ -1179,11 +1179,56 @@ export function sweeperPanel(status: SweeperStatus, ticked: ReadonlySet<string>)
         </div>`;
 }
 
+/** Sessions about a topic, started from the library (ADR 0071). */
+export interface LibraryTopics {
+    label: string;
+    /** At work, waiting or idle. */
+    running: Session[];
+    /** Ended, most recent first. */
+    ended: Session[];
+}
+
+/** What a library session was asked, without its mark and the prompt around the question. */
+export const topicOf = (session: Session): string =>
+    session.firstPrompt
+        .replace('[library]', '')
+        .replace(/^\s*[^:\n]{0,30}:\s*/, '')
+        .trim();
+
+function topicBox(topics: LibraryTopics): string {
+    const line = (s: Session, act: string): string =>
+        `<p>${esc(topicOf(s) || 'A topic')} <span class="muted">${s.state === 'ended' ? ago(s.endedAt ?? s.updatedAt) : s.state}</span> ${act}</p>`;
+    const img = librarianImage();
+    return `<div class="box librarian">
+        <p class="section-title">The librarian</p>
+        <div class="librarian-desk">
+            ${img ? `<img class="librarian-img" src="${img}" width="80" height="88" alt="The librarian behind her desk">` : ''}
+            <div class="librarian-ask">
+                <p class="speech">What would you like to know? I'll look it up on the shelves, read the issues and pull requests you name, and answer. Ask on as long as you like.</p>
+                <textarea id="topicQuestion" rows="3" aria-label="Your question for the librarian" placeholder="CAM-9856 should be solved after CAM-9017: how often and with which options should that command run?"></textarea>
+                <div class="actions">${button('topic-start', esc(topics.label), true)}</div>
+            </div>
+        </div>
+        ${topics.running
+            .map(s =>
+                line(
+                    s,
+                    s.terminalId
+                        ? button('open-term', 'Open terminal', false, ` data-id="${esc(s.terminalId)}"`)
+                        : button('open-session', 'Open', false, ` data-id="${esc(s.id)}"`),
+                ),
+            )
+            .join('')}
+        ${topics.ended.map(s => line(s, button('topic-resume', 'Continue', false, ` data-id="${esc(s.id)}"`))).join('')}
+    </div>`;
+}
+
 export function libraryPanel(
     shelves: LibraryResponse['shelves'] | null,
     error: string | null,
     helpers: { id: string; label: string }[] = [],
     askLabel: string | null = null,
+    topics: LibraryTopics | null = null,
 ): string {
     const body = shelves
         ? shelves
@@ -1205,6 +1250,7 @@ export function libraryPanel(
         <div class="p-head"><span>Library</span><span class="type t-book">Memory</span></div>
         <div class="p-body">
             <p class="muted">What Claude Code remembers, per project. The colour of a spine is its kind: ${(['feedback', 'project', 'reference', 'user'] as const).map(k => `${spine(k)}${k}`).join(' ')}.</p>
+            ${topics ? topicBox(topics) : ''}
             ${
                 askLabel
                     ? `<div class="box">

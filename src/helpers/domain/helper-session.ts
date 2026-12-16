@@ -19,6 +19,8 @@ export interface HelperSession {
     pr?: PullRequestRef | null;
     /** The bundle it is the foreman of, from `[bundle: name]` in its first message (ADR 0066). */
     bundle?: string | null;
+    /** A session about a topic, started from the library: `[library]` in its first message (ADR 0071). */
+    library?: boolean;
     /** Set when the village started this session in one of its terminals. */
     terminalId: string | null;
     /** Claude Code's process; when it is gone, so is the session, even without an end event. */
@@ -74,6 +76,12 @@ export function findBundle(text: string | null | undefined): string | null {
     return (text ?? '').match(BUNDLE)?.[1]?.trim() || null;
 }
 
+/** The mark of a session about a topic, started from the library (ADR 0071), put before its first message. */
+export const LIBRARY_MARK = '[library]';
+
+/** Whether a message carries `LIBRARY_MARK`. */
+export const findLibrary = (text: string | null | undefined): boolean => (text ?? '').includes(LIBRARY_MARK);
+
 /** Whether two bundle names are the same bundle: names match whatever their case. */
 export const sameBundle = (a: string | null | undefined, b: string | null | undefined): boolean =>
     !!a && !!b && a.toLowerCase() === b.toLowerCase();
@@ -112,14 +120,15 @@ export function linkIssue(
     branch: string,
     pr: PullRequestRef | null = null,
     bundle: string | null = null,
+    library = false,
 ): Pick<HelperSession, 'key' | 'keySource'> {
     const key = previous?.key ?? null;
     const keySource = previous?.keySource ?? null;
     if (keySource === 'manual') {
         return { key, keySource };
     }
-    // The foreman of a bundle names its issues, but belongs to none of them.
-    if (bundle) {
+    // The foreman of a bundle names its issues, but belongs to none of them; a session from the library stays there.
+    if (bundle || library) {
         return { key: null, keySource: null };
     }
     const promptKey = findIssueKey(prompt);
@@ -146,14 +155,18 @@ export function linkIssue(
 export function nextSession(id: string, previous: Partial<HelperSession>, happening: Happening): HelperSession {
     const { event } = happening;
     // From the first message; a session recorded before pull requests were read gets it from there too.
-    const pr = previous.pr ?? findPullRequest(previous.firstPrompt || happening.prompt);
-    const marked = findBundle(previous.firstPrompt || happening.prompt);
+    const first = previous.firstPrompt || happening.prompt;
+    const atLibrary = previous.keySource !== 'manual' && (previous.library ?? findLibrary(first));
+    // A session from the library stands there, whatever pull request it mentions.
+    const pr = atLibrary ? null : (previous.pr ?? findPullRequest(first));
+    const marked = findBundle(first);
     const link = linkIssue(
         { key: previous.key ?? null, keySource: previous.keySource ?? null, firstPrompt: previous.firstPrompt ?? '' },
         happening.prompt,
         happening.branch,
         pr,
         marked,
+        atLibrary,
     );
     // A link you made by hand takes the helper away from its bundle.
     const bundle = link.keySource === 'manual' ? null : marked;
@@ -168,6 +181,7 @@ export function nextSession(id: string, previous: Partial<HelperSession>, happen
         project,
         pr,
         bundle,
+        library: link.keySource === 'manual' ? false : atLibrary,
         terminalId: happening.terminalId ?? previous.terminalId ?? null,
         pid: happening.pid ?? previous.pid ?? null,
         cwd: happening.cwd,

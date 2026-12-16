@@ -33,4 +33,6 @@ export interface TaskCatalog {
     overview?: PullRequestTask;
     /** A session with the foreman of a bundle (ADR 0066); may hold {title} and {keys}. */
     bundle?: PullRequestTask;
+    /** A session about a topic, started from the library (ADR 0071); may hold {question}. */
+    topic?: PullRequestTask;
 }

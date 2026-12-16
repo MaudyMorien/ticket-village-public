@@ -1451,6 +1451,83 @@ export function crystalImage(look: Crystal): string {
     return url;
 }
 
+let librarianUrl: string | null = null;
+
+/**
+ * The librarian behind her desk, as a portrait for the library's details (ADR 0071): auburn hair in a bun with
+ * a pencil through it, round glasses, a plum cardigan over a white blouse, a book open in her hands. 20 by 22
+ * pixels drawn at four times, as a data URL.
+ */
+export function librarianImage(): string {
+    if (librarianUrl) return librarianUrl;
+    const canvas = document.createElement('canvas');
+    canvas.width = 80;
+    canvas.height = 88;
+    const c = canvas.getContext('2d');
+    if (!c) return '';
+    c.scale(4, 4);
+    const hair = '#8a3f24',
+        hairDark = '#6a2e1a',
+        skin = '#f1c9a0',
+        skinShade = '#ddb08a',
+        cardigan = '#7a4a7a',
+        cardiganDark = '#5e3760',
+        ink = '#2a2233';
+    // The bun with a pencil through it.
+    R(c, 7, 0, 6, 3, hair);
+    R(c, 8, 0, 3, 1, '#a8573a');
+    R(c, 12, 0.5, 4, 0.5, '#f0c040');
+    R(c, 15.5, 0.5, 1, 0.5, '#e8a8a8');
+    // Hair around the face.
+    R(c, 5, 3, 10, 3, hair);
+    R(c, 4.5, 5, 2, 6, hair);
+    R(c, 13.5, 5, 2, 6, hair);
+    R(c, 5, 3, 10, 1, hairDark);
+    // The face, with a blush.
+    R(c, 6, 5, 8, 7, skin);
+    R(c, 13, 5, 1, 7, skinShade);
+    R(c, 6, 5, 8, 1, hair);
+    R(c, 7, 10, 1, 1, '#e8a090');
+    R(c, 12, 10, 1, 1, '#e8a090');
+    // Round glasses, the eyes looking at you.
+    R(c, 6.5, 7, 3, 2.5, ink);
+    R(c, 10.5, 7, 3, 2.5, ink);
+    R(c, 7, 7.5, 2, 1.5, '#dfeaf2');
+    R(c, 11, 7.5, 2, 1.5, '#dfeaf2');
+    R(c, 9.5, 7.5, 1, 0.5, ink);
+    R(c, 7.5, 8, 1, 1, ink);
+    R(c, 11.5, 8, 1, 1, ink);
+    R(c, 7, 7.5, 0.5, 0.5, '#ffffff');
+    R(c, 11, 7.5, 0.5, 0.5, '#ffffff');
+    // A small smile.
+    R(c, 9, 11, 2, 0.5, '#b0604f');
+    // The neck, the blouse collar and the cardigan.
+    R(c, 9, 12, 2, 1, skinShade);
+    R(c, 3, 13, 14, 9, cardigan);
+    R(c, 15, 13, 2, 9, cardiganDark);
+    R(c, 8, 13, 4, 3, '#f7f5ee');
+    R(c, 8, 13, 1, 1.5, '#dcd8cc');
+    R(c, 11, 13, 1, 1.5, '#dcd8cc');
+    R(c, 9.5, 14.5, 1, 6, cardiganDark);
+    R(c, 10, 16.5, 0.5, 0.5, '#f0c040');
+    R(c, 10, 18.5, 0.5, 0.5, '#f0c040');
+    // The book open in her hands.
+    R(c, 4, 17, 12, 4, '#c2412b');
+    R(c, 4.5, 17.5, 5, 3, '#f7f5ee');
+    R(c, 10.5, 17.5, 5, 3, '#f7f5ee');
+    R(c, 10, 17, 0.5, 4, '#8a2a1e');
+    for (const y of [18, 19, 20]) {
+        R(c, 5, y, 4, 0.5, '#b8b2a4');
+        R(c, 11, y, 4, 0.5, '#b8b2a4');
+    }
+    R(c, 3, 19, 2, 2, skin);
+    R(c, 15, 19, 2, 2, skin);
+    // The desk's edge.
+    R(c, 0, 21, 20, 1, '#8a5a32');
+    librarianUrl = canvas.toDataURL();
+    return librarianUrl;
+}
+
 /**
  * The laboratory (ADR 0047): white tiles under a glass dome, flasks in the window and a big flask beside the
  * door that bubbles while a helper tests. 40 by 36 pixels from (x, y).

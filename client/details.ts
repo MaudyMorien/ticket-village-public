@@ -73,6 +73,8 @@ const TERMINAL_ACTIONS = [
     'overview',
     'site-foreman',
     'site-resume',
+    'topic-start',
+    'topic-resume',
     'pr-task',
     'project-task',
     'resume-helper',
@@ -125,6 +127,8 @@ interface TaskRequest {
     purpose?: HelperPurpose | null;
     /** The bundle the helper is the foreman of (ADR 0066). */
     bundle?: string;
+    /** A session about a topic, at the library (ADR 0071). */
+    library?: boolean;
 }
 
 /** What the details need from the page: a wake-up wants the generator read more often. */
@@ -223,7 +227,19 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         else if (sel.kind === 'library')
             html = st.book
                 ? bookPanel(st.book, helperChoices())
-                : libraryPanel(st.shelves, st.libraryError, helperChoices(), st.tasks?.library?.label ?? null);
+                : libraryPanel(
+                      st.shelves,
+                      st.libraryError,
+                      helperChoices(),
+                      st.tasks?.library?.label ?? null,
+                      st.tasks?.topic
+                          ? {
+                                label: st.tasks.topic.label,
+                                running: st.sessions.filter(s => s.library),
+                                ended: st.history.filter(s => s.library).slice(0, 3),
+                            }
+                          : null,
+                  );
         else if (sel.kind === 'museum') {
             const crystal = st.crystal === null ? null : [...sel.crystals, sel.growing].find(c => c.start === st.crystal);
             html = crystal ? crystalPanel(crystal, crystal === sel.growing) : museumPanel(sel);
@@ -418,6 +434,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         pr,
         purpose = null,
         bundle,
+        library = false,
     }: TaskRequest): Promise<void> {
         const request: SendTaskRequest = {
             key,
@@ -429,9 +446,10 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             worktree: st.worktree,
             purpose,
             bundle: bundle ?? null,
+            library,
         };
         const result = await api.sendTask(request);
-        const at = project?.name ?? (bundle ? `bundle ${bundle}` : key);
+        const at = project?.name ?? (bundle ? `bundle ${bundle}` : library ? 'the library' : key);
         if (result.outcome === 'app') {
             const where =
                 result.focused || !result.error ? 'runs in the Claude app' : `runs in the Claude app, which did not open (${result.error})`;
@@ -842,6 +860,10 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             toast('Tell the helper what to do first.');
             return;
         }
+        if (act === 'topic-start' && !byId<HTMLTextAreaElement>('topicQuestion').value.trim()) {
+            toast('Say what it is about first.');
+            return;
+        }
         // Moving a house on asks first, in the details of that house: the modal stays.
         if (TERMINAL_ACTIONS.includes(act) && b.dataset.kind !== 'stage') setTimeout(() => modal.close(), 0);
         if (act === 'pr-task') prAction(b);
@@ -880,6 +902,8 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         } else if (act === 'copy-book-path' && st.book) copy(st.book.path, 'The path');
         else if (act === 'give-book') giveBook(b);
         else if (act === 'ask-library') askLibrary(b);
+        else if (act === 'topic-start') startTopic(b);
+        else if (act === 'topic-resume' && b.dataset.id) continueSession(b.dataset.id, 'the library', b);
         else if (act === 'new-issue') void newIssue(b);
         else if (act === 'draft-issue') draftIssue(b);
         else if (act === 'lab-start') startTest(b);
@@ -936,6 +960,22 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             bundle: name,
             prompt: fill(task.prompt, { title: name, keys: keys.join(', ') }),
             label: task.label.toLowerCase(),
+        });
+    }
+
+    /** A fresh helper about a topic, standing at the library (ADR 0071). */
+    function startTopic(button: HTMLButtonElement): void {
+        const task = st.tasks?.topic;
+        const question = byId<HTMLTextAreaElement>('topicQuestion').value.trim();
+        if (!task || !question) return;
+        const short = question.length > 30 ? `${question.slice(0, 30)}…` : question;
+        sendTask(button, {
+            key: null,
+            library: true,
+            forceNew: true,
+            title: short,
+            prompt: fill(task.prompt, { question }),
+            label: `a session about "${short}"`,
         });
     }
 

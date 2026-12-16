@@ -355,9 +355,15 @@ export function syncHelpers(): void {
                   : st.lay?.houses.find(h => h.key === session.key)) || null;
         const flat = home ? undefined : flatOf(session.key);
         const site = home || flat ? undefined : siteOf(session.bundle);
+        const library = home || flat || site || !session.library ? null : st.lay?.library;
         let tx: number;
         let ty: number;
-        if (pr && !home) {
+        if (library) {
+            // A session about a topic stands right of the library, where it was started (ADR 0071).
+            const n = (perHome.library = (perHome.library || 0) + 1);
+            tx = library.hx + 50 + (n - 1) * 10;
+            ty = library.hy + 40;
+        } else if (pr && !home) {
             // Beside the animal, close enough to brush it; a second helper stands behind the first.
             const n = (perHome[pen(pr)] = (perHome[pen(pr)] || 0) + 1);
             tx = pr.bx - 6 - (n - 1) * 10;

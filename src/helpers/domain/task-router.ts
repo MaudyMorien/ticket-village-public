@@ -52,8 +52,13 @@ export interface RoutingSituation {
  * message, you linked it by hand, or it works in a private project's folder. A key that only comes from the branch
  * is a guess: in a shared checkout every session there gets the branch's issue, whatever it works on.
  */
-export const surelyLinked = (session: Pick<HelperSession, 'keySource' | 'project' | 'pr' | 'bundle'>): boolean =>
-    !!session.project || !!session.pr || !!session.bundle || session.keySource === 'prompt' || session.keySource === 'manual';
+export const surelyLinked = (session: Pick<HelperSession, 'keySource' | 'project' | 'pr' | 'bundle' | 'library'>): boolean =>
+    !!session.project ||
+    !!session.pr ||
+    !!session.bundle ||
+    !!session.library ||
+    session.keySource === 'prompt' ||
+    session.keySource === 'manual';
 
 /**
  * A task goes to the helper that already knows the work item or project, in this order:

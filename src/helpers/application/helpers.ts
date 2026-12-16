@@ -3,7 +3,7 @@ import type { IssueKey } from '../../shared-kernel/issue-key.js';
 import type { ProjectId } from '../../shared-kernel/project-id.js';
 import type { PullRequestRef } from '../../shared-kernel/pull-request-ref.js';
 import { type HelperMemory, memoryOf } from '../domain/backpack.js';
-import { bundleMark, findBundle, type HelperSession } from '../domain/helper-session.js';
+import { bundleMark, findBundle, findLibrary, type HelperSession, LIBRARY_MARK } from '../domain/helper-session.js';
 import type { TaskCatalog } from '../domain/task.js';
 import { type Home, routeTask } from '../domain/task-router.js';
 import {
@@ -78,6 +78,8 @@ export interface StartHelperRequest {
     purpose?: HelperPurpose | null;
     /** The bundle it is the foreman of (ADR 0066); its prompt carries the mark. */
     bundle?: string | null;
+    /** A session about a topic, at the library (ADR 0071); its prompt carries the mark. */
+    library?: boolean;
 }
 
 /**
@@ -97,7 +99,17 @@ export class StartHelper {
         this.clock = clock;
     }
 
-    execute({ key, project, title, prompt, worktree, size, purpose = null, bundle = null }: StartHelperRequest): StartResult {
+    execute({
+        key,
+        project,
+        title,
+        prompt,
+        worktree,
+        size,
+        purpose = null,
+        bundle = null,
+        library = false,
+    }: StartHelperRequest): StartResult {
         if (!prompt.trim()) {
             throw new HelperRequestError('invalid', 'Send a prompt for the new helper.');
         }
@@ -105,14 +117,21 @@ export class StartHelper {
         if (project && !place) {
             throw new HelperRequestError('invalid', 'That project is not in projects.json.');
         }
-        const label = place?.name || (bundle ? `Bundle ${bundle}` : null) || key || title || 'Helper';
+        const label =
+            place?.name ||
+            (bundle ? `Bundle ${bundle}` : null) ||
+            (library ? `Library${title ? `: ${title}` : ''}` : null) ||
+            key ||
+            title ||
+            'Helper';
+        const marked = library && !findLibrary(prompt) ? `${LIBRARY_MARK} ${prompt}` : prompt;
         return this.starter.start({
-            key: project || bundle ? null : key,
+            key: project || bundle || library ? null : key,
             project,
             title: worktree ? `${label} ⎇` : label,
             cwd: place?.path || this.settings.cwd,
             // The mark makes the new helper the bundle's foreman (ADR 0066).
-            prompt: bundle && !findBundle(prompt) ? `${bundleMark(bundle)} ${prompt}` : prompt,
+            prompt: bundle && !findBundle(marked) ? `${bundleMark(bundle)} ${marked}` : marked,
             resume: null,
             worktree: worktree ? `village-${(project || key || 'helper').toLowerCase()}-${this.clock.now().toString(36)}` : null,
             size,
@@ -147,6 +166,7 @@ export class ContinueHelper {
         const label =
             (session.project && this.projects.find(session.project)?.name) ||
             (session.bundle ? `Bundle ${session.bundle}` : null) ||
+            (session.library ? 'Library' : null) ||
             session.key ||
             'Helper';
         return this.starter.start({
@@ -201,11 +221,14 @@ export class SendTask {
     async execute(request: SendTaskRequest): Promise<SendTaskOutcome> {
         const terminals = this.runtime.list();
         const route = routeTask({
-            home: request.bundle
-                ? { key: null, project: null, bundle: request.bundle }
-                : request.project
-                  ? { key: null, project: request.project }
-                  : { key: request.key, project: null, pr: request.pr ?? null },
+            // A topic from the library always gets a fresh helper (ADR 0071).
+            home: request.library
+                ? { key: null, project: null }
+                : request.bundle
+                  ? { key: null, project: null, bundle: request.bundle }
+                  : request.project
+                    ? { key: null, project: request.project }
+                    : { key: request.key, project: null, pr: request.pr ?? null },
             forceNew: request.forceNew,
             terminals,
             running: this.store.running(),
