@@ -662,6 +662,20 @@ export interface Bundle {
 
 export interface BundlesResponse {
     bundles: Bundle[];
+    /** The bundles you finished, the last one first: each a memorial stone in the epic district (ADR 0074). */
+    finished: FinishedBundle[];
+}
+
+export interface FinishedBundle {
+    name: string;
+    keys: string[];
+    /** ISO date. */
+    finishedAt: string;
+}
+
+/** POST /api/bundles/finish: takes a bundle away and keeps it as finished (ADR 0074). */
+export interface FinishBundleRequest {
+    name: string;
 }
 
 /** Puts an issue in a bundle, or takes it out; a bundle without issues is gone. */

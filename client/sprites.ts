@@ -3499,6 +3499,28 @@ export function siteHut(c: Ctx, x: number, y: number): void {
     R(c, x + 27, y - 4, 10, 2, '#8e8879');
 }
 
+/** A finished bundle's memorial stone (ADR 0074): a grey stone on a plinth with a gold plaque and a white helmet on top. */
+export const MEMORIAL_W = 16;
+export const MEMORIAL_H = 18;
+export function memorial(c: Ctx, x: number, y: number): void {
+    R(c, x + 1, y - 1, MEMORIAL_W - 2, 1, 'rgba(0,0,0,.25)');
+    // The plinth.
+    R(c, x, y - 4, MEMORIAL_W, 3, '#8e8879');
+    R(c, x, y - 4, MEMORIAL_W, 1, '#a9a393');
+    // The stone, lit from the left.
+    R(c, x + 2, y - 15, MEMORIAL_W - 4, 11, '#9a9a96');
+    R(c, x + 2, y - 15, 2, 11, '#b4b4af');
+    R(c, x + MEMORIAL_W - 4, y - 15, 2, 11, '#7d7d79');
+    // The gold plaque.
+    R(c, x + 4, y - 11, MEMORIAL_W - 8, 4, '#c9a227');
+    R(c, x + 5, y - 10, MEMORIAL_W - 10, 0.5, '#f0d77a');
+    R(c, x + 5, y - 8.5, MEMORIAL_W - 10, 0.5, '#f0d77a');
+    // The site manager's white helmet, left on top.
+    R(c, x + 5, y - 18, 6, 2, '#f4f4f0');
+    R(c, x + 4, y - 16, 8, 1, '#c9c9c2');
+    R(c, x + 7, y - 18.5, 2, 0.5, '#ffffff');
+}
+
 /** A bundle's site manager (ADR 0067): a white helmet, a blue jacket and a clipboard he ticks off now and then. */
 export function siteManager(c: Ctx, x: number, y: number, t: number): void {
     person(c, x, y, '#2f5d9e', '#f4f4f0', {});

@@ -2,6 +2,7 @@
 import type {
     BookResponse,
     Bundle,
+    FinishedBundle,
     GeneratorStatus,
     HelperRoom,
     Letter,
@@ -163,6 +164,8 @@ export const st = {
     sweepTicked: new Set<string>(),
     /** Your bundles of issues, and the one shown on the map (ADR 0064). */
     bundles: [] as Bundle[],
+    /** The bundles you finished, the last first: memorial stones in the epic district (ADR 0074). */
+    finishedBundles: [] as FinishedBundle[],
     bundleShown: prefs.get<string | null>('bundle', null),
     /** The map was laid out again outside a world read: the page fits it and rebuilds the labels. */
     relaid: false,
@@ -193,14 +196,16 @@ export async function loadSweeper(): Promise<SweeperStatus['last']> {
 
 /** Reads your bundles; forgets the shown one when it is gone. */
 export async function loadBundles(): Promise<void> {
-    setBundles((await api.bundles()).bundles);
+    const answer = await api.bundles();
+    setBundles(answer.bundles, answer.finished);
 }
 
-export function setBundles(bundles: Bundle[]): void {
+export function setBundles(bundles: Bundle[], finished: FinishedBundle[] = st.finishedBundles): void {
     st.bundles = bundles;
+    st.finishedBundles = finished;
     // Every bundle has a site hut in the epic district (ADR 0067): lay the map out again.
     if (st.world) {
-        st.lay = layoutWorld(st.world, bundles);
+        st.lay = layoutWorld(st.world, bundles, finished);
         st.relaid = true;
         syncHelpers();
     }
@@ -327,8 +332,12 @@ export function rectOf(obj: Selectable): [number, number, number, number] {
 
 // ---------- helpers ----------
 /** Gives every active session a figure and sends it to the door of its house. */
+// An active bundle's hut before the memorial stone of a finished one by that name.
 const siteOf = (name: string | null | undefined) =>
-    name ? st.lay?.sites.find(site => site.name.toLowerCase() === name.toLowerCase()) : undefined;
+    name
+        ? (st.lay?.sites.find(site => !site.finishedAt && site.name.toLowerCase() === name.toLowerCase()) ??
+          st.lay?.sites.find(site => site.name.toLowerCase() === name.toLowerCase()))
+        : undefined;
 
 const flatOf = (key: string | null) => (key ? st.lay?.flats.find(f => f.key === key) : undefined);
 
@@ -510,7 +519,7 @@ export function markMailRead(house: House): void {
 export async function loadWorld(fresh: boolean): Promise<World> {
     const world = await api.world(fresh);
     st.world = world;
-    st.lay = layoutWorld(world, st.bundles);
+    st.lay = layoutWorld(world, st.bundles, st.finishedBundles);
     syncHelpers();
     return world;
 }

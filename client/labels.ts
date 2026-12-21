@@ -67,7 +67,7 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
             if (district !== undefined && (lay.flats.length || lay.sites.length)) {
                 const at = plotPos(district);
                 const n = lay.flats.length;
-                const b = lay.sites.length;
+                const b = lay.sites.filter(site => !site.finishedAt).length;
                 const what = [n ? `${n} epic${n === 1 ? '' : 's'}` : '', b ? `${b} bundle${b === 1 ? '' : 's'}` : '']
                     .filter(Boolean)
                     .join(', ');
@@ -75,6 +75,10 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
             }
             for (const site of lay.sites) {
                 const n = site.keys.length;
+                if (site.finishedAt) {
+                    label(site, site.hx + 20, site.hy + 4, `${esc(site.name)} <small>finished</small>`, `Bundle ${site.name}: finished`);
+                    continue;
+                }
                 label(
                     site,
                     site.hx + 20,

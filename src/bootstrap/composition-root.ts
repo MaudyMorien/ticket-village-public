@@ -245,7 +245,7 @@ export function compose(cfg: Config) {
         helperRoutes(helpers, guard),
         generatorRoutes(generator, guard),
         sweeperRoutes(sweeper, guard),
-        bundleRoutes(new BundleIssues(new FileBundleStore(STATE_DIR)), guard),
+        bundleRoutes(new BundleIssues(new FileBundleStore(STATE_DIR), clock), guard),
         hostingRoutes(powerServer, guard, line => console.log(`${new Date().toISOString()} ${line}`)),
         terminalRoutes(helpers, runtime, guard),
         staticFiles({ publicDir: join(ROOT, 'public'), clientDir: join(ROOT, 'dist', 'client') }),

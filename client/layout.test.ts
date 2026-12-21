@@ -2,7 +2,18 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Issue, Project, PullRequest, World } from '../contract/index.js';
 import { DECORATION_LOOKS } from './decorations.js';
-import { BOOTH_LOOKS, boothLooks, flatLook, KENNEL_X, labelFlatKey, labelFlatsOf, layoutWorld, MAX_FLOORS, movingOut } from './layout.js';
+import {
+    BOOTH_LOOKS,
+    boothLooks,
+    flatLook,
+    KENNEL_X,
+    labelFlatKey,
+    labelFlatsOf,
+    layoutWorld,
+    MAX_FLOORS,
+    MAX_MEMORIALS,
+    movingOut,
+} from './layout.js';
 import { HOUSES_PER_ROW, mapShape, PENS, PLOT_W, T } from './map.js';
 
 const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
@@ -286,8 +297,8 @@ describe('layoutWorld', () => {
         );
         assert.equal(flat.done, 1);
         assert.equal(flat.total, 3);
-        const lowest = Math.max(...lay.villages.map(v => v.vy));
-        assert.ok(flat.hy > lowest * T, 'the district lies below the villages');
+        const mine = lay.villages.find(v => v.owner === 'me')!;
+        assert.ok(flat.hy > mine.vy * T, 'the district lies below your village');
     });
 
     it('keeps the work going on when an epic has more stories than floors', () => {
@@ -559,5 +570,32 @@ describe('labelFlatsOf', () => {
         assert.equal(flats[0]?.floors.length, MAX_FLOORS);
         assert.ok(flats[0]?.floors.every(f => f.status !== 'done'));
         assert.equal(flats[0]?.hidden, 3);
+    });
+});
+
+describe('memorial stones', () => {
+    it('puts the newest finished bundles after the huts, as many as fit', () => {
+        const finished = Array.from({ length: MAX_MEMORIALS + 2 }, (_, i) => ({
+            name: `B${i}`,
+            keys: ['CAM-1'],
+            finishedAt: '2026-12-21T10:00:00Z',
+        }));
+        const lay = layoutWorld(world([issue('CAM-4')]), [{ name: 'Open', keys: ['CAM-4'] }], finished);
+        assert.deepEqual(
+            lay.sites.map(s => [s.name, Boolean(s.finishedAt)]),
+            [['Open', false], ...finished.slice(0, MAX_MEMORIALS).map(f => [f.name, true])],
+        );
+    });
+});
+
+describe('the epic district', () => {
+    it('lies right below the hub row, above the villages that do not fit in the top row (ADR 0075)', () => {
+        const epic = { key: 'CAM-1', name: 'Epic' };
+        const people = ['acc-1', 'acc-2', 'acc-3', 'acc-4', 'acc-5'];
+        const lay = layoutWorld(world([issue('CAM-2', { epic }), ...people.map((owner, n) => issue(`CAM-${n + 10}`, { owner }))]));
+        const flat = lay.flats[0]!;
+        const rows = [...new Set(lay.villages.map(v => v.vy))].sort((a, b) => a - b);
+        assert.ok(rows.length >= 2);
+        assert.ok(flat.hy > rows[0]! * T && flat.hy < rows[1]! * T);
     });
 });

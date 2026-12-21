@@ -6,6 +6,7 @@ import type {
     AccIsland,
     Bundle,
     Decoration,
+    FinishedBundle,
     Issue,
     LabelGroupView,
     Project,
@@ -96,7 +97,12 @@ export interface Site {
     hy: number;
     /** The road below the district, where helpers walk to the hut. */
     roadY: number;
+    /** A finished bundle (ADR 0074): a memorial stone instead of a hut, and when it was finished. */
+    finishedAt?: string;
 }
+
+/** The most memorial stones of finished bundles in the epic district, the newest. */
+export const MAX_MEMORIALS = 6;
 
 /** Someone with a village: you, a colleague or a pull request author. */
 export interface Resident {
@@ -365,7 +371,7 @@ interface Group {
     streets: number;
 }
 
-export function layoutWorld(world: World, bundles: Bundle[] = []): Layout {
+export function layoutWorld(world: World, bundles: Bundle[] = [], finished: FinishedBundle[] = []): Layout {
     const people: People = { me: resident('me') };
     for (const issue of world.issues) {
         if (issue.owner && !people[issue.owner]) {
@@ -431,7 +437,9 @@ export function layoutWorld(world: World, bundles: Bundle[] = []): Layout {
     const housed = new Set(groups.flatMap(group => group.members.slice(0, group.streets * HOUSES_PER_ROW).map(issue => issue.key)));
     // The label groups get a flat each after the epics (ADR 0073), your bundles a site hut after those (ADR 0067).
     const epics = [...epicsOf(world.issues, housed), ...labelFlatsOf(world.labelGroups ?? [])];
-    const epicPlots = Math.ceil((epics.length + bundles.length) / FLATS_PER_PLOT);
+    // A finished bundle leaves a memorial stone after the huts (ADR 0074).
+    const memorials = finished.slice(0, MAX_MEMORIALS);
+    const epicPlots = Math.ceil((epics.length + bundles.length + memorials.length) / FLATS_PER_PLOT);
 
     // One row more than the villages need: the hub with the pens and the square, second from the top.
     // Then whole rows for the epic district.
@@ -481,7 +489,16 @@ export function layoutWorld(world: World, bundles: Bundle[] = []): Layout {
     const flats: Flat[] = epics.map((epic, n) => {
         return { ...epic, ...lotAt(n) };
     });
-    const sites: Site[] = bundles.map((bundle, i) => ({ kind: 'site', name: bundle.name, keys: bundle.keys, ...lotAt(epics.length + i) }));
+    const sites: Site[] = [
+        ...bundles.map((bundle, i) => ({ kind: 'site' as const, name: bundle.name, keys: bundle.keys, ...lotAt(epics.length + i) })),
+        ...memorials.map((done, i) => ({
+            kind: 'site' as const,
+            name: done.name,
+            keys: done.keys,
+            finishedAt: done.finishedAt,
+            ...lotAt(epics.length + bundles.length + i),
+        })),
+    ];
     const houses: House[] = [];
     const projectHouses: ProjectHouse[] = [];
     villages.forEach(village => {

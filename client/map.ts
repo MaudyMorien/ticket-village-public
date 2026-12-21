@@ -212,24 +212,26 @@ export function decorationSlots(): { x: number; y: number }[] {
 /** The plot slots of the hub row, which hold no village. */
 export const isHubSlot = (index: number): boolean => plotRowOf(index) === HUB_ROW;
 
-/** The plot slots that hold a village, in order: every slot outside the hub row, as far as there are villages. */
+/** How many whole plot rows the epic district takes. */
+const epicRows = (): number => Math.ceil(EPIC_PLOTS / PLOT_COLS);
+
+/** The plot rows of the epic district: right below the hub row, above the villages of your colleagues (ADR 0075). */
+const isEpicRow = (row: number): boolean => row > HUB_ROW && row <= HUB_ROW + epicRows();
+
+/** The plot slots that hold a village, in order: every slot outside the hub row and the epic district, as far as there are villages. */
 export const villageSlots = (): number[] =>
     Array.from({ length: PLOT_ROWS * PLOT_COLS }, (_, i) => i)
-        .filter(i => !isHubSlot(i))
+        .filter(i => !isHubSlot(i) && !isEpicRow(plotRowOf(i)))
         .slice(0, VILLAGE_COUNT);
 
 /**
- * The plot slots of the epic district: whole rows after the last village, outside the hub row, so the flats
- * stand together in a district of their own.
+ * The plot slots of the epic district: whole rows right below the hub row, so the flats stand together in a
+ * district of their own, close to your own village (ADR 0075).
  */
-export const epicSlots = (): number[] => {
-    if (!EPIC_PLOTS) return [];
-    const villages = villageSlots();
-    const from = villages.length ? (plotRowOf(villages[villages.length - 1]) + 1) * PLOT_COLS : 0;
-    return Array.from({ length: PLOT_ROWS * PLOT_COLS }, (_, i) => i)
-        .filter(i => i >= from && !isHubSlot(i))
+export const epicSlots = (): number[] =>
+    Array.from({ length: PLOT_ROWS * PLOT_COLS }, (_, i) => i)
+        .filter(i => isEpicRow(plotRowOf(i)))
         .slice(0, EPIC_PLOTS);
-};
 
 export interface MapOptions {
     /** How many plots hold a village; the rest grows into woods. */

@@ -1005,6 +1005,17 @@ export function sitePanel(
                 : `<li><b>${esc(row.key)}</b> <span class="muted">not in the sprint</span></li>`;
         })
         .join('');
+    if (site.finishedAt) {
+        const when = new Date(site.finishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        return `
+        <div class="p-head"><span>Bundle</span><span class="type t-tower">Memorial stone</span></div>
+        <div class="p-body">
+            <h2>${esc(site.name)}</h2>
+            <p class="muted">Finished on ${esc(when)}, with ${site.keys.length} issue${site.keys.length === 1 ? '' : 's'}.</p>
+            <ul class="list">${site.keys.map(key => `<li><b>${esc(key)}</b></li>`).join('')}</ul>
+            ${last ? `<div class="box"><p class="section-title">The site manager</p><div class="actions">${button('site-resume', 'Continue the last session', false, ` data-id="${esc(last.id)}"`)}</div></div>` : ''}
+        </div>`;
+    }
     const buttons = [
         working?.terminalId ? button('open-term', 'Open terminal', true, ` data-id="${esc(working.terminalId)}"`) : '',
         last ? button('site-resume', 'Continue the last session', true, ` data-id="${esc(last.id)}"`) : '',
@@ -1024,6 +1035,8 @@ export function sitePanel(
                 ${state}
                 ${buttons ? `<div class="actions">${buttons}</div>` : ''}
             </div>
+            <div class="actions">${button('bundle-finish', 'Finish the bundle', false)}</div>
+            <p class="muted">Finishing takes the hut away and leaves a memorial stone; the issues stay as they are in Jira.</p>
         </div>`;
 }
 

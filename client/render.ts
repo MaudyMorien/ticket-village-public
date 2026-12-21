@@ -595,6 +595,11 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             // A site hut per bundle, with its site manager in front (ADR 0067); the shown bundle flies a pennant.
             for (const site of lay.sites) {
                 if (!seen(site.hx, site.hy - S.SITE_H)) continue;
+                // A finished bundle leaves a memorial stone (ADR 0074).
+                if (site.finishedAt) {
+                    S.memorial(sctx, site.hx + 12, site.hy);
+                    continue;
+                }
                 S.siteHut(sctx, site.hx, site.hy);
                 S.siteManager(sctx, site.hx - 6, site.hy - 12, reduceMotion ? 0 : t);
                 if (site.name === st.bundleShown) S.pennant(sctx, site.hx + S.SITE_W - 4, site.hy - S.SITE_H - 15, reduceMotion ? 0 : t);

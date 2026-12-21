@@ -844,7 +844,8 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
     async function putInBundle(name: string, key: string, inside: boolean): Promise<void> {
         const isNew = !st.bundles.some(b => b.name.toLowerCase() === name.toLowerCase());
         try {
-            setBundles((await api.bundle({ name, key, in: inside })).bundles);
+            const answer = await api.bundle({ name, key, in: inside });
+            setBundles(answer.bundles, answer.finished);
             if (isNew && inside) showBundle(st.bundles.find(b => b.name.toLowerCase() === name.toLowerCase())?.name ?? null);
         } catch (err) {
             toast(`Could not change the bundle: ${(err as Error).message}`);
@@ -937,6 +938,21 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             const item = (b.dataset.list === 'others' ? board?.others : board?.mine)?.[Number(b.dataset.i)];
             if (item && act === 'mayor-act') mayorAct(b, item);
             if (item?.target) deps.focus(item.target);
+        } else if (act === 'bundle-finish' && sel.kind === 'site' && !sel.finishedAt) {
+            b.disabled = true;
+            const name = sel.name;
+            api.finishBundle({ name })
+                .then(answer => {
+                    setBundles(answer.bundles, answer.finished);
+                    const stone = st.lay?.sites.find(site => site.finishedAt && site.name === name);
+                    if (stone) select(stone);
+                    toast(`${name} is finished: a memorial stone stands in its place.`, 'ok');
+                    changed();
+                })
+                .catch((err: Error) => {
+                    b.disabled = false;
+                    toast(`Could not finish the bundle: ${err.message}`);
+                });
         } else if (act === 'site-foreman' && sel.kind === 'site') {
             startBundleForeman(sel.name, sel.keys, b);
         } else if (act === 'site-resume' && sel.kind === 'site' && b.dataset.id) {

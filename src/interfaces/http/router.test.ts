@@ -19,7 +19,7 @@ import { terminalRoutes, type TerminalUseCases } from './terminal-routes.js';
 import { villageRoutes } from './village-routes.js';
 import { bundleRoutes } from './bundle-routes.js';
 import { BundleIssues } from '../../work/application/bundle-issues.js';
-import type { Bundles } from '../../work/domain/bundle.js';
+import type { Bundles, FinishedBundle } from '../../work/domain/bundle.js';
 
 const ORIGIN = 'http://village.test';
 const book = {
@@ -151,10 +151,15 @@ before(async () => {
             line => logged.push(line),
         ),
         bundleRoutes(
-            new BundleIssues({
-                all: () => bundleStore,
-                save: bundles => void (bundleStore = bundles),
-            }),
+            new BundleIssues(
+                {
+                    all: () => bundleStore,
+                    save: bundles => void (bundleStore = bundles),
+                    finished: () => finishedStore,
+                    saveFinished: finished => void (finishedStore = finished),
+                },
+                { now: () => Date.parse('2026-12-21T10:00:00Z') },
+            ),
             guard,
         ),
         staticFiles({ publicDir: dir, clientDir: join(dir, 'client') }),
@@ -177,6 +182,7 @@ const post = (path: string, body: unknown, origin: string | null = ORIGIN, metho
     });
 
 let bundleStore: Bundles = {};
+let finishedStore: FinishedBundle[] = [];
 const handedOver: string[] = [];
 const logged: string[] = [];
 
@@ -388,12 +394,24 @@ describe('HTTP interface', () => {
     it('puts issues in a bundle and takes them out, only from the village', async () => {
         assert.equal((await post('/api/bundles', { name: ' SprayPay ', key: 'cam-1', in: true })).status, 200);
         const answer = await post('/api/bundles', { name: 'spraypay', key: 'CAM-2', in: true });
-        assert.deepEqual(await answer.json(), { bundles: [{ name: 'SprayPay', keys: ['CAM-1', 'CAM-2'] }] });
+        assert.deepEqual(await answer.json(), { bundles: [{ name: 'SprayPay', keys: ['CAM-1', 'CAM-2'] }], finished: [] });
         assert.equal((await post('/api/bundles', { name: '', key: 'CAM-3', in: true })).status, 400);
         assert.equal((await post('/api/bundles', { name: 'A', key: 'nope', in: true })).status, 400);
         assert.equal((await post('/api/bundles', { name: 'A', key: 'CAM-3', in: true }, 'http://evil.test')).status, 403);
         await post('/api/bundles', { name: 'SprayPay', key: 'CAM-1', in: false });
         const listed = await fetch(`${base}/api/bundles`);
-        assert.deepEqual(await listed.json(), { bundles: [{ name: 'SprayPay', keys: ['CAM-2'] }] });
+        assert.deepEqual(await listed.json(), { bundles: [{ name: 'SprayPay', keys: ['CAM-2'] }], finished: [] });
+    });
+
+    it('finishes a bundle, keeping it as finished, only from the village', async () => {
+        await post('/api/bundles', { name: 'Done', key: 'CAM-7', in: true });
+        assert.equal((await post('/api/bundles/finish', { name: 'done' }, 'http://evil.test')).status, 403);
+        assert.equal((await post('/api/bundles/finish', { name: 'Nothing' })).status, 404);
+        const answer = (await (await post('/api/bundles/finish', { name: 'done' })).json()) as {
+            bundles: { name: string }[];
+            finished: unknown;
+        };
+        assert.ok(!answer.bundles.some(b => b.name === 'Done'));
+        assert.deepEqual(answer.finished, [{ name: 'Done', keys: ['CAM-7'], finishedAt: '2026-12-21T10:00:00.000Z' }]);
     });
 });

@@ -5,6 +5,17 @@ export type Bundles = Record<string, string[]>;
 
 export const MAX_NAME = 40;
 
+/** A bundle you finished (ADR 0074): it leaves a memorial stone in the epic district. */
+export interface FinishedBundle {
+    name: string;
+    keys: string[];
+    /** ISO date. */
+    finishedAt: string;
+}
+
+/** The most finished bundles kept; the oldest go first. */
+export const MAX_FINISHED = 30;
+
 /** A name as you typed it, with its spaces tidied; null when it is empty or too long. */
 export function bundleName(raw: unknown): string | null {
     if (typeof raw !== 'string') return null;

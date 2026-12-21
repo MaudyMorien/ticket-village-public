@@ -1,6 +1,6 @@
 # 0032. Epics are flats in a district of their own
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0075](0075-the-epic-district-lies-below-the-square.md)
 - **Date:** 2026-12-03
 
 ## Context
