@@ -89,8 +89,10 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
                     f,
                     f.hx + 24,
                     f.hy + 4,
-                    `${esc(f.key.split('-').pop())} <small>${f.done}/${f.total}${more}</small>`,
-                    `${f.name} (${f.key}): ${f.done} of ${f.total} stories done`,
+                    `${esc(f.label ?? f.key.split('-').pop())} <small>${f.done}/${f.total}${more}</small>`,
+                    f.label
+                        ? `Label ${f.label}: ${f.done} of ${f.total} issues done`
+                        : `${f.name} (${f.key}): ${f.done} of ${f.total} stories done`,
                 );
             }
             if (SQUARE) {

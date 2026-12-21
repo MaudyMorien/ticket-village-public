@@ -257,6 +257,21 @@ export interface World {
     acc: AccIsland | null;
     /** Every merged pull request of yours since the village first saw one, oldest first. */
     decorations: Decoration[];
+    /** The issues with each label in JIRA_LABEL_GROUPS, in or out of the sprint, as flats (ADR 0073). */
+    labelGroups?: LabelGroupView[];
+}
+
+/** The issues with one label, and the order to take them in once a helper set it (ADR 0073). */
+export interface LabelGroupView {
+    label: string;
+    issues: Issue[];
+    /** Issue keys first to last; empty before an order is set. */
+    order: string[];
+}
+
+/** POST /api/labels/:label/order: a helper sets the order of a label group you agreed with (ADR 0073). */
+export interface LabelOrderRequest {
+    keys: string[];
 }
 
 export type SessionState = 'idle' | 'working' | 'waiting' | 'ended';
@@ -282,6 +297,8 @@ export interface Session {
     bundle?: string | null;
     /** A session about a topic, started from the library (ADR 0071): it stands there. */
     library?: boolean;
+    /** The label group it is the foreman of, from `[label: name]` in its first message (ADR 0073). */
+    labelGroup?: string | null;
     /** The issues a library session's first message names (ADR 0072). */
     mentions?: string[];
     /** Set when the village started this session in one of its terminals. */
@@ -406,6 +423,8 @@ export interface Tasks {
     overview?: PrTask;
     /** A session with the foreman of one of your bundles (ADR 0066); {title} is its name, {keys} its issues. */
     bundle?: PrTask;
+    /** The foreman of a label group (ADR 0073); {label} is the label, {keys} its open issues. */
+    label?: PrTask;
     /** A session about a topic from the library (ADR 0071); {question} is what you ask. */
     topic?: PrTask;
 }
@@ -509,6 +528,8 @@ export interface SendTaskRequest {
     bundle?: string | null;
     /** A session about a topic at the library (ADR 0071): always a new helper. */
     library?: boolean;
+    /** The label group the helper is the foreman of (ADR 0073): a helper already on it gets the task. */
+    labelGroup?: string | null;
     cols?: number;
     rows?: number;
 }

@@ -75,5 +75,9 @@
   "topic": {
     "label": "Ask the librarian",
     "prompt": "Help me with this: {question}\n\nFirst look in the library for what matters to it: the memory notes of Claude Code in ~/.claude/projects/*/memory/, a folder per project. Read the MEMORY.md index of each folder, then open only the notes that matter here. Read the CLAUDE.md and AGENTS.md of a repository before you look in it. Read the Jira issues and pull requests it names. Tell me briefly which notes you read, then answer. Do not change code, notes or Jira, and post nothing without my yes."
+  },
+  "label": {
+    "label": "Ask the foreman for an order and groups",
+    "prompt": "Be the foreman of the issues with label {label}: {keys}. They have no epic and no order yet, and get no epics. Read each issue in Jira (description, status, links and comments) and look in the code of the repositories they touch. Propose: groups of issues per repository; within each group the order to do them in, with a reason for each; one order over all groups; and the links between them, \"blocks\" where one has to be done before another can start, \"relates to\" where they touch without an order. Say which one I should pick up first. Do not change code or Jira. Once I agree: add the links that are not there yet in Jira, and set the order in the village with a POST to http://localhost:4747/api/labels/{label}/order with header Origin: http://localhost:4747 and body {\"keys\": [first to last]}."
   }
 }

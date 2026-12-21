@@ -9,6 +9,7 @@ import {
     findBundle,
     type HelperSession,
     LIBRARY_MARK,
+    labelMark,
     linkIssue,
     nextSession,
 } from './helper-session.js';
@@ -207,5 +208,18 @@ describe('nextSession and the library', () => {
         };
         const next = nextSession('s1', linked, { ...base, event: 'Stop', lastMessage: 'Done.' });
         assert.deepEqual([next.library, next.key], [false, 'CAM-5']);
+    });
+});
+
+describe('nextSession and label groups', () => {
+    it("is a label group's foreman by the mark, and belongs to none of the issues it names", () => {
+        const started = nextSession('s1', {}, { ...base, event: 'SessionStart', prompt: '' });
+        const next = nextSession('s1', started, {
+            ...base,
+            event: 'UserPromptSubmit',
+            prompt: `${labelMark('security')} Order CAM-9908 and CAM-9909.`,
+            branch: 'feature/CAM-1',
+        });
+        assert.deepEqual([next.labelGroup, next.key, next.library], ['security', null, false]);
     });
 });

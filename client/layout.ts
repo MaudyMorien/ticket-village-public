@@ -1,7 +1,19 @@
 // Turns the world (issues and PRs) into positions on the map.
 import { type Season, seasonOf, seasonStart } from './clock.js';
 import { type Crystal, crystalsOf, type DecorationLook, growingCrystal, lookOf } from './decorations.js';
-import type { AccBooth, AccIsland, Bundle, Decoration, Issue, Project, PullRequest, Reviewer, Stage, World } from '../contract/index.js';
+import type {
+    AccBooth,
+    AccIsland,
+    Bundle,
+    Decoration,
+    Issue,
+    LabelGroupView,
+    Project,
+    PullRequest,
+    Reviewer,
+    Stage,
+    World,
+} from '../contract/index.js';
 import {
     boothPos,
     configureMap,
@@ -69,6 +81,9 @@ export interface Flat {
     hy: number;
     /** The road below the district, where helpers walk to the flat. */
     roadY?: number;
+    /** A label group's flat (ADR 0073): its label, and every issue in its order, first to do first. */
+    label?: string;
+    list?: Floor[];
 }
 
 /** A bundle's site hut in the epic district, with its site manager in front (ADR 0067). */
@@ -414,8 +429,8 @@ export function layoutWorld(world: World, bundles: Bundle[] = []): Layout {
 
     // The epics with a story in a house get a flat each in the epic district (ADR 0032).
     const housed = new Set(groups.flatMap(group => group.members.slice(0, group.streets * HOUSES_PER_ROW).map(issue => issue.key)));
-    const epics = epicsOf(world.issues, housed);
-    // Your bundles get a site hut each after the flats (ADR 0067).
+    // The label groups get a flat each after the epics (ADR 0073), your bundles a site hut after those (ADR 0067).
+    const epics = [...epicsOf(world.issues, housed), ...labelFlatsOf(world.labelGroups ?? [])];
     const epicPlots = Math.ceil((epics.length + bundles.length) / FLATS_PER_PLOT);
 
     // One row more than the villages need: the hub with the pens and the square, second from the top.
@@ -646,6 +661,48 @@ export function epicsOf(issues: Issue[], housed: Set<string>): Omit<Flat, 'hx' |
                 hidden: stories.length - shown.length,
                 done: stories.filter(story => story.status === 'done').length,
                 total: stories.length,
+                look: flatLook(key),
+            };
+        });
+}
+
+/** The key of a label group's flat (ADR 0073); no issue key looks like it. */
+export const labelFlatKey = (label: string): string => `label:${label.toLowerCase()}`;
+
+const floorOf = (issue: Issue): Floor => ({
+    key: issue.key,
+    title: issue.title,
+    status: issue.status,
+    owner: issue.owner,
+    ...(issue.blockedBy ? { blockedBy: issue.blockedBy } : {}),
+    ...(issue.blocks ? { blocks: issue.blocks } : {}),
+    ...(issue.relates ? { relates: issue.relates } : {}),
+});
+
+/**
+ * A flat per label group with an issue (ADR 0073). Its issues in the order the foreman set, the rest after
+ * them by key. The floors hold the first to do from the bottom up, on top of the last ones done.
+ */
+export function labelFlatsOf(groups: LabelGroupView[]): Omit<Flat, 'hx' | 'hy'>[] {
+    return groups
+        .filter(group => group.issues.length)
+        .map(group => {
+            const rank = new Map(group.order.map((key, i) => [key, i]));
+            const list = [...group.issues].sort((a, b) => (rank.get(a.key) ?? Infinity) - (rank.get(b.key) ?? Infinity) || byNumber(a, b));
+            const done = list.filter(issue => issue.status === 'done');
+            const open = list.filter(issue => issue.status !== 'done').slice(0, MAX_FLOORS);
+            const shown = [...done.slice(Math.max(0, done.length - (MAX_FLOORS - open.length))), ...open];
+            const key = labelFlatKey(group.label);
+            return {
+                kind: 'flat' as const,
+                key,
+                name: group.label,
+                label: group.label,
+                floors: shown.map(floorOf),
+                list: list.map(floorOf),
+                hidden: list.length - shown.length,
+                done: done.length,
+                total: list.length,
                 look: flatLook(key),
             };
         });

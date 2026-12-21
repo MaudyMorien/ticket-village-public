@@ -101,6 +101,7 @@ export const helperRoutes =
                 purpose: body.purpose === 'test' ? 'test' : null,
                 bundle: bundleName(body.bundle),
                 library: body.library === true,
+                labelGroup: typeof body.labelGroup === 'string' && body.labelGroup.trim() ? body.labelGroup.trim().slice(0, 40) : null,
                 size: sizeOf(body),
             });
             sendJson(res, 200, result);

@@ -10,6 +10,7 @@ import type {
 import type { CommentOnWorkItem } from '../../work/application/comment-on-work-item.js';
 import type { CreateWorkItem } from '../../work/application/create-work-item.js';
 import type { DescribeWorkItem } from '../../work/application/describe-work-item.js';
+import type { OrderLabelGroup } from '../../work/application/order-label-group.js';
 import { MOVABLE_STAGES, type MoveWorkItem } from '../../work/application/move-work-item.js';
 import type { AskTester } from '../../work/application/tester-asks.js';
 import { BadRequest, keyFrom, readJson, type RequestGuard, requireVillage, type Route, sendJson } from './http.js';
@@ -22,6 +23,7 @@ const TESTER = /^\/api\/issues\/([^/]+)\/tester$/;
 const STAGE = /^\/api\/issues\/([^/]+)\/stage$/;
 const COMMENTS = /^\/api\/issues\/([^/]+)\/comments$/;
 const COMMENT = /^\/api\/issues\/([^/]+)\/comments\/([^/]+)$/;
+const LABEL_ORDER = /^\/api\/labels\/([^/]+)\/order$/;
 const DESCRIPTION = /^\/api\/issues\/([^/]+)\/description$/;
 
 /**
@@ -33,6 +35,7 @@ const DESCRIPTION = /^\/api\/issues\/([^/]+)\/description$/;
  * POST /api/issues/:key/comments { text }: a helper places a comment you agreed to, in your name (ADR 0053).
  * POST /api/issues/:key/comments/:id { text }: a helper rewrites one of your comments (ADR 0057).
  * GET /api/issues/:key/description: what an issue is about, as plain text (ADR 0069).
+ * POST /api/labels/:label/order { keys }: a helper sets the order of a label group you agreed with (ADR 0073).
  */
 export const villageRoutes =
     (
@@ -44,8 +47,25 @@ export const villageRoutes =
         moveWorkItem: Pick<MoveWorkItem, 'execute'> | null = null,
         commentOnWorkItem: Pick<CommentOnWorkItem, 'execute' | 'edit'> | null = null,
         describeWorkItem: Pick<DescribeWorkItem, 'execute'> | null = null,
+        orderLabelGroup: Pick<OrderLabelGroup, 'execute'> | null = null,
     ): Route =>
     async (req, res, url) => {
+        const labelOrder = url.pathname.match(LABEL_ORDER);
+        if (labelOrder && req.method === 'POST' && orderLabelGroup && guard) {
+            requireVillage(guard, req, 'Send the village as Origin to set an order.');
+            const body = await readJson(req);
+            if (!Array.isArray(body.keys) || body.keys.some(k => typeof k !== 'string')) {
+                throw new BadRequest(400, 'Send the issue keys as a list, first to last.');
+            }
+            try {
+                orderLabelGroup.execute(decodeURIComponent(labelOrder[1] ?? ''), body.keys as string[]);
+            } catch (err) {
+                if (err instanceof RangeError) throw new BadRequest(400, err.message);
+                throw err;
+            }
+            sendJson(res, 200, { ok: true } satisfies OkResponse);
+            return true;
+        }
         const description = url.pathname.match(DESCRIPTION);
         if (description && req.method === 'GET' && describeWorkItem) {
             const key = keyFrom(decodeURIComponent(description[1] ?? ''));

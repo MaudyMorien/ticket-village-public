@@ -131,6 +131,8 @@ interface TaskRequest {
     bundle?: string;
     /** A session about a topic, at the library (ADR 0071). */
     library?: boolean;
+    /** The label group the helper is the foreman of (ADR 0073). */
+    labelGroup?: string;
 }
 
 /** What the details need from the page: a wake-up wants the generator read more often. */
@@ -255,7 +257,25 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                 running: st.sessions,
                 history: st.history,
             });
-        else if (sel.kind === 'flat')
+        else if (sel.kind === 'flat' && sel.label) {
+            const label = sel.label;
+            const mine = (s: { labelGroup?: string | null }) => s.labelGroup?.toLowerCase() === label.toLowerCase();
+            html = flatPanel(
+                sel,
+                ctx.people,
+                ctx.site,
+                new Set(lay?.houses.map(h => h.key) ?? []),
+                {
+                    order: st.tasks?.label?.label ?? null,
+                    overview: null,
+                    helpers: [...st.helpers.values()].filter(h => mine(h.session)),
+                    terminals: [],
+                    liveTerminals: dock.live(),
+                    last: st.history.find(mine) ?? null,
+                },
+                (st.world?.labelGroups?.find(g => g.label === label)?.order.length ?? 0) > 0,
+            );
+        } else if (sel.kind === 'flat')
             html = flatPanel(sel, ctx.people, ctx.site, new Set(lay?.houses.map(h => h.key) ?? []), {
                 order: st.tasks?.epic?.label ?? null,
                 overview: st.tasks?.overview?.label ?? null,
@@ -438,6 +458,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         purpose = null,
         bundle,
         library = false,
+        labelGroup,
     }: TaskRequest): Promise<void> {
         const request: SendTaskRequest = {
             key,
@@ -450,9 +471,10 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             purpose,
             bundle: bundle ?? null,
             library,
+            labelGroup: labelGroup ?? null,
         };
         const result = await api.sendTask(request);
-        const at = project?.name ?? (bundle ? `bundle ${bundle}` : library ? 'the library' : key);
+        const at = project?.name ?? (bundle ? `bundle ${bundle}` : labelGroup ? `label ${labelGroup}` : library ? 'the library' : key);
         if (result.outcome === 'app') {
             const where =
                 result.focused || !result.error ? 'runs in the Claude app' : `runs in the Claude app, which did not open (${result.error})`;
@@ -929,12 +951,22 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             });
         } else if (act === 'resume-helper' && sel.kind === 'flat' && b.dataset.id) {
             b.disabled = true;
-            dock.resume(sel.key, b.dataset.id)
+            dock.resume(sel.label ? null : sel.key, b.dataset.id)
                 .then(result => resumed(result, sel.key))
                 .catch((err: Error) => {
                     b.disabled = false;
                     toast(`Could not continue the helper: ${err.message}`);
                 });
+        } else if (act === 'foreman' && sel.kind === 'flat' && sel.label && st.tasks?.label) {
+            const task = st.tasks.label;
+            const open = (sel.list ?? sel.floors).filter(floor => floor.status !== 'done').map(floor => floor.key);
+            sendTask(b, {
+                key: null,
+                labelGroup: sel.label,
+                title: `Label ${sel.label}`,
+                prompt: fill(task.prompt, { label: sel.label, keys: open.join(', ') }),
+                label: task.label.toLowerCase(),
+            });
         } else if (act === 'foreman' && sel.kind === 'flat' && st.tasks?.epic) {
             const task = st.tasks.epic;
             sendTask(b, { key: sel.key, prompt: fill(task.prompt, { key: sel.key, title: sel.name }), label: task.label.toLowerCase() });

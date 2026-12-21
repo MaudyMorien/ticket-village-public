@@ -102,7 +102,7 @@ The village can run in the background: a LaunchAgent on macOS (`~/Library/Launch
 
 Create an API token at https://id.atlassian.com/manage-profile/security/api-tokens and put it in `.env` with your Jira site and e-mail address. `.env` is git-ignored.
 
-By default "your issues" are the ones assigned to you in an open sprint, the same set as your sprint board. Change `JIRA_JQL` to taste, or limit the sprint to some projects with `JIRA_PROJECTS`. Status names are matched to board lanes with `JIRA_REVIEW_STATUSES`, `JIRA_ACC_STATUSES` (Testing), `JIRA_STAGING_STATUSES` and `JIRA_DONE_STATUSES`; see `.env.example`. Point `JIRA_STAKEHOLDER_FIELD` at the field that says who tests an issue (a "Stakeholders" field, say `customfield_10044`) to see who to ask; whether you asked is kept in `state/testers-asked.json`, not in Jira.
+By default "your issues" are the ones assigned to you in an open sprint, the same set as your sprint board. Change `JIRA_JQL` to taste, or limit the sprint to some projects with `JIRA_PROJECTS`. Status names are matched to board lanes with `JIRA_REVIEW_STATUSES`, `JIRA_ACC_STATUSES` (Testing), `JIRA_STAGING_STATUSES` and `JIRA_DONE_STATUSES`; see `.env.example`. Point `JIRA_STAKEHOLDER_FIELD` at the field that says who tests an issue (a "Stakeholders" field, say `customfield_10044`) to see who to ask; whether you asked is kept in `state/testers-asked.json`, not in Jira. Name labels in `JIRA_LABEL_GROUPS` (say `security`) to get a flat per label with all its issues, also outside the sprint, and a foreman who proposes groups per repository, an order and links.
 
 ### GitHub
 

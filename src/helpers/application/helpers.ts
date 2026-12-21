@@ -3,7 +3,15 @@ import type { IssueKey } from '../../shared-kernel/issue-key.js';
 import type { ProjectId } from '../../shared-kernel/project-id.js';
 import type { PullRequestRef } from '../../shared-kernel/pull-request-ref.js';
 import { type HelperMemory, memoryOf } from '../domain/backpack.js';
-import { bundleMark, findBundle, findLibrary, type HelperSession, LIBRARY_MARK } from '../domain/helper-session.js';
+import {
+    bundleMark,
+    findBundle,
+    findLabelGroup,
+    findLibrary,
+    type HelperSession,
+    labelMark,
+    LIBRARY_MARK,
+} from '../domain/helper-session.js';
 import type { TaskCatalog } from '../domain/task.js';
 import { type Home, routeTask } from '../domain/task-router.js';
 import {
@@ -80,6 +88,8 @@ export interface StartHelperRequest {
     bundle?: string | null;
     /** A session about a topic, at the library (ADR 0071); its prompt carries the mark. */
     library?: boolean;
+    /** The label group it is the foreman of (ADR 0073); its prompt carries the mark. */
+    labelGroup?: string | null;
 }
 
 /**
@@ -109,6 +119,7 @@ export class StartHelper {
         purpose = null,
         bundle = null,
         library = false,
+        labelGroup = null,
     }: StartHelperRequest): StartResult {
         if (!prompt.trim()) {
             throw new HelperRequestError('invalid', 'Send a prompt for the new helper.');
@@ -120,13 +131,19 @@ export class StartHelper {
         const label =
             place?.name ||
             (bundle ? `Bundle ${bundle}` : null) ||
+            (labelGroup ? `Label ${labelGroup}` : null) ||
             (library ? `Library${title ? `: ${title}` : ''}` : null) ||
             key ||
             title ||
             'Helper';
-        const marked = library && !findLibrary(prompt) ? `${LIBRARY_MARK} ${prompt}` : prompt;
+        const marked =
+            library && !findLibrary(prompt)
+                ? `${LIBRARY_MARK} ${prompt}`
+                : labelGroup && !findLabelGroup(prompt)
+                  ? `${labelMark(labelGroup)} ${prompt}`
+                  : prompt;
         return this.starter.start({
-            key: project || bundle || library ? null : key,
+            key: project || bundle || library || labelGroup ? null : key,
             project,
             title: worktree ? `${label} ⎇` : label,
             cwd: place?.path || this.settings.cwd,
@@ -167,6 +184,7 @@ export class ContinueHelper {
             (session.project && this.projects.find(session.project)?.name) ||
             (session.bundle ? `Bundle ${session.bundle}` : null) ||
             (session.library ? 'Library' : null) ||
+            (session.labelGroup ? `Label ${session.labelGroup}` : null) ||
             session.key ||
             'Helper';
         return this.starter.start({
@@ -224,11 +242,13 @@ export class SendTask {
             // A topic from the library always gets a fresh helper (ADR 0071).
             home: request.library
                 ? { key: null, project: null }
-                : request.bundle
-                  ? { key: null, project: null, bundle: request.bundle }
-                  : request.project
-                    ? { key: null, project: request.project }
-                    : { key: request.key, project: null, pr: request.pr ?? null },
+                : request.labelGroup
+                  ? { key: null, project: null, labelGroup: request.labelGroup }
+                  : request.bundle
+                    ? { key: null, project: null, bundle: request.bundle }
+                    : request.project
+                      ? { key: null, project: request.project }
+                      : { key: request.key, project: null, pr: request.pr ?? null },
             forceNew: request.forceNew,
             terminals,
             running: this.store.running(),

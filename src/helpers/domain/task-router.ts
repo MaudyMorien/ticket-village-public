@@ -10,6 +10,8 @@ export interface Home {
     pr?: PullRequestRef | null;
     /** The bundle it is the foreman of (ADR 0066). */
     bundle?: string | null;
+    /** The label group it is the foreman of (ADR 0073). */
+    labelGroup?: string | null;
 }
 
 /** A helper running in one of the village's terminals. */
@@ -25,6 +27,8 @@ export interface VillageTerminal extends Home {
 export function worksAt(home: Home, place: Home): boolean {
     // A bundle's foreman works for the bundle only (ADR 0066).
     if (home.bundle || place.bundle) return sameBundle(home.bundle, place.bundle);
+    // So does the foreman of a label group (ADR 0073).
+    if (home.labelGroup || place.labelGroup) return sameBundle(home.labelGroup, place.labelGroup);
     if (samePullRequest(home.pr, place.pr)) return true;
     if (home.project) return place.project === home.project;
     return !!home.key && !place.project && place.key === home.key;
@@ -52,10 +56,11 @@ export interface RoutingSituation {
  * message, you linked it by hand, or it works in a private project's folder. A key that only comes from the branch
  * is a guess: in a shared checkout every session there gets the branch's issue, whatever it works on.
  */
-export const surelyLinked = (session: Pick<HelperSession, 'keySource' | 'project' | 'pr' | 'bundle' | 'library'>): boolean =>
+export const surelyLinked = (session: Pick<HelperSession, 'keySource' | 'project' | 'pr' | 'bundle' | 'library' | 'labelGroup'>): boolean =>
     !!session.project ||
     !!session.pr ||
     !!session.bundle ||
+    !!session.labelGroup ||
     !!session.library ||
     session.keySource === 'prompt' ||
     session.keySource === 'manual';
@@ -70,7 +75,7 @@ export const surelyLinked = (session: Pick<HelperSession, 'keySource' | 'project
  * issue's branch are tried, in the same order.
  */
 export function routeTask({ home, forceNew, terminals, running, history }: RoutingSituation): Route {
-    if ((!home.key && !home.project && !home.pr && !home.bundle) || forceNew) {
+    if ((!home.key && !home.project && !home.pr && !home.bundle && !home.labelGroup) || forceNew) {
         return { kind: 'start' };
     }
     const live = terminals.filter(terminal => terminal.alive);

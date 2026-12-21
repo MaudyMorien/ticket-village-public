@@ -28,6 +28,8 @@ export interface JiraSettings {
     sprintField?: string;
     /** The field that says who tests an issue, such as a "Stakeholders" field; none when empty. */
     stakeholderField?: string;
+    /** Labels whose work items the village groups apart from the sprint (ADR 0073). */
+    labelGroups?: string[];
 }
 
 type Fetch = typeof globalThis.fetch;
@@ -140,12 +142,20 @@ export class JiraWorkItemSource implements WorkItemSource, WorkItemCreator, Work
 
     async readSprint(): Promise<Sprint> {
         const me = await this.me();
-        const issues = await this.search(inProjects(this.settings.jql, this.settings.projects));
+        const labels = this.settings.labelGroups ?? [];
+        const [issues, ...labelled] = await Promise.all([
+            this.search(inProjects(this.settings.jql, this.settings.projects)),
+            ...labels.map(label =>
+                this.search(inProjects(`labels = "${label.replace(/"/g, '')}" ORDER BY key ASC`, this.settings.projects)),
+            ),
+        ]);
+        const items = (found: JiraIssue[]) => found.flatMap(issue => toWorkItem(issue, this.policy, this.settings.stakeholderField) ?? []);
         return {
             site: this.site,
             me: { accountId: me.accountId, name: me.displayName },
-            items: issues.flatMap(issue => toWorkItem(issue, this.policy, this.settings.stakeholderField) ?? []),
-            period: activeSprintOf(issues, this.sprintField),
+            items: items(issues ?? []),
+            period: activeSprintOf(issues ?? [], this.sprintField),
+            ...(labels.length ? { labelGroups: labels.map((label, i) => ({ label, items: items(labelled[i] ?? []) })) } : {}),
         };
     }
 

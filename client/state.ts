@@ -24,6 +24,7 @@ import {
     type Site,
     type House,
     type Layout,
+    labelFlatKey,
     layoutWorld,
     type Library,
     type GeneratorHouse,
@@ -353,7 +354,7 @@ export function syncHelpers(): void {
             : (session.project
                   ? st.lay?.projectHouses.find(h => h.id === session.project)
                   : st.lay?.houses.find(h => h.key === session.key)) || null;
-        const flat = home ? undefined : flatOf(session.key);
+        const flat = home ? undefined : flatOf(session.labelGroup ? labelFlatKey(session.labelGroup) : session.key);
         const site = home || flat ? undefined : siteOf(session.bundle);
         const library = home || flat || site || !session.library ? null : st.lay?.library;
         let tx: number;

@@ -875,6 +875,7 @@ const NO_FOREMAN: ForemanContext = { order: null, overview: null, helpers: [], t
 
 /** The foreman's box: his session when there is one, and what you can ask him. */
 function foremanBox(f: Flat, fm: ForemanContext): string {
+    if (f.label) return labelForemanBox(f, fm);
     const open = f.done < f.total;
     if (!fm.overview && !(fm.order && open) && !fm.helpers.length) return '';
     const busy = fm.helpers.length > 0 || fm.terminals.length > 0;
@@ -896,7 +897,70 @@ function foremanBox(f: Flat, fm: ForemanContext): string {
             </div>`;
 }
 
-export function flatPanel(f: Flat, people: People, site: string | null, housed: Set<string>, foreman: ForemanContext = NO_FOREMAN): string {
+/** The foreman of a label group (ADR 0073): groups per repository, an order and links. */
+function labelForemanBox(f: Flat, fm: ForemanContext): string {
+    const busy = fm.helpers.length > 0 || fm.terminals.length > 0;
+    const last = busy ? null : fm.last;
+    const buttons = [
+        fm.terminals.length && !fm.helpers.length
+            ? button('open-term', 'Open terminal', true, ` data-id="${esc(fm.terminals[0].id)}"`)
+            : '',
+        last ? button('resume-helper', 'Continue the last session', true, ` data-id="${esc(last.id)}"`) : '',
+        fm.order ? button('foreman', esc(fm.order), !busy && !last) : '',
+    ].join('');
+    return `<div class="box">
+                <p class="section-title">The foreman</p>
+                <p>Asks Jira and the code what belongs together: groups per repository, an order and links. Adds the links in Jira only after your yes, and then sets the order of this flat.${busy ? ' A question goes to the helper that is already here.' : ''}</p>
+                ${fm.helpers.map(helper => sessionBox(helper, fm.liveTerminals)).join('')}
+                ${last ? lastHelperBox(last) : ''}
+                <div class="actions">${buttons}</div>
+            </div>`;
+}
+
+/** A label group's flat (ADR 0073): every issue with the label, in the order the foreman set. */
+function labelFlatPanel(
+    f: Flat,
+    people: People,
+    site: string | null,
+    housed: Set<string>,
+    foreman: ForemanContext,
+    ordered: boolean,
+): string {
+    const stageName = (stage: Stage): string => STAGES.find(([key]) => key === stage)?.[1] ?? stage;
+    const url = site && f.label ? `${site}/issues/?jql=${encodeURIComponent(`labels = "${f.label}" ORDER BY key ASC`)}` : null;
+    const rows = (f.list ?? f.floors)
+        .map(floor => {
+            const person = floor.owner ? people[floor.owner] : undefined;
+            const who = person ? avatar(person) : '<span class="muted">nobody yet</span>';
+            const show = housed.has(floor.key) ? ` ${button('show-house', 'Show the house', false, ` data-key="${esc(floor.key)}"`)}` : '';
+            const issueUrl = site ? `${site}/browse/${encodeURIComponent(floor.key)}` : null;
+            const key = issueUrl
+                ? `<a href="${esc(issueUrl)}" target="_blank" rel="noopener"><b>${esc(floor.key)}</b></a>`
+                : `<b>${esc(floor.key)}</b>`;
+            return `<li>${pip(STAGE_COLOR[floor.status])}${key} ${esc(floor.title)}<br><span class="muted">${esc(stageName(floor.status))}</span> · ${who}${show}${linksLine(floor, floor.status === 'done')}</li>`;
+        })
+        .join('');
+    return `
+        <div class="p-head"><span>${esc(f.label ?? f.name)}</span><span class="type t-tower">Label</span></div>
+        <div class="p-body">
+            <h2>Label ${esc(f.label ?? f.name)}</h2>
+            <dl class="meta"><dt>Done</dt><dd>${f.done} of ${f.total} issues</dd></dl>
+            <p class="section-title">${ordered ? 'In the order to take them' : 'No order yet, by key'}</p>
+            <ol class="list">${rows}</ol>
+            ${foremanBox(f, foreman)}
+            <div class="actions">${link(url, 'Open in Jira')}</div>
+        </div>`;
+}
+
+export function flatPanel(
+    f: Flat,
+    people: People,
+    site: string | null,
+    housed: Set<string>,
+    foreman: ForemanContext = NO_FOREMAN,
+    ordered = false,
+): string {
+    if (f.label) return labelFlatPanel(f, people, site, housed, foreman, ordered);
     const stageName = (stage: Stage): string => STAGES.find(([key]) => key === stage)?.[1] ?? stage;
     const url = site ? `${site}/browse/${encodeURIComponent(f.key)}` : null;
     const floors = [...f.floors]

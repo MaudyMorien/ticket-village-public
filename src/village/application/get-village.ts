@@ -4,6 +4,7 @@ import type {
     Decoration,
     FarmAnimal,
     Issue,
+    LabelGroupView,
     Mood,
     Pet,
     Project as ProjectView,
@@ -49,6 +50,8 @@ export interface VillageSources {
     decorations?: DecorationStore;
     /** Which of your issues in Testing you asked a tester for (ADR 0036). */
     testerAsks?: TesterAskStore;
+    /** The order of each label group, once a helper set it (ADR 0073). */
+    labelOrders?: { all(): Record<string, string[]> };
     /** How your private projects' live sites are doing; checked in the background, so it never waits. */
     sites?: { latest(targets: SiteTarget[]): Record<string, SiteCheck> };
     /** Your servers in the cloud; missing when no cloud is set up. Read in the background. */
@@ -178,6 +181,7 @@ export class GetVillage {
             prs: github.pullRequests.flatMap(pr => this.animal(pr, projects, now, sprintStart) ?? []),
             projects: projects.map(project => this.building(project, sites, servers)),
             decorations: sprint.ok ? this.decorations(sprint.sprint.items, sprint.sprint.me.accountId, sprint.sprint.site) : [],
+            ...(sprint.ok && sprint.sprint.labelGroups ? { labelGroups: this.labelGroups(sprint.sprint, now) } : {}),
             acc:
                 acc &&
                 this.island(
@@ -194,6 +198,16 @@ export class GetVillage {
         this.sources.testerAsks?.forget(new Set(items.filter(i => i.stage !== 'acc').map(i => i.key)));
         const asked = this.sources.testerAsks?.all() ?? {};
         return items.map(item => this.house(item, myAccountId, now, testing.has(item.key) ? (asked[item.key] ?? null) : undefined));
+    }
+
+    /** The work items of each followed label, with their order (ADR 0073). */
+    private labelGroups(sprint: Sprint, now: number): LabelGroupView[] {
+        const orders = this.sources.labelOrders?.all() ?? {};
+        return (sprint.labelGroups ?? []).map(group => ({
+            label: group.label,
+            issues: group.items.map(item => this.house(item, sprint.me.accountId, now)),
+            order: orders[group.label] ?? [],
+        }));
     }
 
     /** A work item as a house of yours or of a colleague. */

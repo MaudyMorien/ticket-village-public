@@ -9,6 +9,14 @@ export interface Sprint {
     items: WorkItem[];
     /** The active sprint the items are in, when the tracker says; null when it does not. */
     period: SprintPeriod | null;
+    /** Every work item with each label you follow, in or out of a sprint (ADR 0073). */
+    labelGroups?: LabelGroup[];
+}
+
+/** The work items with one label, read apart from the sprint (ADR 0073). */
+export interface LabelGroup {
+    label: string;
+    items: WorkItem[];
 }
 
 /** When the active sprint runs, as ISO dates. */

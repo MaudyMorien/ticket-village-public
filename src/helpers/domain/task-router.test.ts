@@ -147,3 +147,13 @@ describe('routeTask', () => {
         );
     });
 });
+
+describe('routeTask and label groups', () => {
+    it("gives a label group's task to the helper on that label, and starts one for another label", () => {
+        const at = (labelGroup: string) => ({ key: null, project: null, labelGroup });
+        const terminals = [{ id: 't1', key: null, project: null, alive: true }];
+        const running = [session({ id: 's1', terminalId: 't1', key: null, keySource: null, labelGroup: 'security' })];
+        assert.equal(routeTask({ ...nobody, home: at('Security'), terminals, running }).kind, 'type');
+        assert.equal(routeTask({ ...nobody, home: at('privacy'), terminals, running }).kind, 'start');
+    });
+});

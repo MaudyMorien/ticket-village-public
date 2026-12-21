@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Issue, Project, PullRequest, World } from '../contract/index.js';
 import { DECORATION_LOOKS } from './decorations.js';
-import { BOOTH_LOOKS, boothLooks, flatLook, KENNEL_X, layoutWorld, movingOut } from './layout.js';
+import { BOOTH_LOOKS, boothLooks, flatLook, KENNEL_X, labelFlatKey, labelFlatsOf, layoutWorld, MAX_FLOORS, movingOut } from './layout.js';
 import { HOUSES_PER_ROW, mapShape, PENS, PLOT_W, T } from './map.js';
 
 const issue = (key: string, over: Partial<Issue> = {}): Issue => ({
@@ -531,5 +531,33 @@ describe('layoutWorld', () => {
         assert.equal(lay.sites[0]!.hy, lay.sites[1]!.hy);
         assert.ok(lay.sites[1]!.hx > lay.sites[0]!.hx);
         assert.ok(lay.sites[0]!.roadY > lay.sites[0]!.hy);
+    });
+});
+
+describe('labelFlatsOf', () => {
+    it('lists the ordered issues first, the rest by key, and puts the first to do on the lowest open floor', () => {
+        const issues = [issue('CAM-3'), issue('CAM-1'), issue('CAM-2', { status: 'done' }), issue('CAM-10')];
+        const [flat] = labelFlatsOf([{ label: 'security', issues, order: ['CAM-10', 'CAM-2'] }]);
+        assert.equal(flat?.key, labelFlatKey('Security'));
+        assert.deepEqual(
+            flat?.list?.map(f => f.key),
+            ['CAM-10', 'CAM-2', 'CAM-1', 'CAM-3'],
+        );
+        assert.deepEqual(
+            flat?.floors.map(f => f.key),
+            ['CAM-2', 'CAM-10', 'CAM-1', 'CAM-3'],
+        );
+        assert.deepEqual([flat?.done, flat?.total, flat?.hidden], [1, 4, 0]);
+    });
+    it('keeps the open issues on the floors before the done ones, and skips an empty group', () => {
+        const open = Array.from({ length: MAX_FLOORS + 2 }, (_, i) => issue(`CAM-${i + 1}`));
+        const flats = labelFlatsOf([
+            { label: 'security', issues: [...open, issue('CAM-99', { status: 'done' })], order: [] },
+            { label: 'empty', issues: [], order: [] },
+        ]);
+        assert.equal(flats.length, 1);
+        assert.equal(flats[0]?.floors.length, MAX_FLOORS);
+        assert.ok(flats[0]?.floors.every(f => f.status !== 'done'));
+        assert.equal(flats[0]?.hidden, 3);
     });
 });

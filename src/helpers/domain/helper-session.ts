@@ -19,6 +19,8 @@ export interface HelperSession {
     pr?: PullRequestRef | null;
     /** The bundle it is the foreman of, from `[bundle: name]` in its first message (ADR 0066). */
     bundle?: string | null;
+    /** The label group it is the foreman of, from `[label: name]` in its first message (ADR 0073). */
+    labelGroup?: string | null;
     /** A session about a topic, started from the library: `[library]` in its first message (ADR 0071). */
     library?: boolean;
     /** The issues a library session's first message names, to find it again from their houses (ADR 0072). */
@@ -76,6 +78,16 @@ export const bundleMark = (name: string): string => `[bundle: ${name}]`;
 /** The bundle named in a message with `bundleMark`, or null. */
 export function findBundle(text: string | null | undefined): string | null {
     return (text ?? '').match(BUNDLE)?.[1]?.trim() || null;
+}
+
+const LABEL_GROUP = /\[label: ([^\]\n]{1,40})\]/;
+
+/** The mark that makes a helper the foreman of a label group (ADR 0073), put before its first message. */
+export const labelMark = (label: string): string => `[label: ${label}]`;
+
+/** The label group named in a message with `labelMark`, or null. */
+export function findLabelGroup(text: string | null | undefined): string | null {
+    return (text ?? '').match(LABEL_GROUP)?.[1]?.trim() || null;
 }
 
 /** The mark of a session about a topic, started from the library (ADR 0071), put before its first message. */
@@ -163,13 +175,14 @@ export function nextSession(id: string, previous: Partial<HelperSession>, happen
     // A session from the library stands there, whatever pull request it mentions.
     const pr = atLibrary ? null : (previous.pr ?? findPullRequest(first));
     const marked = findBundle(first);
+    const labelled = previous.keySource !== 'manual' ? findLabelGroup(first) : null;
     const link = linkIssue(
         { key: previous.key ?? null, keySource: previous.keySource ?? null, firstPrompt: previous.firstPrompt ?? '' },
         happening.prompt,
         happening.branch,
         pr,
         marked,
-        atLibrary,
+        atLibrary || !!labelled,
     );
     // A link you made by hand takes the helper away from its bundle.
     const bundle = link.keySource === 'manual' ? null : marked;
@@ -185,6 +198,7 @@ export function nextSession(id: string, previous: Partial<HelperSession>, happen
         pr,
         bundle,
         library: link.keySource === 'manual' ? false : atLibrary,
+        labelGroup: link.keySource === 'manual' ? null : labelled,
         // From the whole first message: the one kept is cut short.
         ...(atLibrary
             ? {

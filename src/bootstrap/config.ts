@@ -22,6 +22,8 @@ export interface Config {
         sprintField: string;
         /** The Jira field that says who tests an issue; empty when there is none. */
         stakeholderField: string;
+        /** Labels whose issues get a flat of their own, in or out of the sprint (ADR 0073). */
+        labelGroups: string[];
         reviewWords: string[];
         accWords: string[];
         stagingWords: string[];
@@ -147,6 +149,7 @@ export function config(env: NodeJS.ProcessEnv = process.env): Config {
             projects: list(env.JIRA_PROJECTS || '').map(key => key.toUpperCase()),
             sprintField: (env.JIRA_SPRINT_FIELD || '').trim(),
             stakeholderField: (env.JIRA_STAKEHOLDER_FIELD || '').trim(),
+            labelGroups: list(env.JIRA_LABEL_GROUPS || ''),
             reviewWords: list(env.JIRA_REVIEW_STATUSES || 'review,beoordel'),
             accWords: list(env.JIRA_ACC_STATUSES || 'acc,accept,test'),
             stagingWords: list(env.JIRA_STAGING_STATUSES || 'staging'),
