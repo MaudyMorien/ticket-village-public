@@ -12,6 +12,8 @@ export interface Config {
     home: string;
     /** When the stand-up is, as HH:MM; the clock tower rings before it. */
     standupTime: string | null;
+    /** Your own Tempo API token, for the timesheet at the clock tower; empty when not set up (ADR 0076). */
+    tempoToken: string;
     jira: {
         site: string;
         email: string;
@@ -141,6 +143,7 @@ export function config(env: NodeJS.ProcessEnv = process.env): Config {
         port: Number(env.PORT || 4747),
         home: env.HOME || process.cwd(),
         standupTime: timeOfDay(env.STANDUP_TIME),
+        tempoToken: (env.TEMPO_TOKEN || '').trim(),
         jira: {
             site: env.JIRA_SITE || '',
             email: env.JIRA_EMAIL || '',

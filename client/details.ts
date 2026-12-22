@@ -1,5 +1,13 @@
 // The details modal: what you clicked on the map, and its buttons.
-import type { HelperPurpose, IssueTask, IssueType, MoveIssueRequest, SendTaskRequest, StartTerminalResponse } from '../contract/index.js';
+import type {
+    BookDayRequest,
+    HelperPurpose,
+    IssueTask,
+    IssueType,
+    MoveIssueRequest,
+    SendTaskRequest,
+    StartTerminalResponse,
+} from '../contract/index.js';
 import { api } from './api.js';
 import type { Dock } from './dock.js';
 import { byId } from './dom.js';
@@ -30,6 +38,7 @@ import {
     projectPanel,
     setupPanel,
     standupPanel,
+    timesheetPanel,
     boardPanel,
     sweeperPanel,
     type Description,
@@ -45,6 +54,8 @@ import {
     loadBook,
     loadShelves,
     loadStandup,
+    loadTimesheet,
+    mondayOf,
     markMailRead,
     myIssues,
     myProjects,
@@ -284,7 +295,16 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                 liveTerminals: dock.live(),
                 last: st.history.find(h => h.key === sel.key && !h.project) ?? null,
             });
-        else if (sel.kind === 'tower') html = standupPanel(st.standup, st.standupError, st.world?.standupTime ?? null);
+        else if (sel.kind === 'tower')
+            html = standupPanel(
+                st.standup,
+                st.standupError,
+                st.world?.standupTime ?? null,
+                st.towerTab,
+                st.towerTab === 'hours'
+                    ? timesheetPanel(st.timesheet, st.timesheetError, st.timesheetFrom, ctx.site, st.timesheetSaid)
+                    : '',
+            );
         else if (sel.kind === 'mayor') html = boardPanel(mayorBoard(), Boolean(st.tasks?.draft));
         else if (sel.kind === 'lab') html = labPanel(Boolean(st.tasks?.lab), st.worktree, labTests());
         else html = helperPanel(sel, choices, dock.live());
@@ -989,6 +1009,38 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         } else if (act === 'show-house') {
             const house = st.lay?.houses.find(h => h.key === b.dataset.key);
             if (house) select(house);
+        } else if (act === 'tower-tab') {
+            st.towerTab = b.dataset.tab === 'hours' ? 'hours' : 'standup';
+            render();
+            if (st.towerTab === 'hours') void loadTimesheet().then(changed);
+        } else if (act === 'ts-week') {
+            const step = Number(b.dataset.step);
+            const base = step && st.timesheetFrom ? new Date(`${st.timesheetFrom}T12:00:00`) : new Date();
+            base.setDate(base.getDate() + step);
+            st.timesheet = null;
+            render();
+            void loadTimesheet(mondayOf(base)).then(changed);
+        } else if (act === 'ts-recalc' && b.dataset.date) {
+            const date = b.dataset.date;
+            const value = (part: string): number | undefined => {
+                const raw =
+                    panel
+                        .querySelector<HTMLInputElement>(`#${CSS.escape(`ts-${date}-${part}`)}`)
+                        ?.value.trim()
+                        .replace(',', '.') ?? '';
+                return raw === '' || !Number.isFinite(Number(raw)) ? undefined : Math.round(Number(raw) * 4) * 15;
+            };
+            const worked = value('worked');
+            const off = value('off');
+            st.timesheetSaid[date] = { ...(worked === undefined ? {} : { worked }), ...(off ? { off } : {}) };
+            clearDayLines(date, Number(b.dataset.rows) || 0);
+            b.disabled = true;
+            void loadTimesheet().then(() => {
+                lastHtml = '';
+                changed();
+            });
+        } else if (act === 'ts-book' && b.dataset.date) {
+            void bookDay(b, b.dataset.date, Number(b.dataset.rows) || 0);
         } else if (act === 'refresh-standup') {
             st.standup = null;
             st.standupError = null;
@@ -1001,6 +1053,49 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         } else if (sel.kind === 'issue') issueAction(b, sel);
         else if (sel.kind === 'project') projectAction(b, sel);
     });
+
+    /** Empties a day's lines in the panel, so a new proposal is not covered by what was typed before. */
+    function clearDayLines(date: string, rows: number): void {
+        for (let i = 0; i < rows; i++)
+            for (const part of ['key', 'hours', 'desc']) {
+                const input = panel.querySelector<HTMLInputElement>(`#${CSS.escape(`ts-${date}-${i}-${part}`)}`);
+                if (input) input.value = '';
+            }
+    }
+
+    /** Books the lines of a day in Tempo as they stand in the panel, after you say yes (ADR 0076). */
+    async function bookDay(b: HTMLButtonElement, date: string, rows: number): Promise<void> {
+        const lines: BookDayRequest['lines'] = [];
+        for (let i = 0; i < rows; i++) {
+            const field = (part: string) =>
+                panel.querySelector<HTMLInputElement>(`#${CSS.escape(`ts-${date}-${i}-${part}`)}`)?.value.trim() ?? '';
+            const key = field('key').toUpperCase();
+            const minutes = Math.round((Number(field('hours').replace(',', '.')) || 0) * 4) * 15;
+            if (key && minutes > 0) lines.push({ key, minutes, description: field('desc') || `Working on issue ${key}` });
+        }
+        if (!lines.length) {
+            toast('Nothing to book on that day.');
+            return;
+        }
+        const total = lines.reduce((sum, line) => sum + line.minutes, 0) / 60;
+        const day = new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+        if (!(await ask(`Book ${total}h in ${lines.length} line${lines.length === 1 ? '' : 's'} on ${day} in Tempo?`, { yes: 'Book' })))
+            return;
+        b.disabled = true;
+        try {
+            await api.bookDay({ date, lines });
+            toast(`Booked ${total}h on ${day}.`, 'ok');
+            clearDayLines(date, rows);
+            delete st.timesheetSaid[date];
+            lastHtml = '';
+            await loadTimesheet();
+        } catch (err) {
+            toast(`Could not book: ${(err as Error).message}`);
+        } finally {
+            b.disabled = false;
+        }
+        changed();
+    }
 
     /** Asks a bundle's site manager, or starts him (ADR 0066). */
     function startBundleForeman(name: string, keys: string[], button: HTMLButtonElement): void {
@@ -1084,6 +1179,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                 // Opening the stand-up stops the bell for today.
                 standupOpened();
                 void loadStandup(false).then(changed);
+                if (st.towerTab === 'hours') void loadTimesheet().then(changed);
             }
         },
         isOpen: () => modal.open,

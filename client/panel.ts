@@ -19,6 +19,7 @@ import type {
     Session,
     Stage,
     Standup,
+    TimesheetResponse,
     StandupItem,
     Tasks,
     TerminalInfo,
@@ -753,11 +754,112 @@ export function boardPanel(board: Board | null, draft = false): string {
 }
 
 /** The clock tower: what to say in the stand-up, ready to copy. */
-export function standupPanel(standup: Standup | null, error: string | null, time: string | null): string {
+/** The clock tower's tabs: the stand-up and your hours (ADR 0076). */
+export function towerTabs(tab: 'standup' | 'hours'): string {
+    const one = (id: 'standup' | 'hours', label: string): string =>
+        `<button class="tower-tab${tab === id ? ' on' : ''}" data-act="tower-tab" data-tab="${id}">${label}</button>`;
+    return `<div class="tower-tabs">${one('standup', 'Stand-up')}${one('hours', 'Hours')}</div>`;
+}
+
+const hours = (minutes: number): string => String(Math.round((minutes / 60) * 100) / 100);
+
+/**
+ * A week of your hours (ADR 0076): per day what is booked in Tempo, and a proposal for the rest that you can
+ * change before you book it.
+ */
+export function timesheetPanel(
+    sheet: TimesheetResponse | null,
+    error: string | null,
+    from: string | null,
+    site: string | null,
+    said: Record<string, { worked?: number; off?: number }> = {},
+): string {
+    const week = from ? new Date(`${from}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '';
+    const nav = `<div class="actions">
+                ${button('ts-week', '← Previous week', false, ' data-step="-7"')}
+                ${button('ts-week', 'This week', false, ' data-step="0"')}
+                ${button('ts-week', 'Next week →', false, ' data-step="7"')}
+            </div>`;
+    if (!sheet) {
+        return `${nav}${error ? `<p class="hint">Could not read your hours: ${esc(error)}</p>` : '<p>Reading your hours…</p>'}`;
+    }
+    const issue = (key: string): string =>
+        site && !key.startsWith('#')
+            ? `<a href="${esc(`${site}/browse/${encodeURIComponent(key)}`)}" target="_blank" rel="noopener">${esc(key)}</a>`
+            : esc(key);
+    const days = sheet.days
+        .filter(day => day.workday || day.booked.length)
+        .map(day => {
+            const booked = day.booked.reduce((sum, line) => sum + line.minutes, 0);
+            const proposed = day.proposed.reduce((sum, line) => sum + line.minutes, 0);
+            const target = sheet.hoursPerDay * 60;
+            const state = booked >= target ? 'full' : booked > 0 ? 'part' : 'empty';
+            const name = new Date(`${day.date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+            const bookedRows = day.booked
+                .map(
+                    line =>
+                        `<li class="muted">${issue(line.key)} · ${hours(line.minutes)}h${line.description ? ` · ${esc(line.description)}` : ''}</li>`,
+                )
+                .join('');
+            const rows = [...day.proposed, { key: '', minutes: 0, description: '', source: 'work' as const }]
+                .map((line, i) => {
+                    const id = `ts-${day.date}-${i}`;
+                    const tag =
+                        line.source === 'post'
+                            ? '<span class="muted"> fixed</span>'
+                            : line.source === 'leave'
+                              ? '<span class="muted"> off</span>'
+                              : '';
+                    return `<li class="ts-row">
+                        <input id="${id}-key" class="ts-key" value="${esc(line.key)}" placeholder="CAM-…" aria-label="Issue">
+                        <input id="${id}-hours" class="ts-hours" type="number" min="0" max="12" step="0.25" value="${line.minutes ? hours(line.minutes) : ''}" aria-label="Hours">
+                        <input id="${id}-desc" class="ts-desc" value="${esc(line.description)}" placeholder="Description" aria-label="Description">${tag}
+                    </li>`;
+                })
+                .join('');
+            return `<div class="box ts-day ts-${state}">
+                <p class="section-title">${esc(name)}${day.sprintDay ? ' · sprint day' : ''}</p>
+                <p class="muted">Booked ${hours(booked)} of ${hours(target)}h${proposed ? `, ${hours(proposed)}h proposed` : ''}${day.unplaced >= 15 ? ` · ${day.unplaced} min of helper work belongs to no issue` : ''}.</p>
+                ${bookedRows ? `<ul class="list">${bookedRows}</ul>` : ''}
+                <div class="ts-said">
+                    <label>Worked <input id="ts-${day.date}-worked" class="ts-hours" type="number" min="0" max="16" step="0.25" value="${said[day.date]?.worked === undefined ? '' : hours(said[day.date]!.worked!)}" placeholder="${hours(target - (said[day.date]?.off ?? 0))}">h</label>
+                    ${sheet.leaveKey ? `<label>Off (${esc(sheet.leaveKey)}) <input id="ts-${day.date}-off" class="ts-hours" type="number" min="0" max="16" step="0.25" value="${said[day.date]?.off ? hours(said[day.date]!.off!) : ''}" placeholder="0">h</label>` : ''}
+                    ${button('ts-recalc', 'Recalculate', false, ` data-date="${esc(day.date)}" data-rows="${day.proposed.length + 1}"`)}
+                </div>
+                ${
+                    day.proposed.length || booked < target
+                        ? `<ul class="list ts-lines">${rows}</ul>
+                <div class="actions">${sheet.configured ? button('ts-book', 'Book in Tempo', true, ` data-date="${esc(day.date)}" data-rows="${day.proposed.length + 1}"`) : ''}</div>`
+                        : ''
+                }
+            </div>`;
+        })
+        .join('');
+    return `
+            <p class="muted">The week of ${esc(week)}. The proposal fills each day up to ${hours(sheet.hoursPerDay * 60)}h: first the fixed posts, then the issues your helpers worked on, by their time. Change what is not right; nothing goes to Tempo until you book a day.</p>
+            ${nav}
+            ${sheet.configured ? '' : '<p class="hint">Put TEMPO_TOKEN in .env to see what is booked and to book from here.</p>'}
+            ${sheet.errors.length ? `<p class="hint">${esc(sheet.errors.join(' · '))}</p>` : ''}
+            ${days || '<p class="muted">No work days in this week yet.</p>'}`;
+}
+
+export function standupPanel(
+    standup: Standup | null,
+    error: string | null,
+    time: string | null,
+    tab: 'standup' | 'hours' = 'standup',
+    hoursHtml = '',
+): string {
     const since = standup ? new Date(standup.since).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+    if (tab === 'hours') {
+        return `
+        <div class="p-head"><span>Your hours</span><span class="type t-tower">Clock tower</span></div>
+        <div class="p-body">${towerTabs(tab)}${hoursHtml}</div>`;
+    }
     return `
         <div class="p-head"><span>Stand-up${time ? ` at ${esc(time)}` : ''}</span><span class="type t-tower">Clock tower</span></div>
         <div class="p-body">
+            ${towerTabs(tab)}
             ${
                 standup
                     ? `<p class="muted">Since ${esc(since)}.</p>

@@ -10,6 +10,7 @@ import type {
     QueuedHelperInfo,
     Session,
     Standup,
+    TimesheetResponse,
     SweeperStatus,
     Tasks,
     World,
@@ -150,6 +151,14 @@ export const st = {
     /** The stand-up, once the clock tower was opened; `standupError` when it could not be read. */
     standup: null as Standup | null,
     standupError: null as string | null,
+    /** What the clock tower shows: the stand-up or your hours (ADR 0076). */
+    towerTab: 'standup' as 'standup' | 'hours',
+    /** The week of the timesheet, by its Monday, and what was read for it. */
+    timesheetFrom: null as string | null,
+    timesheet: null as TimesheetResponse | null,
+    timesheetError: null as string | null,
+    /** What you said about days, in minutes: how long you worked, and time off (ADR 0076). */
+    timesheetSaid: {} as Record<string, { worked?: number; off?: number }>,
     /** The library's shelves once it was opened, and the book you are reading in it. */
     shelves: null as LibraryResponse['shelves'] | null,
     book: null as BookResponse | null,
@@ -554,6 +563,33 @@ export async function loadBook(id: string): Promise<void> {
         st.libraryError = null;
     } catch (err) {
         st.libraryError = (err as Error).message;
+    }
+}
+
+/** The Monday of the week a day is in, as YYYY-MM-DD in local time. */
+export function mondayOf(day: Date): string {
+    const d = new Date(day.getFullYear(), day.getMonth(), day.getDate() - ((day.getDay() + 6) % 7));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Reads a week of your hours (ADR 0076); the current week when none is chosen. */
+export async function loadTimesheet(from: string | null = st.timesheetFrom): Promise<void> {
+    const week = from ?? mondayOf(new Date());
+    if (week !== st.timesheetFrom) st.timesheet = null;
+    st.timesheetFrom = week;
+    try {
+        const said = Object.entries(st.timesheetSaid);
+        const list = (pick: (d: { worked?: number; off?: number }) => number | undefined) =>
+            said.flatMap(([date, d]) => (pick(d) === undefined ? [] : [`${date}:${pick(d)}`])).join(',');
+        const sheet = await api.timesheet(week, {
+            // A day you said you worked on lasts that long plus the time off.
+            total: list(d => (d.worked === undefined ? undefined : d.worked + (d.off ?? 0))),
+            off: list(d => d.off),
+        });
+        if (st.timesheetFrom === week) st.timesheet = sheet;
+        st.timesheetError = null;
+    } catch (err) {
+        st.timesheetError = (err as Error).message;
     }
 }
 

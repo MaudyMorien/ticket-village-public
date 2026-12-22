@@ -125,30 +125,32 @@ flowchart TB
 
 ## Use cases
 
-| Context    | Use case                                                                    | Triggered by                                                                                                 |
-| ---------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Work       | `ListSprintWorkItems`                                                       | `GetVillage`                                                                                                 |
-| Review     | `ListPullRequests` (own, review requests, reviewed by you, recently merged) | `GetVillage`                                                                                                 |
-| Helpers    | `RecordHookEvent`                                                           | the Claude Code hook, on every session event                                                                 |
-| Helpers    | `ListHelpers` (running and ended)                                           | the page, every few seconds                                                                                  |
-| Helpers    | `LinkHelper`                                                                | "Belongs to" in a helper's details                                                                           |
-| Helpers    | `ListTasks`                                                                 | the page, once on load                                                                                       |
-| Helpers    | `StartHelper`                                                               | a new helper from a task button                                                                              |
-| Helpers    | `SendTask`                                                                  | task buttons: routes the task (see below)                                                                    |
-| Helpers    | `ContinueHelper`                                                            | "Continue last helper"                                                                                       |
-| Helpers    | `EndHelper`                                                                 | closing a terminal tab, or tmux ending it                                                                    |
-| Helpers    | `OpenInDesktopApp`                                                          | "Switch to the Claude app"                                                                                   |
-| Projects   | `ListProjects`                                                              | `GetVillage`, and the helpers (through `ProjectDirectory`)                                                   |
-| Work       | `ListMyStatusMoves`                                                         | `GetStandup`                                                                                                 |
-| Work       | `AskTester`                                                                 | "<name> is testing" in a house in Testing                                                                    |
-| Work       | `MoveWorkItem`                                                              | "Move to …" in a house of yours ([ADR 0046](adr/0046-a-house-moves-on-by-hand-behind-its-gate.md))           |
-| Work       | `CreateWorkItem`                                                            | the mayor's "Put it up for grabs" ([ADR 0045](adr/0045-the-mayor-puts-up-issues-and-a-helper-grabs-them.md)) |
-| Work       | `DescribeWorkItem`                                                          | the description in a house ([ADR 0069](adr/0069-a-house-shows-its-issues-description.md))                    |
-| Acceptance | `ReadAcceptance`                                                            | `GetVillage`                                                                                                 |
-| Hosting    | `CheckSites`, `CheckServers`, `PowerServer`                                 | `GetVillage`, in the background                                                                              |
-| Library    | `ListShelves`, `ReadBook`                                                   | opening the library and a book                                                                               |
-| Village    | `GetVillage`                                                                | the page, every minute and on Refresh                                                                        |
-| Village    | `GetStandup`                                                                | opening the clock tower                                                                                      |
+| Context  | Use case                                                                    | Triggered by                                               |
+| -------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Work     | `ListSprintWorkItems`                                                       | `GetVillage`                                               |
+| Review   | `ListPullRequests` (own, review requests, reviewed by you, recently merged) | `GetVillage`                                               |
+| Helpers  | `RecordHookEvent`                                                           | the Claude Code hook, on every session event               |
+| Helpers  | `ListHelpers` (running and ended)                                           | the page, every few seconds                                |
+| Helpers  | `LinkHelper`                                                                | "Belongs to" in a helper's details                         |
+| Helpers  | `ListTasks`                                                                 | the page, once on load                                     |
+| Helpers  | `StartHelper`                                                               | a new helper from a task button                            |
+| Helpers  | `SendTask`                                                                  | task buttons: routes the task (see below)                  |
+| Helpers  | `ContinueHelper`                                                            | "Continue last helper"                                     |
+| Helpers  | `EndHelper`                                                                 | closing a terminal tab, or tmux ending it                  |
+| Helpers  | `OpenInDesktopApp`                                                          | "Switch to the Claude app"                                 |
+| Projects | `ListProjects`                                                              | `GetVillage`, and the helpers (through `ProjectDirectory`) |
+| Work     | `ListMyStatusMoves`                                                         | `GetStandup`                                               |
+
+The Time context makes the clock tower's timesheet ([ADR 0076](adr/0076-the-clock-tower-proposes-your-hours.md)): `GetTimesheet` reads your Tempo worklogs (`TempoTracker`, with `TEMPO_TOKEN`), the bursts of work in Claude Code's transcripts (`ClaudeTranscriptActivity`) and the pull requests you reviewed (`GhReviewSource`), and proposes per day the fixed posts of `timesheet.json` plus your helpers' issues by their time (`time/domain/timesheet.ts`). `BookDay` books a day you agreed with, behind `GET /api/timesheet` and `POST /api/timesheet/book`.
+| Work | `AskTester` | "<name> is testing" in a house in Testing |
+| Work | `MoveWorkItem` | "Move to …" in a house of yours ([ADR 0046](adr/0046-a-house-moves-on-by-hand-behind-its-gate.md)) |
+| Work | `CreateWorkItem` | the mayor's "Put it up for grabs" ([ADR 0045](adr/0045-the-mayor-puts-up-issues-and-a-helper-grabs-them.md)) |
+| Work | `DescribeWorkItem` | the description in a house ([ADR 0069](adr/0069-a-house-shows-its-issues-description.md)) |
+| Acceptance | `ReadAcceptance` | `GetVillage` |
+| Hosting | `CheckSites`, `CheckServers`, `PowerServer` | `GetVillage`, in the background |
+| Library | `ListShelves`, `ReadBook` | opening the library and a book |
+| Village | `GetVillage` | the page, every minute and on Refresh |
+| Village | `GetStandup` | opening the clock tower |
 
 ### Task routing
 

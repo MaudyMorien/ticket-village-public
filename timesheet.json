@@ -1,0 +1,20 @@
+{
+  "hoursPerDay": 8,
+  "reviewKey": null,
+  "leaveKey": null,
+  "posts": [
+    {
+      "key": "ABC-1",
+      "minutes": 15,
+      "on": "workday",
+      "notOnSprintDay": true,
+      "description": "Daily"
+    },
+    {
+      "key": "ABC-5",
+      "minutes": 60,
+      "on": "sprint-day",
+      "description": "Sprint planning"
+    }
+  ]
+}

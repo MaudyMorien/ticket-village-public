@@ -157,7 +157,7 @@ export class FileSessionStore implements SessionStore {
 
     private archive(session: HelperSession, path: string, at: number): void {
         // A bundle's foreman and a session from the library have no key, but can be continued too (ADR 0072).
-        if (session.key || session.project || session.bundle || session.library || session.labelGroup)
+        if (session.key || session.project || session.bundle || session.library || session.labelGroup || session.pr)
             this.write(this.file(this.old, session.id), ended(session, at));
         this.remove(path);
     }

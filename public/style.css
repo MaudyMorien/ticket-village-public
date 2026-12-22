@@ -1766,3 +1766,62 @@ button.stat:active {
     padding: 3px 8px;
     font-size: 12px;
 }
+
+/* The clock tower's tabs and the timesheet (ADR 0076). */
+.tower-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+.tower-tab {
+    font: 600 13px var(--f-display);
+    padding: 4px 10px;
+    border: 2px solid var(--paper-edge);
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.tower-tab.on {
+    background: #f0c040;
+    color: #1d1608;
+}
+.box.ts-day.ts-empty {
+    border-left: 4px solid #d23b2b;
+}
+.box.ts-day.ts-part {
+    border-left: 4px solid #e0a030;
+}
+.box.ts-day.ts-full {
+    border-left: 4px solid #4b9a46;
+}
+.ts-row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+.ts-row input {
+    font: inherit;
+    padding: 2px 4px;
+    min-width: 0;
+}
+.ts-key {
+    width: 8em;
+}
+.ts-hours {
+    width: 4.5em;
+}
+.ts-desc {
+    flex: 1;
+}
+.ts-said {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 4px 0;
+}
+.ts-said input {
+    font: inherit;
+    padding: 2px 4px;
+}

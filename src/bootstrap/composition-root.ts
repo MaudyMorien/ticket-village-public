@@ -56,6 +56,13 @@ import { OciCloudServers } from '../hosting/infrastructure/oci-cloud-servers.js'
 import { PowerServer } from '../hosting/application/power-server.js';
 import { HandOver } from '../helpers/application/hand-over.js';
 import { hostingRoutes } from '../interfaces/http/hosting-routes.js';
+import { timesheetRoutes } from '../interfaces/http/timesheet-routes.js';
+import { BookDay, GetTimesheet } from '../time/application/timesheet.js';
+import { ClaudeTranscriptActivity } from '../time/infrastructure/claude-transcript-activity.js';
+import { GhReviewSource } from '../time/infrastructure/gh-review-source.js';
+import { JsonTimesheetRules } from '../time/infrastructure/json-timesheet-rules.js';
+import { TempoTracker } from '../time/infrastructure/tempo-tracker.js';
+import { contains } from '../projects/domain/project.js';
 import { systemClock } from '../shared-kernel/clock.js';
 import { GetStandup } from '../village/application/get-standup.js';
 import { GetVillage } from '../village/application/get-village.js';
@@ -203,6 +210,33 @@ export function compose(cfg: Config) {
         clock,
     );
 
+    // The clock tower's timesheet: your hours in Tempo, and a proposal from your helpers' work (ADR 0076)
+    const tempo = new TempoTracker({ token: cfg.tempoToken, jira: { site, email, token } });
+    const bundleStore = new FileBundleStore(STATE_DIR);
+    const timesheetRules = new JsonTimesheetRules(ROOT);
+    const timesheet = new GetTimesheet(
+        {
+            tracker: tempo,
+            activity: new ClaudeTranscriptActivity(join(cfg.home, '.claude', 'projects')),
+            reviews: new GhReviewSource(runGh),
+            session: id => store.find(id),
+            bundle: name => Object.entries(bundleStore.all()).find(([n]) => n.toLowerCase() === name.toLowerCase())?.[1] ?? [],
+            isPrivate: folder => Boolean(folder) && projects.execute().some(project => contains(project, folder)),
+            workOwners: [...new Set(cfg.github.repos.map(r => r.repo.split('/')[0] ?? '').filter(Boolean))],
+            sprint: async () => {
+                const read = await sprint.execute();
+                const period = read.ok ? read.sprint.period : null;
+                if (!period) return null;
+                const start = new Date(period.start);
+                const local = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+                const span = period.end ? (Date.parse(period.end) - Date.parse(period.start)) / 86_400_000 : 14;
+                return { start: local, days: Math.max(7, Math.round(span / 7) * 7) };
+            },
+            rules: () => timesheetRules.read(),
+        },
+        clock,
+    );
+
     // The library: the memory notes of Claude Code
     const books = new ClaudeMemoryShelves(join(cfg.home, '.claude', 'projects'), cfg.home);
 
@@ -245,7 +279,8 @@ export function compose(cfg: Config) {
         helperRoutes(helpers, guard),
         generatorRoutes(generator, guard),
         sweeperRoutes(sweeper, guard),
-        bundleRoutes(new BundleIssues(new FileBundleStore(STATE_DIR), clock), guard),
+        bundleRoutes(new BundleIssues(bundleStore, clock), guard),
+        timesheetRoutes(timesheet, new BookDay(tempo), guard),
         hostingRoutes(powerServer, guard, line => console.log(`${new Date().toISOString()} ${line}`)),
         terminalRoutes(helpers, runtime, guard),
         staticFiles({ publicDir: join(ROOT, 'public'), clientDir: join(ROOT, 'dist', 'client') }),

@@ -684,3 +684,39 @@ export interface BundleRequest {
     key: string;
     in: boolean;
 }
+
+/** A line of a day on the timesheet (ADR 0076): booked in Tempo, a fixed post, work your helpers did, or time off. */
+export interface TimesheetLine {
+    key: string;
+    minutes: number;
+    description: string;
+    source: 'booked' | 'post' | 'work' | 'leave';
+}
+
+export interface TimesheetDayView {
+    date: string;
+    workday: boolean;
+    sprintDay: boolean;
+    booked: TimesheetLine[];
+    proposed: TimesheetLine[];
+    /** Helper time that belongs to no issue, in minutes. */
+    unplaced: number;
+}
+
+/** GET /api/timesheet?from=YYYY-MM-DD: a week of your hours (ADR 0076). */
+export interface TimesheetResponse {
+    from: string;
+    hoursPerDay: number;
+    /** The issue time off goes on; null when there is none. */
+    leaveKey: string | null;
+    /** Whether Tempo is set up (TEMPO_TOKEN). */
+    configured: boolean;
+    days: TimesheetDayView[];
+    errors: string[];
+}
+
+/** POST /api/timesheet/book: books lines of a day in Tempo, after what is booked already. */
+export interface BookDayRequest {
+    date: string;
+    lines: { key: string; minutes: number; description: string }[];
+}
