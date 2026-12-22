@@ -1,19 +1,8 @@
 // Map geometry and the background: where the villages, roads and pens are, in tiles of T pixels.
 import type { Season } from './clock.js';
 import { GROUND, TREES } from './seasons.js';
-import {
-    spaceBale,
-    spaceBench,
-    spacePost,
-    spaceTerrace,
-    spaceTile,
-    type SpaceTile as SpaceTileKind,
-    spaceTrough,
-    spaceTub,
-    spaceWall,
-} from './space.js';
 import { type Light, mulberry32, R } from './sprites.js';
-import { D, theme } from './theme.js';
+import { D, world } from './theme.js';
 
 export interface Pen {
     id: 'shelter' | 'farm';
@@ -474,9 +463,9 @@ export function buildBackground(season: Season = 'summer'): Background {
             const px = x * T,
                 py = y * T,
                 t = g[y][x];
-            if (theme === 'space') {
+            if (world) {
                 if (t === 'w' && starRnd() < 0.5) stars.push([px + 1 + starRnd() * 14, py + 1 + starRnd() * 14, starRnd() * Math.PI * 2]);
-                spaceTile(c, px, py, t as SpaceTileKind, (dx, dy) => isT(x + dx, y + dy, t), rnd);
+                world.tile(c, px, py, t, (dx, dy) => isT(x + dx, y + dy, t), rnd);
                 continue;
             }
             if (t === 'p') {
@@ -619,7 +608,7 @@ export function buildBackground(season: Season = 'summer'): Background {
             edge = (hill.vy + 4) * T + 1,
             foot = (hill.vy + 5) * T,
             bottom = (hill.vy + hill.h - 1) * T;
-        if (theme === 'space') spaceTerrace(c, x0, x1, top, edge, foot, (hill.vx + Math.floor(PLOT_W / 2)) * T - 1, T + 2);
+        if (world) world.terrace(c, x0, x1, top, edge, foot, (hill.vx + Math.floor(PLOT_W / 2)) * T - 1, T + 2);
         else {
             // The terrace catches more sun; the land below lies a little in its shadow.
             R(c, x0, top, x1 - x0, edge - top, 'rgba(255,255,210,.16)');
@@ -674,7 +663,7 @@ export function buildBackground(season: Season = 'summer'): Background {
     ].forEach(([x, y]) => {
         const px = x * T,
             py = y * T;
-        if (theme === 'space') return spaceBale(c, px, py);
+        if (world) return world.bale(c, px, py);
         R(c, px + 1, py + 13, 14, 2, 'rgba(0,0,0,.15)');
         R(c, px + 1, py + 4, 14, 10, '#e2c060');
         R(c, px + 1, py + 7, 14, 1, '#c9a440');
@@ -691,7 +680,7 @@ export function buildBackground(season: Season = 'summer'): Background {
     }
     const ty0 = (py0 + 5) * T;
     const troughX = (shelterPen.vx + shelterPen.w - 4) * T;
-    if (theme === 'space') spaceTrough(c, troughX, ty0);
+    if (world) world.trough(c, troughX, ty0);
     else {
         R(c, troughX, ty0 + 13, 26, 2, 'rgba(0,0,0,.15)');
         R(c, troughX, ty0 + 7, 26, 7, '#8a5a3b');
@@ -706,8 +695,8 @@ export function buildBackground(season: Season = 'summer'): Background {
             sh = SQUARE.h * T;
         for (const bx of SQUARE_ROW.benches.map(b => sx + b)) {
             const by = sy + sh - 30;
-            if (theme === 'space') {
-                spaceBench(c, bx, by);
+            if (world) {
+                world.bench(c, bx, by);
                 continue;
             }
             R(c, bx, by + 7, 28, 2, 'rgba(0,0,0,.18)');
@@ -723,8 +712,8 @@ export function buildBackground(season: Season = 'summer'): Background {
             [sx + 6, sy + sh - 16],
             [sx + sw - 18, sy + sh - 16],
         ]) {
-            if (theme === 'space') {
-                spaceTub(c, fx, fy);
+            if (world) {
+                world.tub(c, fx, fy);
                 continue;
             }
             R(c, fx, fy + 4, 12, 8, '#8a5a3b');
@@ -744,7 +733,7 @@ export function buildBackground(season: Season = 'summer'): Background {
     const leaves = TREES[season];
     // A hedge seen from above: a light top with a bumpy edge, a darker front, and the season on it.
     const hedge = (x: number, y: number, w: number, h: number): void => {
-        if (theme === 'space') return spaceWall(c, x, y, w, h);
+        if (world) return world.wall(c, x, y, w, h);
         const along = w >= h;
         const top = along ? h * 0.6 : h;
         R(c, x, y, w, h, leaves.rim);
@@ -790,7 +779,7 @@ export function buildBackground(season: Season = 'summer'): Background {
             hedge(gx1 + 1, y1 - 2, x1 + 6 - (gx1 + 1), 10);
             return;
         }
-        const rail = theme === 'space' ? '#7a6fc0' : '#a8754a',
+        const rail = world?.rail ?? '#a8754a',
             post = '#74482c';
         for (let x = x0; x < x1; x++) {
             const inGate = x >= gx0 && x < gx1;
@@ -811,7 +800,7 @@ export function buildBackground(season: Season = 'summer'): Background {
         }
         // Posts with a lighter cap and a dark side.
         const fencePost = (px: number, py: number): void => {
-            if (theme === 'space') return spacePost(c, px, py);
+            if (world) return world.post(c, px, py);
             R(c, px, py, 3, 6, post);
             R(c, px, py, 3, 1, '#9a6b45');
             R(c, px + 2, py + 1, 1, 5, '#5a3520');

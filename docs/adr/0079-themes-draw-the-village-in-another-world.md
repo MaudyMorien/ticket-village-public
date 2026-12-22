@@ -1,6 +1,6 @@
 # 0079. Themes draw the village in another world
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0080](0080-a-theme-brings-its-own-world-and-the-underwater-city.md)
 - **Date:** 2026-12-22
 
 ## Context

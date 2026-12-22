@@ -7,7 +7,7 @@ import * as M from './map.js';
 import { context2d } from './map.js';
 import { PART_OF_DAY_HOUR, type Season, SEASONS, seasonOf, type Sky, skyAt, skyByClock } from './clock.js';
 import * as S from './sprites.js';
-import { D, theme } from './theme.js';
+import { D, world } from './theme.js';
 import { festivity, type Festivity } from './festivity.js';
 import { postmanNow, undelivered, updatePostman } from './postman.js';
 import { liveSigns, type LiveSigns } from './live.js';
@@ -153,8 +153,8 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
     const silctx = context2d(sil);
     // The season by the date; `?season=autumn` in the address shows another one.
     const asked = new URLSearchParams(location.search).get('season') as Season | null;
-    // The space station has no seasons (ADR 0079): no snow, blossom or leaves; it is drawn as in summer.
-    const fixed = theme === 'space' ? 'summer' : asked && SEASONS.includes(asked) ? asked : null;
+    // Themes have no seasons (ADR 0079, 0080): no snow, blossom or leaves; they are drawn as in summer.
+    const fixed = world ? 'summer' : asked && SEASONS.includes(asked) ? asked : null;
     let season: Season = fixed ?? seasonOf(new Date());
     D.setSeason(season);
     let bg = M.buildBackground(season);
@@ -528,7 +528,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         const lights: S.Light[] = [];
         onScreen(mainCtx);
         mainCtx.globalAlpha = 1;
-        mainCtx.fillStyle = theme === 'space' ? '#0c0b24' : '#79b35a';
+        mainCtx.fillStyle = world?.fill ?? '#79b35a';
         mainCtx.fillRect(0, 0, PW, PH);
         onMap(mainCtx, cam);
         mainCtx.drawImage(bg.canvas, 0, 0, bg.canvas.width / M.BG_SCALE, bg.canvas.height / M.BG_SCALE);
@@ -836,6 +836,8 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         vignette.addColorStop(1, 'rgba(10,15,30,.22)');
         mainCtx.fillStyle = vignette;
         mainCtx.fillRect(0, 0, PW, PH);
+        // A theme's own layer over everything, such as the water under the sea (ADR 0080).
+        world?.overlay?.(mainCtx, PW, PH, reduceMotion ? 0 : t);
         if (glow[3] > 0) {
             // Sunrise and sunset: a warm wash under the dark, so the colour still shows as it darkens.
             mainCtx.fillStyle = `rgba(${glow[0]},${glow[1]},${glow[2]},${glow[3].toFixed(3)})`;

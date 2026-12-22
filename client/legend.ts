@@ -5,7 +5,7 @@ import { context2d } from './map.js';
 import { BUILDING_NAMES, STAGES } from './panel.js';
 import { GROUND } from './seasons.js';
 import * as S from './sprites.js';
-import { D, theme } from './theme.js';
+import { D, world } from './theme.js';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -65,7 +65,7 @@ function legendItem(parent: HTMLElement, label: string, drawFn: (x: Ctx) => void
 
 /** The ground of the village in the current season; `meadow` is the lighter grass of the pens. */
 const grass = (x: Ctx, w: number, h: number, kind: 'village' | 'meadow' = 'village'): void => {
-    x.fillStyle = theme === 'space' ? (kind === 'meadow' ? '#1f5a5e' : '#6b5a92') : GROUND[D.currentSeason()][kind];
+    x.fillStyle = world ? world.legendGround[kind] : GROUND[D.currentSeason()][kind];
     x.fillRect(0, 0, w, h);
 };
 

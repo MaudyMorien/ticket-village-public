@@ -1902,3 +1902,74 @@ button.stat:active {
     background: #5fe0d0;
     color: #0c0b24;
 }
+
+/* ---------- Underwater theme (ADR 0080): the windows over the map are panels of sea-green copper under the sea ---------- */
+:root[data-world='sea'] .modal,
+:root[data-world='sea'] .legend-zoom,
+:root[data-world='sea'] .dock {
+    --paper: #0f3346;
+    --paper-edge: #1f5a6e;
+    --paper-ink: #e0f4f8;
+    --panel: #0f3346;
+    --ink: #e0f4f8;
+    --muted: #9cc4cf;
+    --line: #1f5a6e;
+    --chip: #154258;
+    --box: #154258;
+    --frame: #06182a;
+    --label: #ffb070;
+    --accent: #5ad8e0;
+    --wood: #2f7a78;
+    --wood-hi: #6ac0b0;
+    --grain:
+        repeating-radial-gradient(circle at 50% 140%, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 6px),
+        radial-gradient(circle at 8px 50%, #fff8f0 0 2px, transparent 3px);
+    color-scheme: dark;
+}
+:root[data-world='sea'] .modal::backdrop,
+:root[data-world='sea'] .legend-zoom::backdrop {
+    background: rgba(6, 24, 42, 0.6);
+}
+:root[data-world='sea'] .modal .panel {
+    box-shadow:
+        0 0 0 3px var(--frame),
+        inset 0 0 0 2px var(--paper-edge),
+        0 0 24px rgba(90, 216, 224, 0.3),
+        0 18px 60px rgba(0, 0, 0, 0.55);
+}
+:root[data-world='sea'] .modal-close {
+    background: #d0603a;
+}
+:root[data-world='sea'] .modal-close:hover {
+    background: #e0784a;
+}
+:root[data-world='sea'] .legend-zoom {
+    border: 4px solid var(--wood);
+    border-radius: 4px;
+    box-shadow:
+        0 0 0 3px var(--frame),
+        inset 0 0 0 2px var(--paper-edge),
+        0 0 24px rgba(90, 216, 224, 0.3);
+}
+:root[data-world='sea'] .legend-zoom-group {
+    color: var(--label);
+}
+
+/* The terminals: a console of the deep, the open tab lit in coral. */
+:root[data-world='sea'] .dock {
+    background: #0a1e30;
+    box-shadow:
+        0 0 0 2px var(--frame),
+        0 0 24px rgba(90, 216, 224, 0.25);
+}
+:root[data-world='sea'] .dock-head {
+    background: var(--grain), var(--wood);
+    padding-left: 18px;
+}
+:root[data-world='sea'] .tab {
+    color: #e0f4f8;
+}
+:root[data-world='sea'] .tab.on {
+    background: #ffa860;
+    color: #06182a;
+}

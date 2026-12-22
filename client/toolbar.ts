@@ -7,7 +7,7 @@ import { changed, mayorBoard, prefs, type Selectable, st, type TimeMode, towerRi
 import { type NatureNow, sound } from './sound.js';
 import { PART_OF_DAY_HOUR, skyAt, skyByClock } from './clock.js';
 import { currentSeason } from './sprites.js';
-import { chooseTheme, nextTheme, theme, THEMES } from './theme.js';
+import { chooseTheme, theme, type ThemeId, THEMES } from './theme.js';
 import { toast } from './toast.js';
 
 const MODE_LABEL: Record<TimeMode, string> = {
@@ -49,9 +49,9 @@ export function createToolbar(deps: {
     syncMode();
 
     // Another world for the same village (ADR 0079): the page reloads to draw it.
-    const themeBtn = byId('themeBtn');
-    iconOnly(themeBtn, theme === 'space' ? 'planet' : 'house', `Theme: ${THEMES[theme].name}. Click for ${THEMES[nextTheme(theme)].name}.`);
-    themeBtn.addEventListener('click', () => chooseTheme(nextTheme(theme)));
+    const themePick = byId('themePick') as HTMLSelectElement;
+    for (const [id, { name }] of Object.entries(THEMES)) themePick.add(new Option(name, id, false, id === theme));
+    themePick.addEventListener('change', () => chooseTheme(themePick.value as ThemeId));
 
     // The legend under the map takes room; it can be put away, and stays so after a reload.
     const legendBtn = byId('legendBtn');

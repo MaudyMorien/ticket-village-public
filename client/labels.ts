@@ -1,5 +1,5 @@
 // The HTML overlay over the map: signs for villages and pens, and a button label per house and pen animal.
-import { theme } from './theme.js';
+import { world } from './theme.js';
 import { byId } from './dom.js';
 import type { Layout } from './layout.js';
 import { BARN_SCALE, epicSlots, H, ISLAND, LIGHTHOUSE, PENS, plotPos, SQUARE, T, W } from './map.js';
@@ -124,7 +124,7 @@ export function createLabels(deps: { open(obj: Selectable): void; dragged(): boo
                 sign((ISLAND.vx + 2) * T, (ISLAND.vy - 1) * T + 1, `Acc island${notes.map(n => `<small>${esc(n)}</small>`).join('')}`);
                 if (LIGHTHOUSE && acc.vpn) {
                     const vpn = acc.vpn.up ? `VPN on${acc.vpn.via ? ` (${esc(acc.vpn.via)})` : ''}` : 'VPN off';
-                    sign(LIGHTHOUSE.x + 4, LIGHTHOUSE.y - T + 1, `${theme === 'space' ? 'Beacon' : 'Lighthouse'}<small>${vpn}</small>`);
+                    sign(LIGHTHOUSE.x + 4, LIGHTHOUSE.y - T + 1, `${world?.lighthouseName ?? 'Lighthouse'}<small>${vpn}</small>`);
                 }
             }
             for (const b of lay.booths) {

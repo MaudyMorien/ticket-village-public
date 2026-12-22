@@ -6,13 +6,10 @@ import { ask, type ToastKind } from './toast.js';
 import { byId } from './dom.js';
 import { withIcon } from './icons.js';
 import { withoutReports } from './terminal-reports.js';
-import { theme } from './theme.js';
+import { world } from './theme.js';
 
-/** The terminal's colours: dark wood in the village, the station's indigo in space. */
-const TERM_COLORS =
-    theme === 'space'
-        ? { background: '#0f0d24', foreground: '#ece8ff', cursor: '#5fe0d0', selectionBackground: '#3c3470' }
-        : { background: '#17140f', foreground: '#efe6d6', cursor: '#f0c040', selectionBackground: '#5a4a30' };
+/** The terminal's colours: dark wood in the village, the theme's own elsewhere. */
+const TERM_COLORS = world?.terminal ?? { background: '#17140f', foreground: '#efe6d6', cursor: '#f0c040', selectionBackground: '#5a4a30' };
 
 export interface Dock {
     /** Starts a helper and shows its terminal, unless it has to wait in line. */

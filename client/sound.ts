@@ -234,17 +234,7 @@ function pad(at: number, freq: number, length: number): void {
 function scheduleSpace(c: Ctx, night: boolean): void {
     if (!filter || !musicBus) return;
     filter.frequency.value = night ? 500 : 800;
-    if (!echo) {
-        echo = c.createDelay(2);
-        echo.delayTime.value = SPACE_STEP * 3;
-        const feedback = c.createGain();
-        feedback.gain.value = 0.45;
-        echo.connect(feedback).connect(echo);
-        echo.connect(musicBus);
-        sparkle = c.createGain();
-        sparkle.connect(musicBus);
-        sparkle.connect(echo);
-    }
+    echoFor(c, SPACE_STEP * 3);
     while (nextAt < c.currentTime + 0.3) {
         const chord = SPACE[Math.floor(step / 16) % 4] ?? SPACE[0]!;
         const inChord = step % 16;
@@ -261,12 +251,66 @@ function scheduleSpace(c: Ctx, night: boolean): void {
     }
 }
 
+// Under the sea (ADR 0080): a slow, rippling tune that sways like a waltz. Soft notes that roll up and down a
+// chord like waves, a low drone, little bubbles that pop up in pitch, and now and then the call of a whale far off.
+const SEA = [
+    [38, 62, 65, 69, 72],
+    [41, 60, 65, 69, 72],
+    [36, 60, 64, 67, 71],
+    [43, 59, 62, 67, 71],
+];
+const SEA_STEP = 60 / 50 / 2; // eighth notes at 50 bpm
+const WAVE = [1, 2, 3, 4, 3, 2, 1, 2];
+let nextWhale = 0;
+
+function echoFor(c: Ctx, delay: number): void {
+    if (!musicBus) return;
+    if (!echo) {
+        echo = c.createDelay(2);
+        const feedback = c.createGain();
+        feedback.gain.value = 0.45;
+        echo.connect(feedback).connect(echo);
+        echo.connect(musicBus);
+        sparkle = c.createGain();
+        sparkle.connect(musicBus);
+        sparkle.connect(echo);
+    }
+    echo.delayTime.value = delay;
+}
+
+function scheduleSea(c: Ctx, night: boolean): void {
+    if (!filter || !musicBus) return;
+    // The filter sways slowly, as if the sound comes through moving water.
+    filter.frequency.value = (night ? 600 : 1000) + Math.sin(c.currentTime * 0.4) * 250;
+    echoFor(c, SEA_STEP * 3);
+    while (nextAt < c.currentTime + 0.3) {
+        const chord = SEA[Math.floor(step / 16) % 4] ?? SEA[0]!;
+        const inChord = step % 16;
+        if (inChord === 0) tone(nextAt, hz(chord[0]!), SEA_STEP * 16, { type: 'sine', volume: 0.4, out: filter, attack: 1.2 });
+        const note = chord[WAVE[step % 8]!]!;
+        tone(nextAt, hz(note), SEA_STEP * 4, { type: 'sine', volume: 0.09, out: sparkle ?? undefined, attack: 0.08 });
+        if (Math.random() < 0.08) {
+            // A bubble: a short note that glides up.
+            const f = 700 + Math.random() * 500;
+            tone(nextAt + SEA_STEP / 2, f, 0.12, { type: 'sine', volume: 0.04, to: f * 2.2, out: musicBus, attack: 0.005 });
+        }
+        if (c.currentTime > nextWhale && inChord === 8) {
+            // A whale far away: a long low note that bends up and down.
+            tone(nextAt, 180, 3.2, { type: 'sine', volume: 0.05, to: 260, out: sparkle ?? undefined, attack: 0.8 });
+            nextWhale = c.currentTime + 40 + Math.random() * 40;
+        }
+        nextAt += SEA_STEP;
+        step++;
+    }
+}
+
 function scheduleMusic(): void {
     const c = ctx;
     if (!c || !musicBus || !filter) return;
     const h = new Date().getHours();
     const night = h < 8 || h >= 18;
     if (theme === 'space') return scheduleSpace(c, night);
+    if (theme === 'sea') return scheduleSea(c, night);
     filter.frequency.value = night ? 900 : 1800;
     while (nextAt < c.currentTime + 0.3) {
         const chord = (night ? NIGHT : DAY)[Math.floor(step / 8) % 4] ?? DAY[0]!;

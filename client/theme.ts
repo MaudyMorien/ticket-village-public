@@ -1,17 +1,66 @@
 // Themes (ADR 0079): the same village in another world. A theme only draws differently; what is where and
 // what it does stays the same. A theme replaces drawing functions of sprites.ts by name; what it does not
 // replace is drawn as in the village.
+import * as sea from './sea.js';
 import * as space from './space.js';
 import * as village from './sprites.js';
 
-export type ThemeId = 'village' | 'space';
+export type ThemeId = 'village' | 'space' | 'sea';
 
 type Sprites = typeof village;
+type Ctx = CanvasRenderingContext2D;
 
-export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites> }> = {
+/** The tile kinds of the map, as map.ts names them. */
+export type TileKind = 'g' | 'v' | 'm' | 'p' | 's' | 'w' | 'd' | 'i' | 'k';
+
+/**
+ * What a theme brings besides its sprites (ADR 0080): its own ground, the things that lie on it, and the colours
+ * of the page around the map. The village has none of this; it draws its own ground, with the seasons.
+ */
+export interface World {
+    /** One tile of 16 by 16; `same` says whether a neighbour is the same kind. */
+    tile(c: Ctx, px: number, py: number, t: TileKind, same: (dx: number, dy: number) => boolean, rnd: () => number): void;
+    /** Where the village has hedges around your villages. */
+    wall(c: Ctx, x: number, y: number, w: number, h: number): void;
+    /** A post of the low fences around the pens and other villages, and the colour of their rails. */
+    post(c: Ctx, px: number, py: number): void;
+    rail: string;
+    bale(c: Ctx, px: number, py: number): void;
+    trough(c: Ctx, x: number, y: number): void;
+    bench(c: Ctx, bx: number, by: number): void;
+    tub(c: Ctx, fx: number, fy: number): void;
+    terrace(c: Ctx, x0: number, x1: number, top: number, edge: number, foot: number, sx: number, sw: number): void;
+    /** Around the map, where there is no map. */
+    fill: string;
+    /** The ground in the legend. */
+    legendGround: { village: string; meadow: string };
+    /** What the lighthouse is called here. */
+    lighthouseName: string;
+    /** Over the whole view, under the night: the water of the underwater city, say. Drawn in screen pixels. */
+    overlay?(c: Ctx, w: number, h: number, t: number): void;
+    /** The terminals' colours. */
+    terminal: { background: string; foreground: string; cursor: string; selectionBackground: string };
+}
+
+export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites>; world?: World }> = {
     village: { name: 'Village', sprites: {} },
     space: {
         name: 'Space station',
+        world: {
+            tile: space.spaceTile,
+            wall: space.spaceWall,
+            post: space.spacePost,
+            rail: '#7a6fc0',
+            bale: space.spaceBale,
+            trough: space.spaceTrough,
+            bench: space.spaceBench,
+            tub: space.spaceTub,
+            terrace: space.spaceTerrace,
+            fill: '#0c0b24',
+            legendGround: { village: '#6b5a92', meadow: '#1f5a5e' },
+            lighthouseName: 'Beacon',
+            terminal: { background: '#0f0d24', foreground: '#ece8ff', cursor: '#5fe0d0', selectionBackground: '#3c3470' },
+        },
         sprites: {
             drawBuilding: space.drawBuilding,
             person: space.person,
@@ -58,6 +107,70 @@ export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites> }
             librarianImage: space.librarianImage,
         },
     },
+    sea: {
+        name: 'Underwater city',
+        world: {
+            tile: sea.seaTile,
+            wall: sea.seaWall,
+            post: sea.seaPost,
+            rail: '#d8c8a0',
+            bale: sea.seaBale,
+            trough: sea.seaTrough,
+            bench: sea.seaBench,
+            tub: sea.seaTub,
+            terrace: sea.seaTerrace,
+            fill: '#0b2746',
+            legendGround: { village: '#94bab0', meadow: '#2a6a64' },
+            overlay: sea.water,
+            lighthouseName: 'Lighthouse',
+            terminal: { background: '#0a1e30', foreground: '#e0f4f8', cursor: '#ffa860', selectionBackground: '#1f4a60' },
+        },
+        sprites: {
+            drawBuilding: sea.drawBuilding,
+            tree: sea.tree,
+            twinkle: sea.twinkle,
+            library: sea.library,
+            generator: sea.generator,
+            clockTower: sea.clockTower,
+            mayorHouse: sea.mayorHouse,
+            museum: sea.museum,
+            laboratory: sea.laboratory,
+            barn: sea.barn,
+            boat: sea.boat,
+            lighthouse: sea.lighthouse,
+            booth: sea.booth,
+            flat: sea.flat,
+            drawProjectBuilding: sea.drawProjectBuilding,
+            person: sea.person,
+            animal: sea.animal,
+            kennel: sea.kennel,
+            bigKennel: sea.bigKennel,
+            lamp: sea.lamp,
+            mayor: sea.mayor,
+            postman: sea.postman,
+            foreman: sea.foreman,
+            siteManager: sea.siteManager,
+            dozingTester: sea.dozingTester,
+            siteHut: sea.siteHut,
+            memorial: sea.memorial,
+            movingVan: sea.movingVan,
+            mailbox: sea.mailbox,
+            bird: sea.bird,
+            weeds: sea.weeds,
+            leafPile: sea.leafPile,
+            broom: sea.broom,
+            foodBowl: sea.foodBowl,
+            barnTally: sea.barnTally,
+            newspaper: sea.newspaper,
+            lead: sea.lead,
+            forSale: sea.forSale,
+            fallenSignpost: sea.fallenSignpost,
+            partyPole: sea.partyPole,
+            decoration: sea.decoration,
+            rainbow: sea.rainbow,
+            librarianImage: sea.librarianImage,
+        },
+    },
 };
 
 const KEY = 'ticket-village:theme';
@@ -84,6 +197,9 @@ if (typeof document !== 'undefined') document.documentElement.dataset.world = th
 /** The drawing functions of the theme, falling back to the village's. */
 export const D: Sprites = { ...village, ...THEMES[theme].sprites };
 
+/** The theme's own ground and page colours, or nothing in the village. Themes have no seasons. */
+export const world: World | undefined = THEMES[theme].world;
+
 /** Keeps another theme and reloads the page to draw it. */
 export function chooseTheme(id: ThemeId): void {
     try {
@@ -94,10 +210,4 @@ export function chooseTheme(id: ThemeId): void {
     const url = new URL(location.href);
     url.searchParams.delete('theme');
     location.href = url.toString();
-}
-
-/** The next theme, for the button in the bar. */
-export function nextTheme(id: ThemeId): ThemeId {
-    const ids = Object.keys(THEMES) as ThemeId[];
-    return ids[(ids.indexOf(id) + 1) % ids.length] ?? 'village';
 }

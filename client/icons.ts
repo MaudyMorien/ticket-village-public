@@ -38,7 +38,6 @@ const MAPS = {
     house: ['....r....', '...rrr...', '..rrrrr..', '.rrrrrrr.', '..ccccc..', '..cbcuc..', '..cbcuc..', '..cbccc..', '.........'],
     check: ['.........', '........g', '.......gg', '......gg.', 'g....gg..', 'gg..gg...', '.gggg....', '..gg.....', '.........'],
     legend: ['.........', 'r.kkkkkk.', '.........', 'g.kkkkkk.', '.........', 'u.kkkkkk.', '.........', 'y.kkkkkk.', '.........'],
-    planet: ['.........', '...uuu...', '..uuuuu.y', '.uuuuuyy.', '.uuuyyuu.', '.yyuuuuu.', 'y.uuuuu..', '...uuu...', '.........'],
     warning: ['....r....', '...rrr...', '...rwr...', '..rrwrr..', '..rrwrr..', '.rrrrrrr.', '.rrrwrrr.', 'rrrrrrrrr', '.........'],
 } as const;
 
