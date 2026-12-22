@@ -828,35 +828,80 @@ export function boat(c: Ctx, x: number, y: number, t: number): void {
     R(c, x + 10, y + 2, 3, 3, HULL_S);
 }
 
-/** The lighthouse as a beacon tower on a rock in space: a lit ring that sends a beam while the VPN is on. */
+/** The lighthouse as a beacon on a round asteroid: a mast with a lit ring that sweeps a wide beam while the VPN is on. */
 export function lighthouse(c: Ctx, x: number, y: number, t: number, L: Lights, lit = true): void {
-    // The asteroid it stands on.
-    R(c, x + 8, y + 39, 32, 7, '#5f626d');
-    R(c, x + 10, y + 37, 28, 3, '#7d808b');
-    R(c, x + 12, y + 37, 9, 1, '#9a9da7');
-    R(c, x + 30, y + 41, 8, 3, '#4f525c');
-    R(c, x + 14, y + 42, 3, 2, 'rgba(0,0,0,.3)');
-    // The tower: a white mast with orange bands.
-    for (let row = 0; row < 24; row++) {
+    // The asteroid: a lumpy round rock lit from the top left, with craters.
+    const rows: [number, number][] = [
+        [30, 12],
+        [31, 16],
+        [32, 19],
+        [33, 21],
+        [34, 22],
+        [35, 23],
+        [36, 23],
+        [37, 23],
+        [38, 23],
+        [39, 22],
+        [40, 22],
+        [41, 21],
+        [42, 20],
+        [43, 18],
+        [44, 15],
+        [45, 11],
+        [46, 6],
+    ];
+    for (const [ry, half] of rows) {
+        const dy = ry - 30;
+        R(c, x + 24 - half, y + ry, half * 2, 1, '#6e717c');
+        R(c, x + 24 - half, y + ry, Math.max(2, half * 0.7 - dy * 0.3), 1, '#878a95');
+        R(c, x + 24 + half - Math.max(2, dy * 0.6), y + ry, Math.max(2, dy * 0.6), 1, '#50535d');
+    }
+    R(c, x + 16, y + 29.5, 16, 1, '#a3a6b0');
+    for (const [cx, cy, r] of [
+        [12, 37, 3],
+        [30, 40, 2.5],
+        [20, 43, 2],
+        [36, 34, 1.5],
+    ] as const) {
+        R(c, x + cx - r, y + cy - r * 0.5, r * 2, r, 'rgba(0,0,0,.3)');
+        R(c, x + cx - r, y + cy + r * 0.5 - 0.5, r * 2, 0.5, 'rgba(255,255,255,.18)');
+    }
+    // The mast: white with orange bands, on a foot plate.
+    R(c, x + 17, y + 29, 14, 3, HULL_S);
+    R(c, x + 17, y + 29, 14, 1, HULL_L);
+    for (let row = 0; row < 22; row++) {
         const half = 3 + Math.floor(row / 8);
-        const band = Math.floor(row / 6) % 2 === 1;
-        R(c, x + 24 - half, y + 14 + row, half, 1, band ? '#e0783a' : HULL);
-        R(c, x + 24, y + 14 + row, half, 1, band ? '#b85e2a' : HULL_S);
+        const band = Math.floor(row / 5) % 2 === 1;
+        R(c, x + 24 - half, y + 8 + row, half, 1, band ? '#e0783a' : HULL);
+        R(c, x + 24, y + 8 + row, half, 1, band ? '#b85e2a' : HULL_S);
     }
-    door(c, x + 22, y + 32, 4, 6);
-    // The beacon ring with its light.
-    R(c, x + 16, y + 11, 16, 3, LINE);
-    R(c, x + 18, y + 4, 12, 7, LINE);
-    R(c, x + 19, y + 5, 10, 5, lit ? '#bfe8ff' : '#3a4458');
-    R(c, x + 21, y + 1, 6, 3, HULL_S);
-    R(c, x + 23.5, y - 2, 1, 3, HULL_D);
-    if (lit) {
-        if (L) L.push([x + 19, y + 5, 10, 5, '#bfe8ff']);
-        const a = Math.sin(t * 1.2);
-        const len = 30;
-        for (let k = 0; k < len; k += 2)
-            R(c, x + 24 + a * k, y + 7 - k * 0.1, 2, 1 + k * 0.08, `rgba(191,232,255,${(0.4 * (1 - k / len)).toFixed(2)})`);
+    door(c, x + 22, y + 23, 4, 6);
+    // The beacon ring and its cap.
+    R(c, x + 16, y + 6, 16, 2.5, LINE);
+    R(c, x + 18, y - 1, 12, 7, LINE);
+    R(c, x + 19, y, 10, 5, lit ? '#bfe8ff' : '#3a4458');
+    R(c, x + 21, y - 4, 6, 3, HULL_S);
+    R(c, x + 23.5, y - 7, 1, 3, HULL_D);
+    R(c, x + 23, y - 8, 2, 1.5, lit ? '#ff7a5a' : '#8a3a33');
+    if (!lit) return;
+    if (L) L.push([x + 19, y, 10, 5, '#bfe8ff']);
+    // The beam: a widening cone that sweeps to and fro, brightest near the lamp.
+    const a = Math.sin(t * 0.9) * 0.9;
+    const dir = Math.sign(a) || 1;
+    const len = 46 * Math.abs(Math.cos(a * 0.6));
+    for (let k = 2; k < len; k += 1.5) {
+        const f = k / len;
+        const h = 2 + f * 9;
+        R(
+            c,
+            x + 24 + dir * (4 + k * Math.abs(a) + k * 0.4),
+            y + 2.5 - h / 2 + k * a * 0.1,
+            1.5,
+            h,
+            `rgba(191,232,255,${(0.42 * (1 - f)).toFixed(2)})`,
+        );
     }
+    R(c, x + 16, y - 3, 16, 11, 'rgba(191,232,255,.18)');
 }
 
 /** A market booth on the island as a supply crate stand: a canopy panel, crates, and a pennant per app. 32 by 30. */
