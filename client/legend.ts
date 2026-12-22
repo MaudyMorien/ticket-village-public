@@ -82,19 +82,9 @@ const BACKPACKS: [string, 'light' | 'heavy' | 'full'][] = [
 ];
 
 const ANIMALS: [string, S.Species, Mood | null][] = [
-    ['Pet: dog', 'dog', null],
-    ['Pet: cat', 'cat', null],
-    ['Pet: rabbit', 'rabbit', null],
-    ['Pet: chicken', 'chicken', null],
-    ['Pet: parrot', 'parrot', null],
-    ['Pet: turtle', 'turtle', null],
-    ['Pet: guinea pig', 'guineaPig', null],
-    ['Farm: sheep', 'sheep', null],
-    ['Farm: cow', 'cow', null],
-    ['Farm: pig', 'pig', null],
-    ['Farm: goat', 'goat', null],
-    ['Farm: alpaca', 'alpaca', null],
-    ['Farm: horse', 'horse', null],
+    // One tile for each place instead of one per kind: the kind only says which repository it is, set per repository.
+    ['Pull request: one kind per repository', 'dog', null],
+    ['On the farm: no house on the map', 'sheep', null],
     ['Needs review', 'dog', 'hungry'],
     ['CI failing', 'dog', 'sick'],
     ['Conflict', 'dog', 'restless'],
