@@ -1,6 +1,6 @@
 # 0028. A merged pull request stays at its house
 
-- **Status:** Accepted, amended by [0029](0029-pets-at-home-farm-for-reviews.md): merged ones without a house are farm animals on the farm, with your strays
+- **Status:** Accepted, amended by [0029](0029-pets-at-home-farm-for-reviews.md): merged ones without a house are farm animals on the farm, with your strays; and by [0078](0078-three-pull-requests-share-a-big-kennel.md): three or more open ones share a big kennel
 - **Date:** 2026-12-03
 
 ## Context

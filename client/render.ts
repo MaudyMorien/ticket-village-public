@@ -61,7 +61,7 @@ export interface Renderer {
 /** Pets at your house and in the shelter; yours without a house are farm animals on the farm (ADR 0029). */
 const species = (pr: Animal): S.Species => (pr.place === 'house' && !pr.house ? pr.farm : pr.pet);
 /** Ready to merge: it lies in its kennel at the house. */
-const inKennel = (pr: Animal): boolean => pr.place === 'house' && !!pr.house && pr.mood === 'asleep' && !pr.draft;
+const inKennel = (pr: Animal): boolean => pr.place === 'house' && !!pr.house && pr.mood === 'asleep' && !pr.draft && !pr.pack;
 const prId = (pr: Animal): string => `${pr.repo}#${pr.num}`;
 
 // An animal you approved walks out of the shelter once, with the helper that held its lead or else its author; after that it is gone.
@@ -698,7 +698,23 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 if (seen(k.x, k.y) && !occupied.has(`${k.x},${k.y}`)) S.kennel(sctx, k.x, k.y, '#5b7fa6');
             }
             for (const pr of allPrs()) {
-                if (pr.kennel && pr.place !== 'leaving' && seen(pr.kennel.x, pr.kennel.y)) {
+                // A pack shares one big kennel (ADR 0078): the one in front draws it with the two in its doors.
+                if (pr.pack && pr.pack.slot > 0) {
+                    pr.cx = pr.cy = -9999;
+                    continue;
+                }
+                if (pr.pack && pr.kennel && seen(pr.kennel.x, pr.kennel.y)) {
+                    const mates = lay.housePrs.filter(p => p.house === pr.house && p.pack && p.pack.slot > 0);
+                    mates.sort((a, b) => a.pack!.slot - b.pack!.slot);
+                    S.bigKennel(
+                        sctx,
+                        pr.kennel.x,
+                        pr.kennel.y,
+                        '#b24e37',
+                        mates.slice(0, 2).map(m => (c, dx, dy) => S.animal(c, species(m), dx, dy, { lie: m.mood === 'asleep' })),
+                        pr.pack.size > 3,
+                    );
+                } else if (pr.kennel && pr.place !== 'leaving' && seen(pr.kennel.x, pr.kennel.y)) {
                     const k = pr.kennel;
                     const sp = species(pr);
                     // Ready to merge: it lies in its kennel, with a heart over the roof.

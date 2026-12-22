@@ -99,18 +99,27 @@ describe('layoutWorld', () => {
         );
     });
 
-    it('puts your PR next to its house, at most two per house', () => {
-        const prs = [1, 2, 3].map(num => pr(num, { key: 'CAM-4', place: 'house' }));
+    it('puts your PR next to its house, and three or more as a pack in one big kennel', () => {
+        const two = layoutWorld(
+            world(
+                [issue('CAM-4')],
+                [1, 2].map(num => pr(num, { key: 'CAM-4', place: 'house' })),
+            ),
+        );
+        assert.ok(two.housePrs.every(p => !p.pack));
+        assert.equal(two.housePrs[0].house, two.houses[0]);
+        const prs = [1, 2, 3].map(num => pr(num, { key: 'CAM-4', place: 'house', mood: num === 3 ? 'sick' : 'asleep' }));
         const lay = layoutWorld(world([issue('CAM-4')], prs));
         assert.deepEqual(
-            lay.housePrs.map(p => p.num),
-            [1, 2],
+            lay.housePrs.map(p => [p.num, p.pack?.slot]),
+            [
+                [1, 1],
+                [2, 2],
+                [3, 0],
+            ],
         );
-        assert.equal(lay.housePrs[0].house, lay.houses[0]);
-        assert.deepEqual(
-            lay.farm.map(p => p.num),
-            [3],
-        );
+        assert.equal(new Set(lay.housePrs.map(p => `${p.kennel?.x},${p.kennel?.y}`)).size, 1);
+        assert.deepEqual(lay.farm, []);
     });
 
     it('gives each review request a kennel in the shelter and shows how many did not fit', () => {

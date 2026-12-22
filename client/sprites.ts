@@ -2952,6 +2952,53 @@ export function kennel(c: Ctx, x: number, y: number, roof = '#b24e37', occupant?
     }
 }
 
+/**
+ * A big kennel for a pack (ADR 0078), 14 by 24 pixels: two storeys with a doorway each, where two kennels would
+ * stand. `occupants` draw who looks out of the upper and the lower door, clipped to it; `more` puts a small sign
+ * on the roof when there are more than fit.
+ */
+export function bigKennel(
+    c: Ctx,
+    x: number,
+    y: number,
+    roof: string,
+    occupants: ((c: Ctx, dx: number, dy: number) => void)[],
+    more = false,
+): void {
+    R(c, x + 1, y + 24, 13, 1.5, 'rgba(0,0,0,.18)');
+    R(c, x + 1, y + 4, 12, 20, '#c9955a');
+    for (const dy of [7, 10, 13, 16, 19, 22]) R(c, x + 1, y + dy, 12, 0.5, '#a8763f');
+    R(c, x + 12, y + 4, 1, 20, '#a8763f');
+    R(c, x, y + 3, 14, 2, roof);
+    R(c, x + 2, y + 1, 10, 2, roof);
+    R(c, x + 4, y, 6, 1, roof);
+    R(c, x + 3, y + 1.5, 8, 0.5, 'rgba(255,255,255,.18)');
+    // A ledge between the storeys.
+    R(c, x, y + 13, 14, 1.5, roof);
+    const doors: [number, number, number][] = [
+        [x + 4, y + 6, 6],
+        [x + 4, y + 17, 7],
+    ];
+    doors.forEach(([dx, dy, h], i) => {
+        R(c, dx, dy, 6, h, '#3a2a22');
+        R(c, dx + 1, dy - 1, 4, 1, '#3a2a22');
+        const occupant = occupants[i];
+        if (!occupant) return;
+        c.save();
+        c.beginPath();
+        c.rect(dx, dy - 1, 6, h + 1);
+        c.clip();
+        occupant(c, dx - 7, dy - 3);
+        c.restore();
+    });
+    if (more) {
+        R(c, x + 10, y - 3, 5, 4, '#f3e2b8');
+        R(c, x + 11, y - 2, 3, 0.75, '#5a4630');
+        R(c, x + 12, y - 3, 0.75, 3, '#5a4630');
+        R(c, x + 11, y - 2, 0.75, 0.75, '#5a4630');
+    }
+}
+
 /** A lead between a helper's hand and an animal's collar, sagging a little. */
 export function lead(c: Ctx, x0: number, y0: number, x1: number, y1: number): void {
     const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));

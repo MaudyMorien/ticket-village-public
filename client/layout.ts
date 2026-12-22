@@ -259,6 +259,11 @@ export interface Animal extends PullRequest {
     house: Place | null;
     /** The top left of its kennel: at its house, or in the shelter; null on the farm. */
     kennel: { x: number; y: number } | null;
+    /**
+     * Three or more pull requests at one house share a big kennel (ADR 0078): `slot` 0 stands in front of it,
+     * the next two look out of its doors, the rest are only in the house's panel.
+     */
+    pack?: { size: number; slot: number };
     bx: number;
     by: number;
     cx: number;
@@ -336,6 +341,9 @@ const FLAT_WALLS: [string, string][] = [
 const FLAT_TRIMS = ['#f4efe2', '#4a3f35', '#2f4f6f', '#7a2e2e'];
 const FLAT_ROOFS: FlatLook['roof'][] = ['flat', 'tank', 'pitched', 'antenna', 'garden'];
 const FLAT_DOORS = ['#6b4128', '#2f5f8a', '#7a2e2e', '#3f6f3a'];
+/** Which pull request at a house needs you most, first: it stands in front of a big kennel (ADR 0078). */
+const URGENCY: Animal['mood'][] = ['sick', 'restless', 'hungry', 'chatty', 'asleep', 'merged'];
+
 /** Where a pet's kennel stands, right of its house's left edge: 14 wide, it ends before the hedge at 74. */
 export const KENNEL_X = 59;
 
@@ -527,13 +535,14 @@ export function layoutWorld(world: World, bundles: Bundle[] = [], finished: Fini
         const pr: Animal = { ...raw, kind: 'pr', ph: (raw.num % 97) / 15, house: null, kennel: null, bx: 0, by: 0, cx: 0, cy: 0 };
         const house =
             pr.place !== 'house' ? undefined : pr.project ? projectById.get(pr.project) : pr.key ? houseByKey.get(pr.key) : undefined;
-        if (house && (perHouse.get(house) ?? 0) < 2) {
+        // Every open one goes home, three or more as a pack; a merged one only while there is a kennel free.
+        if (house && (pr.mood !== 'merged' || (perHouse.get(house) ?? 0) < 2)) {
             const n = (perHouse.get(house) ?? 0) + 1;
             perHouse.set(house, n);
             // In front of its own kennel, between the lamp post and the next house; the kennel stays clear of the
             // hedge beside the last house of a row (the plot ends 74 pixels right of it, the hedge starts there).
-            place(pr, house.hx + 52, house.hy + 37 - (n - 1) * 12);
-            pr.kennel = { x: house.hx + KENNEL_X, y: house.hy + 31 - (n - 1) * 12 };
+            place(pr, house.hx + 52, house.hy + 37 - (Math.min(n, 2) - 1) * 12);
+            pr.kennel = { x: house.hx + KENNEL_X, y: house.hy + 31 - (Math.min(n, 2) - 1) * 12 };
             pr.house = house;
             housePrs.push(pr);
         } else if (pr.place === 'shelter' || pr.place === 'leaving') {
@@ -541,6 +550,19 @@ export function layoutWorld(world: World, bundles: Bundle[] = [], finished: Fini
         } else {
             farm.push(pr);
         }
+    }
+    // Three or more at one house share a big kennel where two kennels stand (ADR 0078): the one that needs you
+    // most in front, the next two in its doors.
+    for (const [house, size] of perHouse) {
+        if (size < 3) continue;
+        housePrs
+            .filter(pr => pr.house === house)
+            .sort((a, b) => URGENCY.indexOf(a.mood) - URGENCY.indexOf(b.mood) || a.num - b.num)
+            .forEach((pr, slot) => {
+                place(pr, house.hx + 52, house.hy + 37);
+                pr.kennel = { x: house.hx + KENNEL_X, y: house.hy + 19 };
+                pr.pack = { size, slot };
+            });
     }
     // The deploy label says the pull request may be merged: a moving van waits until it is (ADR 0033).
     const moving = houses.filter(house => movingOut(house, world.prs));
