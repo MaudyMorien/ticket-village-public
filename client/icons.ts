@@ -37,6 +37,7 @@ const MAPS = {
     terminal: ['kkkkkkkkk', 'k.......k', 'k.g.....k', 'k..g....k', 'k.g..gg.k', 'k.......k', 'kkkkkkkkk', '.........', '.........'],
     house: ['....r....', '...rrr...', '..rrrrr..', '.rrrrrrr.', '..ccccc..', '..cbcuc..', '..cbcuc..', '..cbccc..', '.........'],
     check: ['.........', '........g', '.......gg', '......gg.', 'g....gg..', 'gg..gg...', '.gggg....', '..gg.....', '.........'],
+    legend: ['.........', 'r.kkkkkk.', '.........', 'g.kkkkkk.', '.........', 'u.kkkkkk.', '.........', 'y.kkkkkk.', '.........'],
     warning: ['....r....', '...rrr...', '...rwr...', '..rrwrr..', '..rrwrr..', '.rrrrrrr.', '.rrrwrrr.', 'rrrrrrrrr', '.........'],
 } as const;
 

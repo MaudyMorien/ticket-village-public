@@ -41,6 +41,7 @@
                         <select class="btn" id="bundlePick" aria-label="Bundle shown on the map"></select>
                         <button class="btn" id="dayNight" type="button">Time: follows theme</button>
                         <button class="btn" id="themeBtn" type="button">Theme: Village</button>
+                        <button class="btn" id="legendBtn" type="button" aria-controls="legend" aria-pressed="true">Legend: on</button>
                         <button class="btn" id="sound" type="button" aria-pressed="true">Sound: on</button>
                         <button class="btn" id="music" type="button" aria-pressed="false">Music: off</button>
                         <button class="btn" id="nature" type="button" aria-pressed="false">Nature: off</button>
@@ -66,7 +67,7 @@
                         <div class="dock-head"><div class="tabs" id="termTabs" role="tablist"></div></div>
                         <div class="term-host" id="termHost"></div>
                     </section>
-                    <div class="legend">
+                    <div class="legend" id="legend">
                         <div>
                             <h3>Building type</h3>
                             <div class="row" id="legType"></div>

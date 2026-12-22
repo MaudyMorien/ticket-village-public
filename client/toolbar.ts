@@ -52,6 +52,21 @@ export function createToolbar(deps: {
     withIcon(themeBtn, 'house', `Theme: ${THEMES[theme].name}`);
     themeBtn.addEventListener('click', () => chooseTheme(nextTheme(theme)));
 
+    // The legend under the map takes room; it can be put away, and stays so after a reload.
+    const legendBtn = byId('legendBtn');
+    const legendEl = byId('legend');
+    const syncLegend = (): void => {
+        const shown = prefs.get('legend', true);
+        legendEl.hidden = !shown;
+        legendBtn.setAttribute('aria-pressed', String(shown));
+        withIcon(legendBtn, 'legend', shown ? 'Legend: on' : 'Legend: off');
+    };
+    legendBtn.addEventListener('click', () => {
+        prefs.set('legend', !prefs.get('legend', true));
+        syncLegend();
+    });
+    syncLegend();
+
     // Sounds are on unless you turned them off; the tune only when you turned it on. Both are remembered.
     const soundBtn = byId('sound');
     const musicBtn = byId('music');
