@@ -2,7 +2,7 @@
 
 A cozy pixel village on top of Jira, GitHub and your Claude Code sessions.
 
-![The whole village with sample data: your village, your private village and colleagues' villages, the shelter, the village square and the farm in the middle row, the epic district below and the acc island across the sea](docs/screenshot.png)
+![The whole village with sample data: your village, your private village and a colleague's village on top, the shelter, the village square and the farm in the middle row, the epic district below the square, more colleagues' villages under it and the acc island across the sea](docs/screenshot.png)
 
 - **Houses** are the Jira issues in your open sprint. The building shows the type (story house, bug with a leaky roof, spike tent), the build stage follows the lanes of your sprint board: To do, In progress, Review, Testing, Staging (wrapped like a present, waiting for the release) and Done. A house that has not changed in Jira for a while grows **weeds**: tall grass after 3 workdays, nettles after 5, ivy up the walls after 10 (never in Staging or Done). In Testing a tester walks in front of your house once you asked them; until then a sign with a question mark stands by the door, and the house's details have a button "<name> is testing", with the name from Jira's stakeholder field (`JIRA_STAKEHOLDER_FIELD`). Three workdays later, still in Testing, the tester dozes off by the door: time for a poke ("Poked" in the details starts the count again). The bar above the map counts the testers to ask and to poke.
 
@@ -12,7 +12,7 @@ A cozy pixel village on top of Jira, GitHub and your Claude Code sessions.
 
   ![Your village behind its hedge: three streets of houses, with a moving van waiting at a house with the deploy label](docs/readme/village.png)
 
-  ![The epic district: three flats with a floor per story, the finished floors built and a crane on the ones still growing](docs/readme/epics.png)
+  ![The epic district: flats with a floor per story and a foreman by each, a flat for a label group, the site hut of a bundle and the memorial stone of a finished one](docs/readme/epics.png)
 
 - **Helpers** wave now and then while they wait for you, more often the longer they wait, and wave goodbye and walk out of the village when you are done with them. They carry a backpack that grows with their memory: blue, yellow, and red with sweat drops when it is full. From yellow on, the helper's details offer a fresh helper that takes over with the old one's first message and last answer.
 - **Pets** next to a house are your open PRs for that issue (dog, cat, rabbit, chicken, parrot, turtle or guinea pig per repository), each with its own kennel. Their mood is the PR state: hungry for review, sick when CI fails, restless on a merge conflict, chatty when changes are requested. A hungry animal has a food bowl that empties while nothing happens on the PR: half after a workday, empty after 3 (time to poke), flies after 5. Animals in the shelter waiting for your review get one too; the shelter only holds reviews asked of you by name, not of a team you are in. Approved and ready to merge, a pet lies in its kennel with a heart.
@@ -49,6 +49,8 @@ A cozy pixel village on top of Jira, GitHub and your Claude Code sessions.
 - **Lamp posts** show your Claude sessions: off when no helper is there, on while a helper works, blinking orange when a helper waits for you.
 
 The village follows the clock and the calendar: night until 07:00, a rosy sunrise until 10:00, day, a golden to purple sunset from 16:00 with the lamps lighting one by one, and night from 18:30 (the time button shows each part on demand), and a season by the month (fresh green and blossom in spring, golden grass and orange trees in autumn, snow on the ground, the trees and the roofs in winter). Add `?season=autumn` (or `spring`, `summer`, `winter`) to the address to see another season.
+
+![The whole village through spring, summer, autumn and winter](docs/readme/seasons.gif)
 
 ![Your village at night in winter: snow on the roofs, lit windows, and the lamp posts burning where a helper works](docs/readme/night.png)
 
