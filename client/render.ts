@@ -528,7 +528,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         const lights: S.Light[] = [];
         onScreen(mainCtx);
         mainCtx.globalAlpha = 1;
-        mainCtx.fillStyle = theme === 'space' ? '#0d1226' : '#79b35a';
+        mainCtx.fillStyle = theme === 'space' ? '#0c0b24' : '#79b35a';
         mainCtx.fillRect(0, 0, PW, PH);
         onMap(mainCtx, cam);
         mainCtx.drawImage(bg.canvas, 0, 0, bg.canvas.width / M.BG_SCALE, bg.canvas.height / M.BG_SCALE);

@@ -29,16 +29,33 @@ const HULL_D = '#7d879a';
 const LINE = '#2b3142';
 const GLASS = '#3d6f99';
 const LIT = '#ffe48a';
-const TYPE_ACCENT: Record<IssueType, string> = { story: '#e0783a', bug: '#8a6fc0', spike: '#2f9a8c' };
+const TYPE_ACCENT: Record<IssueType, string> = { story: '#ff7a3a', bug: '#b05ae0', spike: '#2fc0a0' };
+/** The dome glass of a module, by its type: teal for a story, violet for a bug, green for a spike. */
+const TYPE_GLASS: Record<IssueType, string> = { story: '#2f9fc0', bug: '#8a4fd0', spike: '#2fae7a' };
 
 // ---------- ground ----------
 
 /** The tile kinds of the map, as map.ts names them. */
 export type SpaceTile = 'g' | 'v' | 'm' | 'p' | 's' | 'w' | 'd' | 'i' | 'k';
 
+/** Mixes two colours `#rrggbb` by f from 0 to 1. */
+function mix(a: string, b: string, f: number): string {
+    const p = (h: string, i: number): number => parseInt(h.slice(i, i + 2), 16);
+    const ch = (i: number): string =>
+        Math.round(p(a, i) + (p(b, i) - p(a, i)) * f)
+            .toString(16)
+            .padStart(2, '0');
+    return `#${ch(1)}${ch(3)}${ch(5)}`;
+}
+
+/** A soft field from 0 to 1 over the map, for the nebula: it changes slowly from tile to tile. */
+const field = (x: number, y: number, k: number): number =>
+    (Math.sin(x / 70 + k) + Math.sin(y / 55 - k * 2) + Math.sin((x + y) / 120 + k * 3) + 3) / 6;
+
 /**
- * One tile of the moon base, 16 by 16: grey regolith with craters outside, a lighter floor inside the bases,
- * metal corridors for the roads, deck plates on the square, stars for the sea and a hull for the island.
+ * One tile of the alien planet, 16 by 16: violet ground with dust and craters outside, a lighter floor inside the
+ * bases, indigo corridors with lights for the roads, lavender deck plates on the square, a nebula for the sea and
+ * glowing moss in the pens.
  */
 export function spaceTile(
     c: Ctx,
@@ -50,63 +67,90 @@ export function spaceTile(
 ): void {
     const T = 16;
     if (t === 'p' || t === 'k') {
-        // A corridor: dark plating with a lit stripe down the middle and rivets on the edges.
-        R(c, px, py, T, T, '#4a5263');
-        R(c, px, py, T, T, 'rgba(255,255,255,.03)');
-        for (let k = 0; k < T; k += 4) R(c, px + k, py, 0.5, T, 'rgba(0,0,0,.18)');
-        if (!same(0, -1)) R(c, px, py, T, 1.5, '#8a93a6');
-        if (!same(0, 1)) R(c, px, py + T - 1.5, T, 1.5, '#2b3142');
-        if (!same(-1, 0)) R(c, px, py, 1.5, T, '#8a93a6');
-        if (!same(1, 0)) R(c, px + T - 1.5, py, 1.5, T, '#2b3142');
-        if (rnd() < 0.25) R(c, px + 7.5, py + 7.5, 1, 1, '#9ad7ff');
-        return;
-    }
-    if (t === 'w') {
-        // Space: deep blue-black with stars, now and then a bright one.
-        R(c, px, py, T, T, '#0d1226');
-        for (let k = 0; k < 3; k++) R(c, px + rnd() * 15.5, py + rnd() * 15.5, 0.5, 0.5, rnd() < 0.3 ? '#9ad7ff' : '#c9cfe0');
-        if (rnd() < 0.06) {
-            const sx = px + 3 + rnd() * 10,
-                sy = py + 3 + rnd() * 10;
-            R(c, sx, sy - 1, 0.5, 2.5, '#ffffff');
-            R(c, sx - 1, sy, 2.5, 0.5, '#ffffff');
+        // A corridor: indigo plating with a row of lights down the middle, cyan and pink in turn.
+        R(c, px, py, T, T, '#2e2a4f');
+        for (let k = 0; k < T; k += 4) R(c, px + k, py, 0.5, T, 'rgba(0,0,0,.22)');
+        if (!same(0, -1)) R(c, px, py, T, 1.5, '#7a6fc0');
+        if (!same(0, 1)) R(c, px, py + T - 1.5, T, 1.5, '#1a1733');
+        if (!same(-1, 0)) R(c, px, py, 1.5, T, '#7a6fc0');
+        if (!same(1, 0)) R(c, px + T - 1.5, py, 1.5, T, '#1a1733');
+        // A light on every other tile, pink and cyan in turn.
+        const n = (px + py) / T;
+        if (n % 2 === 0) {
+            const pink = n % 4 === 0;
+            R(c, px + 6.5, py + 6.5, 3, 3, pink ? 'rgba(255,111,181,.25)' : 'rgba(79,227,224,.25)');
+            R(c, px + 7.25, py + 7.25, 1.5, 1.5, pink ? '#ff6fb5' : '#4fe3e0');
         }
         return;
     }
+    if (t === 'w') {
+        // Space with a nebula: deep indigo that runs into magenta and teal clouds, and stars.
+        const pinkCloud = field(px, py, 0.7),
+            tealCloud = field(px + 400, py - 300, 2.1);
+        let col = mix('#0c0b24', '#5a1f6e', Math.max(0, pinkCloud - 0.45) * 1.6);
+        col = mix(col, '#1d5a6e', Math.max(0, tealCloud - 0.55) * 1.6);
+        R(c, px, py, T, T, col);
+        for (let k = 0; k < 3; k++) R(c, px + rnd() * 15.5, py + rnd() * 15.5, 0.5, 0.5, rnd() < 0.3 ? '#ffc0e8' : '#d8d6ff');
+        return;
+    }
     if (t === 's') {
-        // Deck plates with a seam and a bolt in each corner.
-        R(c, px, py, T, T, '#9aa3b4');
-        R(c, px + 0.5, py + 0.5, 7, 7, '#a7b0c0');
-        R(c, px + 8.5, py + 8.5, 7, 7, '#a7b0c0');
-        R(c, px + 8, py, 0.5, T, '#7d879a');
-        R(c, px, py + 8, T, 0.5, '#7d879a');
+        // Lavender deck plates with a seam and a glowing bolt in each corner.
+        R(c, px, py, T, T, '#8a7fb8');
+        R(c, px + 0.5, py + 0.5, 7, 7, '#988dc6');
+        R(c, px + 8.5, py + 8.5, 7, 7, '#988dc6');
+        R(c, px + 8, py, 0.5, T, '#6a5f98');
+        R(c, px, py + 8, T, 0.5, '#6a5f98');
         for (const [bx, by] of [
             [1.5, 1.5],
             [13.5, 1.5],
             [1.5, 13.5],
             [13.5, 13.5],
         ] as const)
-            R(c, px + bx, py + by, 1, 1, '#5d6678');
+            R(c, px + bx, py + by, 1, 1, '#4fe3e0');
         return;
     }
     if (t === 'd') {
-        // The island's rim: the hull of a station, panels with a light edge.
-        R(c, px, py, T, T, '#c9ced8');
-        R(c, px, py, T, 0.5, '#e8ebf1');
-        R(c, px + 8, py, 0.5, T, '#a3aab8');
-        R(c, px, py + 8, T, 0.5, '#a3aab8');
+        // The island's rim: a hull of pale panels with a teal edge.
+        R(c, px, py, T, T, '#cfc8e6');
+        R(c, px, py, T, 0.5, '#efeaff');
+        R(c, px + 8, py, 0.5, T, '#a59cc8');
+        R(c, px, py + 8, T, 0.5, '#a59cc8');
+        if (!same(0, -1)) R(c, px, py, T, 1, '#4fe3e0');
         return;
     }
-    // Regolith: grey ground with dust, pebbles and a crater now and then. Inside the bases it is a lighter,
-    // swept floor; the pens are hydroponic beds.
-    const base = t === 'v' ? '#8c8f99' : t === 'm' || t === 'i' ? '#5f7f66' : '#6e717c';
-    R(c, px, py, T, T, base);
-    if (rnd() < 0.5) R(c, px + rnd() * 8, py + rnd() * 8, 8 + rnd() * 6, 6 + rnd() * 5, 'rgba(255,255,255,.05)');
-    const dust = t === 'm' || t === 'i' ? ['#6f9a77', '#557259'] : ['#7d808b', '#62656f'];
-    for (let k = 0; k < 7; k++) R(c, px + rnd() * 15.5, py + rnd() * 15.5, 0.5, 0.5, dust[k % 2] ?? '#7d808b');
     if (t === 'm' || t === 'i') {
-        // Rows of seedlings in the beds.
-        for (let k = 0; k < 3; k++) R(c, px + 2 + k * 5, py + 4 + rnd() * 8, 1, 1.5, '#8fd47a');
+        // Glowing moss in the pens: teal with spots of light, now and then a little pink sprout.
+        R(c, px, py, T, T, '#1f5a5e');
+        if (rnd() < 0.5) R(c, px + rnd() * 8, py + rnd() * 8, 8 + rnd() * 6, 6 + rnd() * 5, 'rgba(79,227,224,.12)');
+        for (let k = 0; k < 6; k++) R(c, px + rnd() * 15.5, py + rnd() * 15.5, 0.5, 0.5, k % 2 ? '#7ff0d8' : '#2f8a86');
+        if (rnd() < 0.3) {
+            const sx = px + 2 + rnd() * 11,
+                sy = py + 3 + rnd() * 10;
+            R(c, sx, sy, 0.5, 2, '#2f8a86');
+            R(c, sx - 0.5, sy - 1, 1.5, 1.5, '#ff8ad0');
+        }
+        return;
+    }
+    // Violet ground with pink and blue dust, and craters with a teal glow in them now and then. Inside the
+    // bases it is a lighter, swept floor.
+    const base = t === 'v' ? '#6b5a92' : '#4f3f78';
+    R(c, px, py, T, T, base);
+    if (rnd() < 0.5) R(c, px + rnd() * 8, py + rnd() * 8, 8 + rnd() * 6, 6 + rnd() * 5, 'rgba(255,140,210,.07)');
+    const dust = ['#7a68aa', '#3f3266', '#9a7ac8'];
+    for (let k = 0; k < 7; k++) R(c, px + rnd() * 15.5, py + rnd() * 15.5, 0.5, 0.5, dust[k % 3] ?? '#7a68aa');
+    // Plants grow here and there in groups, now and then a bigger one, so empty ground is not bare; the
+    // buildings cover the ones under them.
+    const grow = rnd();
+    if (t === 'g' && grow < 0.012) {
+        tree(c, px, py);
+        return;
+    }
+    if (grow < (t === 'v' ? 0.07 : 0.1)) {
+        const n = 1 + Math.floor(rnd() * 2);
+        const kind = Math.floor(rnd() * 4);
+        const gx = px + 1 + rnd() * 6,
+            gy = py + 2 + rnd() * 5;
+        for (let k = 0; k < n; k++) sprout(c, gx + k * 4 + rnd() * 2, gy + (k % 2) * 3, rnd() < 0.7 ? kind : Math.floor(rnd() * 4));
         return;
     }
     const crater = rnd();
@@ -114,65 +158,110 @@ export function spaceTile(
         const r = 1.5 + rnd() * 2.5;
         const cx = px + 3 + rnd() * 9,
             cy = py + 3 + rnd() * 9;
-        R(c, cx - r, cy - r * 0.6, r * 2, r * 1.2, 'rgba(0,0,0,.22)');
+        R(c, cx - r, cy - r * 0.6, r * 2, r * 1.2, 'rgba(20,10,40,.35)');
+        if (rnd() < 0.4) R(c, cx - r * 0.5, cy - r * 0.2, r, r * 0.5, 'rgba(79,227,224,.55)');
         R(c, cx - r, cy - r * 0.6, r * 2, 0.5, 'rgba(255,255,255,.18)');
-        R(c, cx - r + 0.5, cy + r * 0.6 - 0.5, r * 2 - 1, 0.5, 'rgba(255,255,255,.12)');
     } else if (crater < 0.3) {
-        R(c, px + 2 + rnd() * 11, py + 2 + rnd() * 11, 1.5, 1, '#9a9da7');
+        R(c, px + 2 + rnd() * 11, py + 2 + rnd() * 11, 1.5, 1, '#b39be0');
     }
 }
 
-/** A wall segment around your bases, where the village has its hedges: a low metal barrier with a lit seam. */
+/** A small alien plant, 6 by 7: a little mushroom, a crystal sprout, a glowing bulb or a tuft. */
+function sprout(c: Ctx, x: number, y: number, kind: number): void {
+    R(c, x, y + 6, 6, 1, 'rgba(10,0,30,.3)');
+    if (kind === 0) {
+        R(c, x + 2.5, y + 3, 1, 3.5, '#e8dcf5');
+        R(c, x + 0.5, y + 1.5, 5, 2, '#ff6fb5');
+        R(c, x + 1.5, y + 1, 3, 0.75, '#ff6fb5');
+        R(c, x + 1.5, y + 2, 1, 0.5, '#fff0a8');
+    } else if (kind === 1) {
+        R(c, x + 1, y + 2, 1.5, 4.5, '#4fe3e0');
+        R(c, x + 1, y + 2, 0.5, 4.5, '#c8fffa');
+        R(c, x + 3, y + 3.5, 1.5, 3, '#2fb0c0');
+    } else if (kind === 2) {
+        R(c, x + 2.5, y + 2.5, 0.75, 4, '#2f8a6a');
+        R(c, x + 2, y + 1, 2, 2, '#ffd25a');
+        R(c, x + 1.5, y + 0.5, 3, 3, 'rgba(255,210,90,.25)');
+    } else {
+        R(c, x + 1, y + 3, 0.75, 3.5, '#7a5fd0');
+        R(c, x + 2.5, y + 2, 0.75, 4.5, '#9a7ae8');
+        R(c, x + 4, y + 3.5, 0.75, 3, '#7a5fd0');
+        R(c, x + 2.5, y + 1.5, 0.75, 0.75, '#ff8ad0');
+    }
+}
+
+/** A wall segment around your bases, where the village has its hedges: a low indigo barrier with a pink glowing seam. */
 export function spaceWall(c: Ctx, x: number, y: number, w: number, h: number): void {
-    R(c, x, y + h - 1, w, 1.5, 'rgba(0,0,0,.25)');
-    R(c, x, y, w, h, '#5d6678');
-    R(c, x, y, w, 1.5, '#9aa3b4');
-    R(c, x + w - 1, y, 1, h, '#3d4454');
-    if (w > h) for (let k = 2; k < w - 2; k += 6) R(c, x + k, y + h / 2, 2, 0.75, '#7fd6ff');
-    else for (let k = 2; k < h - 2; k += 6) R(c, x + w / 2 - 0.5, y + k, 0.75, 2, '#7fd6ff');
+    R(c, x, y + h - 1, w, 1.5, 'rgba(0,0,0,.3)');
+    R(c, x, y, w, h, '#3a3366');
+    R(c, x, y, w, 1.5, '#7a6fc0');
+    R(c, x + w - 1, y, 1, h, '#221d44');
+    if (w > h) for (let k = 2; k < w - 2; k += 6) R(c, x + k, y + h / 2, 2, 0.75, '#ff6fb5');
+    else for (let k = 2; k < h - 2; k += 6) R(c, x + w / 2 - 0.5, y + k, 0.75, 2, '#ff6fb5');
 }
 
 /** A post of the low fences around the pens and other bases: a beacon on a pole. */
 export function spacePost(c: Ctx, px: number, py: number): void {
-    R(c, px + 0.5, py + 1, 2, 9, '#5d6678');
-    R(c, px + 0.5, py + 1, 0.75, 9, '#9aa3b4');
-    R(c, px, py, 3, 1.5, '#e0783a');
+    R(c, px + 0.5, py + 1, 2, 9, '#3a3366');
+    R(c, px + 0.5, py + 1, 0.75, 9, '#7a6fc0');
+    R(c, px, py, 3, 1.5, '#4fe3e0');
 }
 
 // ---------- the base's own things ----------
 
-/** Where the woods are in the village: moon rocks, some with an antenna or a crystal. 16 by 16. */
+/** Where the woods are in the village: alien plants. Glowing mushroom trees, crystal clusters, curling stalks and rocks. 16 by 16. */
 export function tree(c: Ctx, x: number, y: number, _look?: TreeLook): void {
-    const kind = Math.abs(Math.floor(x * 7 + y * 13)) % 5;
-    R(c, x + 2, y + 13, 13, 2.5, 'rgba(0,0,0,.25)');
-    if (kind === 0) {
-        // An antenna with a blinking tip on a small rock.
-        R(c, x + 4, y + 10, 9, 4, '#7d808b');
-        R(c, x + 4, y + 10, 9, 1, '#a3a6b0');
-        R(c, x + 8, y + 1, 1, 10, '#b7bfcc');
-        R(c, x + 6, y + 4, 5, 0.75, '#b7bfcc');
-        R(c, x + 7, y, 3, 1.5, '#e0783a');
+    const kind = Math.abs(Math.floor(x * 7 + y * 13)) % 6;
+    R(c, x + 2, y + 13, 13, 2.5, 'rgba(10,0,30,.3)');
+    if (kind === 0 || kind === 3) {
+        // A mushroom tree: a pale stalk under a wide cap with glowing spots.
+        const cap = kind === 0 ? '#ff6fb5' : '#b06fff';
+        const dark = kind === 0 ? '#c2408a' : '#7a3fc8';
+        R(c, x + 6.5, y + 6, 3, 9, '#e8dcf5');
+        R(c, x + 6.5, y + 6, 1, 9, '#ffffff');
+        R(c, x + 1, y + 3, 14, 4, cap);
+        R(c, x + 3, y + 1, 10, 2, cap);
+        R(c, x + 1, y + 6, 14, 1, dark);
+        R(c, x + 4, y + 1.5, 4, 1, 'rgba(255,255,255,.45)');
+        for (const [dx, dy] of [
+            [3, 4],
+            [8, 2.5],
+            [11, 4.5],
+        ] as const)
+            R(c, x + dx, y + dy, 1.5, 1, '#fff0a8');
         return;
     }
     if (kind === 1) {
-        // A cluster of blue crystals.
-        R(c, x + 4, y + 11, 9, 3, '#62656f');
-        R(c, x + 5, y + 4, 3, 8, '#5fb8e8');
-        R(c, x + 5, y + 4, 1, 8, '#a8e2ff');
-        R(c, x + 8, y + 6, 3, 6, '#3d8fc4');
-        R(c, x + 11, y + 8, 2, 4, '#5fb8e8');
-        R(c, x + 6, y + 3, 1, 1, '#d6f3ff');
+        // A cluster of teal crystals.
+        R(c, x + 4, y + 11, 9, 3, '#3a2f60');
+        R(c, x + 5, y + 3, 3, 9, '#4fe3e0');
+        R(c, x + 5, y + 3, 1, 9, '#c8fffa');
+        R(c, x + 8, y + 5, 3, 7, '#2fb0c0');
+        R(c, x + 11, y + 8, 2, 4, '#4fe3e0');
+        R(c, x + 6, y + 2, 1, 1, '#e8fffd');
         return;
     }
-    // A boulder: grey with light on the top left and a crack.
-    const w = kind === 2 ? 12 : 10;
-    R(c, x + 2, y + 6, w, 8, '#6e717c');
-    R(c, x + 3, y + 4, w - 2, 3, '#7d808b');
-    R(c, x + 3, y + 4, w - 4, 1.5, '#a3a6b0');
-    R(c, x + 2, y + 6, 1.5, 6, '#8c8f99');
-    R(c, x + w - 1, y + 7, 1.5, 7, '#4f525c');
-    R(c, x + 6, y + 8, 0.5, 3, '#4f525c');
-    R(c, x + 6.5, y + 10.5, 2, 0.5, '#4f525c');
+    if (kind === 2) {
+        // Curling stalks with a glowing bulb at each tip.
+        for (const [sx, h, col] of [
+            [4, 9, '#ffd25a'],
+            [8, 12, '#4fe3e0'],
+            [12, 7, '#ff6fb5'],
+        ] as const) {
+            R(c, x + sx, y + 15 - h, 1, h, '#2f8a6a');
+            R(c, x + sx + 1, y + 15 - h, 1, 1, '#2f8a6a');
+            R(c, x + sx, y + 13 - h, 2, 2, col);
+        }
+        R(c, x + 3, y + 13, 11, 2, '#2f6a5a');
+        return;
+    }
+    // A rock in violet and plum, with a crack that glows.
+    const w = kind === 4 ? 12 : 10;
+    R(c, x + 2, y + 6, w, 8, '#5a4a8a');
+    R(c, x + 3, y + 4, w - 2, 3, '#6f5ca6');
+    R(c, x + 3, y + 4, w - 4, 1.5, '#9a86d0');
+    R(c, x + w - 1, y + 7, 1.5, 7, '#3a2f60');
+    for (let k = 0; k < 4; k++) R(c, x + 5 + k, y + 7.5 + k * 1.2, 1, 0.75, '#4fe3e0');
 }
 
 /** A round window with a frame; it lights up at night like the village's windows. */
@@ -251,8 +340,8 @@ function module(c: Ctx, x: number, y: number, type: IssueType, broken: boolean, 
     // The dome on top, glass with a shine.
     R(c, x + 14, y + 14, 20, 10, LINE);
     R(c, x + 16, y + 12, 16, 2, LINE);
-    R(c, x + 15, y + 15, 18, 9, GLASS);
-    R(c, x + 17, y + 13, 14, 2, GLASS);
+    R(c, x + 15, y + 15, 18, 9, TYPE_GLASS[type]);
+    R(c, x + 17, y + 13, 14, 2, TYPE_GLASS[type]);
     R(c, x + 17, y + 14, 5, 2, 'rgba(255,255,255,.45)');
     R(c, x + 16, y + 17, 2, 3, 'rgba(255,255,255,.25)');
     if (L) L.push([x + 15, y + 15, 18, 9, '#bfe8ff']);
@@ -1568,19 +1657,19 @@ export function librarianImage(): string {
 export function spaceTerrace(c: Ctx, x0: number, x1: number, top: number, edge: number, foot: number, sx: number, sw: number): void {
     R(c, x0, top, x1 - x0, edge - top, 'rgba(255,255,255,.08)');
     R(c, x0, top, x1 - x0, 1, 'rgba(255,255,255,.3)');
-    R(c, x0, edge, x1 - x0, foot - edge, '#5d6678');
-    R(c, x0, edge, x1 - x0, 1.5, '#9aa3b4');
-    for (let x = x0 + 4; x < x1; x += 12) R(c, x, edge + 3, 6, foot - edge - 6, '#4a5263');
-    for (let x = x0 + 2; x < x1; x += 6) R(c, x, edge + (foot - edge) / 2, 2, 0.75, '#7fd6ff');
+    R(c, x0, edge, x1 - x0, foot - edge, '#3a3366');
+    R(c, x0, edge, x1 - x0, 1.5, '#7a6fc0');
+    for (let x = x0 + 4; x < x1; x += 12) R(c, x, edge + 3, 6, foot - edge - 6, '#2e2a4f');
+    for (let x = x0 + 2; x < x1; x += 6) R(c, x, edge + (foot - edge) / 2, 2, 0.75, '#ff6fb5');
     R(c, x0, foot, x1 - x0, 2.5, 'rgba(0,0,0,.25)');
-    R(c, sx - 3, edge - 4, sw + 6, foot - edge + 6, '#3d4454');
+    R(c, sx - 3, edge - 4, sw + 6, foot - edge + 6, '#221d44');
     for (let y = edge - 4, i = 0; y < foot + 2; y += 3, i++) {
-        R(c, sx, y, sw, 3, i % 2 ? '#8a93a6' : '#9aa3b4');
-        R(c, sx, y, sw, 0.5, '#c9ced8');
-        R(c, sx, y + 2.5, sw, 0.5, '#4a5263');
+        R(c, sx, y, sw, 3, i % 2 ? '#8a7fb8' : '#7a6fc0');
+        R(c, sx, y, sw, 0.5, '#c8bff0');
+        R(c, sx, y + 2.5, sw, 0.5, '#2e2a4f');
     }
-    R(c, sx - 3, edge - 5, 3, foot - edge + 7, '#7d879a');
-    R(c, sx + sw, edge - 5, 3, foot - edge + 7, '#5d6678');
+    R(c, sx - 3, edge - 5, 3, foot - edge + 7, '#5a4f8a');
+    R(c, sx + sw, edge - 5, 3, foot - edge + 7, '#3a3366');
 }
 
 /**

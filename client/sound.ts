@@ -7,6 +7,8 @@
 /** What a sound is for. */
 export type Cue = 'waiting' | 'bell' | 'ding' | 'hum' | 'wake' | 'open' | 'click' | 'pet' | 'crystal' | 'page' | 'close';
 
+import { theme } from './theme.js';
+
 type Ctx = AudioContext;
 
 let ctx: Ctx | null = null;
@@ -210,11 +212,61 @@ let step = 0;
 let filter: BiquadFilterNode | null = null;
 let melody = 69;
 
+// Space (ADR 0079) has a tune of its own: slow, wide synth chords that swell in and out, a deep drone, and
+// now and then a high note that echoes away, like a signal from far off.
+const SPACE = [
+    [41, 57, 60, 64, 71],
+    [38, 57, 60, 62, 65],
+    [46, 57, 62, 65, 69],
+    [43, 55, 59, 62, 67],
+];
+const SPACE_STEP = 60 / 54 / 2; // eighth notes at 54 bpm
+let echo: DelayNode | null = null;
+/** Where the high notes go in: heard straight away and again in the echo. */
+let sparkle: GainNode | null = null;
+
+/** A pad note: two detuned saws that swell in slowly, through the low filter. */
+function pad(at: number, freq: number, length: number): void {
+    for (const detune of [0.997, 1.003])
+        tone(at, freq * detune, length, { type: 'sawtooth', volume: 0.022, out: filter ?? undefined, attack: length * 0.4 });
+}
+
+function scheduleSpace(c: Ctx, night: boolean): void {
+    if (!filter || !musicBus) return;
+    filter.frequency.value = night ? 500 : 800;
+    if (!echo) {
+        echo = c.createDelay(2);
+        echo.delayTime.value = SPACE_STEP * 3;
+        const feedback = c.createGain();
+        feedback.gain.value = 0.45;
+        echo.connect(feedback).connect(echo);
+        echo.connect(musicBus);
+        sparkle = c.createGain();
+        sparkle.connect(musicBus);
+        sparkle.connect(echo);
+    }
+    while (nextAt < c.currentTime + 0.3) {
+        const chord = SPACE[Math.floor(step / 16) % 4] ?? SPACE[0]!;
+        const inChord = step % 16;
+        if (inChord === 0) {
+            tone(nextAt, hz(chord[0]! - 12), SPACE_STEP * 16, { type: 'sine', volume: 0.45, out: filter, attack: 1.5 });
+            for (const note of chord.slice(1)) pad(nextAt, hz(note), SPACE_STEP * 17);
+        }
+        if (inChord % 2 === 0 && Math.random() < 0.22) {
+            const note = chord[1 + Math.floor(Math.random() * (chord.length - 1))]! + 24;
+            tone(nextAt, hz(note), SPACE_STEP * 2, { type: 'sine', volume: 0.05, out: sparkle ?? undefined, attack: 0.01 });
+        }
+        nextAt += SPACE_STEP;
+        step++;
+    }
+}
+
 function scheduleMusic(): void {
     const c = ctx;
     if (!c || !musicBus || !filter) return;
     const h = new Date().getHours();
     const night = h < 8 || h >= 18;
+    if (theme === 'space') return scheduleSpace(c, night);
     filter.frequency.value = night ? 900 : 1800;
     while (nextAt < c.currentTime + 0.3) {
         const chord = (night ? NIGHT : DAY)[Math.floor(step / 8) % 4] ?? DAY[0]!;

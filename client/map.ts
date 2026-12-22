@@ -335,6 +335,46 @@ configureMap(2);
 
 // ---------- ground ----------
 
+/** A small plant on the village ground, 6 by 7: a bush, a clump of flowers, a stone or a mushroom, by the season. */
+function sprout(c: CanvasRenderingContext2D, x: number, y: number, kind: number, season: Season): void {
+    const look = TREES[season];
+    const winter = season === 'winter';
+    R(c, x, y + 6, 6, 1, 'rgba(0,0,0,.15)');
+    if (kind === 0 || (winter && kind !== 2)) {
+        // A round bush, with snow on it in winter.
+        R(c, x, y + 2, 6, 4.5, look.rim);
+        R(c, x + 0.5, y + 2.5, 5, 3.5, look.leaves);
+        R(c, x + 1, y + 2.5, 2.5, 1.5, look.light);
+        if (look.topping) R(c, x + 1, y + 2, winter ? 4 : 1, winter ? 1 : 1, look.topping);
+    } else if (kind === 1) {
+        // A clump of flowers in the season's colours.
+        const dots = GROUND[season].dots;
+        for (const [dx, dy, i] of [
+            [0.5, 3, 0],
+            [2.5, 1.5, 1],
+            [4, 3.5, 2],
+        ] as const) {
+            R(c, x + dx + 0.25, y + dy + 1, 0.5, 6 - dy - 1, '#3e7a37');
+            R(c, x + dx, y + dy, 1.5, 1.5, dots[i % dots.length] ?? '#f3d33c');
+        }
+    } else if (kind === 2) {
+        // A stone.
+        R(c, x + 1, y + 3.5, 4.5, 3, '#9a948a');
+        R(c, x + 1.5, y + 3, 3, 1, '#b8b2a6');
+        R(c, x + 4.5, y + 4, 1, 2.5, '#7a756c');
+    } else if (season === 'autumn') {
+        // A mushroom.
+        R(c, x + 2.5, y + 3.5, 1, 3, '#efe6d2');
+        R(c, x + 1, y + 2, 4, 2, '#c2412b');
+        R(c, x + 2, y + 2.5, 0.75, 0.5, '#ffffff');
+    } else {
+        // A tuft of tall grass.
+        R(c, x + 1, y + 2.5, 0.75, 4, look.rim);
+        R(c, x + 2.5, y + 1.5, 0.75, 5, look.leaves);
+        R(c, x + 4, y + 3, 0.75, 3.5, look.rim);
+    }
+}
+
 /** The background is drawn at twice the map's resolution, so the ground can have details of half a map pixel. */
 export const BG_SCALE = 2;
 
@@ -347,6 +387,8 @@ export function buildBackground(season: Season = 'summer'): Background {
     c.scale(BG_SCALE, BG_SCALE);
     const rnd = mulberry32(11);
     const lanterns: Light[] = [];
+    const plants: [number, number, number, number][] = [];
+    const plantRnd = mulberry32(91);
     const stars: [number, number, number][] = [];
     const starRnd = mulberry32(77);
     // g: grass, v: village, m: meadow (pens), p: path, s: the cobbles of the square.
@@ -560,7 +602,13 @@ export function buildBackground(season: Season = 'summer'): Background {
                 R(c, fx + 1, fy + 0.5, 1, 1, '#58a544');
                 R(c, fx + 0.5, fy + 1, 1, 1, '#4a9136');
             }
+            // Now and then a little plant, so empty ground is not bare (ADR 0079 does the same on the planet).
+            const grow = plantRnd();
+            if (grow < (t === 'v' ? 0.07 : t === 'g' ? 0.1 : 0))
+                plants.push([px + 1 + plantRnd() * 6, py + 2 + plantRnd() * 5, Math.floor(plantRnd() * 4), 1 + Math.floor(plantRnd() * 2)]);
         }
+    // The plants go on after the ground, so the next tile does not paint over them.
+    for (const [x, y, kind, n] of plants) for (let k = 0; k < n; k++) sprout(c, x + k * 5, y + (k % 2) * 3, kind, season);
 
     // A village on a hill: a raised terrace for the buildings, a stone wall in front and stairs down to the path.
     const hill = plots[HILL];
@@ -742,7 +790,7 @@ export function buildBackground(season: Season = 'summer'): Background {
             hedge(gx1 + 1, y1 - 2, x1 + 6 - (gx1 + 1), 10);
             return;
         }
-        const rail = theme === 'space' ? '#5d6678' : '#a8754a',
+        const rail = theme === 'space' ? '#7a6fc0' : '#a8754a',
             post = '#74482c';
         for (let x = x0; x < x1; x++) {
             const inGate = x >= gx0 && x < gx1;

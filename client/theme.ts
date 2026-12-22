@@ -78,6 +78,9 @@ function chosen(): ThemeId {
 
 export const theme: ThemeId = chosen();
 
+// The page's own frames and windows follow the theme in CSS, under `:root[data-world]`.
+if (typeof document !== 'undefined') document.documentElement.dataset.world = theme;
+
 /** The drawing functions of the theme, falling back to the village's. */
 export const D: Sprites = { ...village, ...THEMES[theme].sprites };
 
