@@ -5,6 +5,7 @@ import { burstsOf, isSprintDay, type Line, linksOnlyElsewhere, postsOn, proposeD
 const rules: TimesheetRules = {
     hoursPerDay: 8,
     reviewKey: 'CAM-1020',
+    adhocKey: null,
     leaveKey: 'IN-1',
     posts: [
         { key: 'CAM-1', minutes: 15, on: 'workday', notOnSprintDay: true, description: 'Daily' },

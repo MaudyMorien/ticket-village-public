@@ -25,6 +25,8 @@ export interface TaskCatalog {
     grab?: PullRequestTask;
     /** Testing a work item from the laboratory (ADR 0047). */
     lab?: PullRequestTask;
+    /** A question looked into from the laboratory, without an issue (ADR 0077); {question}. */
+    question?: PullRequestTask;
     /** Writing out a new work item from the mayor's form, and making it once you agree (ADR 0048). */
     draft?: PullRequestTask;
     /** Asking the foreman of an epic for the order of its stories (ADR 0050). */

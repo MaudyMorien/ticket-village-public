@@ -142,6 +142,8 @@ interface TaskRequest {
     bundle?: string;
     /** A session about a topic, at the library (ADR 0071). */
     library?: boolean;
+    /** A question looked into from the laboratory (ADR 0077). */
+    lab?: boolean;
     /** The label group the helper is the foreman of (ADR 0073). */
     labelGroup?: string;
 }
@@ -306,7 +308,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
                     : '',
             );
         else if (sel.kind === 'mayor') html = boardPanel(mayorBoard(), Boolean(st.tasks?.draft));
-        else if (sel.kind === 'lab') html = labPanel(Boolean(st.tasks?.lab), st.worktree, labTests());
+        else if (sel.kind === 'lab') html = labPanel(Boolean(st.tasks?.lab), st.worktree, labTests(), Boolean(st.tasks?.question));
         else html = helperPanel(sel, choices, dock.live());
         if (html !== lastHtml) {
             const kept = typedFields();
@@ -362,11 +364,12 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         const helpers = [...st.helpers.values()];
         return dock
             .live()
-            .filter(t => t.alive && t.purpose === 'test')
+            .filter(t => t.alive && (t.purpose === 'test' || t.purpose === 'research'))
             .sort((a, b) => b.createdAt - a.createdAt)
             .map(t => ({
                 id: t.id,
                 key: t.key ?? t.title,
+                research: t.purpose === 'research',
                 since: t.createdAt,
                 state: helpers.find(h => h.session.terminalId === t.id)?.session.state ?? null,
             }));
@@ -377,14 +380,31 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         const task = st.tasks?.lab;
         const field = byId<HTMLInputElement>('labIssue');
         const key = issueKeyIn(field.value);
+        const note = byId<HTMLTextAreaElement>('labNote');
         if (!task) return;
         if (!key) {
-            toast('Give an issue link or key, like CAM-1234.');
-            field.focus();
+            const ask = st.tasks?.question;
+            const question = note.value.trim();
+            if (field.value.trim() || !ask || !question) {
+                toast(ask ? 'Give an issue link or key, like CAM-1234, or only a question.' : 'Give an issue link or key, like CAM-1234.');
+                (ask && !field.value.trim() ? note : field).focus();
+                return;
+            }
+            // A question without an issue: a new helper looks into it and stays at the laboratory (ADR 0077).
+            const short = question.length > 30 ? `${question.slice(0, 30)}…` : question;
+            sendTask(b, {
+                key: null,
+                lab: true,
+                forceNew: true,
+                title: short,
+                prompt: fill(ask.prompt, { question }),
+                label: `a look into "${short}"`,
+                purpose: 'research',
+            });
+            note.value = '';
             return;
         }
         const title = st.lay?.houses.find(h => h.key === key)?.title ?? '';
-        const note = byId<HTMLTextAreaElement>('labNote');
         sendTask(b, {
             key,
             title,
@@ -478,6 +498,7 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
         purpose = null,
         bundle,
         library = false,
+        lab = false,
         labelGroup,
     }: TaskRequest): Promise<void> {
         const request: SendTaskRequest = {
@@ -491,10 +512,13 @@ export function createDetails(dock: Dock, deps: DetailsDeps): Details {
             purpose,
             bundle: bundle ?? null,
             library,
+            lab,
             labelGroup: labelGroup ?? null,
         };
         const result = await api.sendTask(request);
-        const at = project?.name ?? (bundle ? `bundle ${bundle}` : labelGroup ? `label ${labelGroup}` : library ? 'the library' : key);
+        const at =
+            project?.name ??
+            (bundle ? `bundle ${bundle}` : labelGroup ? `label ${labelGroup}` : library ? 'the library' : lab ? 'the laboratory' : key);
         if (result.outcome === 'app') {
             const where =
                 result.focused || !result.error ? 'runs in the Claude app' : `runs in the Claude app, which did not open (${result.error})`;

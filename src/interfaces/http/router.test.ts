@@ -280,6 +280,7 @@ describe('HTTP interface', () => {
             purpose: null,
             bundle: null,
             library: false,
+            lab: false,
             labelGroup: null,
             size: { cols: 90, rows: 32 },
         });

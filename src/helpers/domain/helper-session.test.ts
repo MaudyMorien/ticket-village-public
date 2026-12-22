@@ -8,6 +8,7 @@ import {
     ended,
     findBundle,
     type HelperSession,
+    LAB_MARK,
     LIBRARY_MARK,
     labelMark,
     linkIssue,
@@ -208,6 +209,16 @@ describe('nextSession and the library', () => {
         };
         const next = nextSession('s1', linked, { ...base, event: 'Stop', lastMessage: 'Done.' });
         assert.deepEqual([next.library, next.key], [false, 'CAM-5']);
+    });
+});
+
+describe('nextSession and the laboratory', () => {
+    it('stands at the laboratory by the mark, whatever issue it names, until you link it by hand', () => {
+        const prompt = `${LAB_MARK} Look into this: why does the export from CAM-9856 stop?`;
+        const first = nextSession('s1', {}, { ...base, event: 'UserPromptSubmit', prompt, branch: 'feature/CAM-1' });
+        assert.deepEqual([first.lab, first.key, first.library], [true, null, false]);
+        const linked = { ...first, key: findIssueKey('CAM-5'), keySource: 'manual' as const };
+        assert.deepEqual([nextSession('s1', linked, { ...base, event: 'Stop' }).lab], [false]);
     });
 });
 

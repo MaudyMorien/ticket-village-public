@@ -22,12 +22,14 @@ export interface TimesheetRules {
     hoursPerDay: number;
     /** The issue that reviewing other people's pull requests is booked on; null to book them on their issue. */
     reviewKey: string | null;
+    /** The issue for questions looked into from the laboratory, without an issue of their own (ADR 0077). */
+    adhocKey: string | null;
     /** The issue that time off is booked on, such as a leave issue; null when you book it elsewhere. */
     leaveKey: string | null;
     posts: FixedPost[];
 }
 
-export const NO_RULES: TimesheetRules = { hoursPerDay: 8, reviewKey: null, leaveKey: null, posts: [] };
+export const NO_RULES: TimesheetRules = { hoursPerDay: 8, reviewKey: null, adhocKey: null, leaveKey: null, posts: [] };
 
 /** The sprints: the first day of one, and how many days a sprint lasts. */
 export interface SprintRhythm {

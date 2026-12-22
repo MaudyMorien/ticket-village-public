@@ -25,7 +25,7 @@ export class JsonTimesheetRules {
 
 export function parseRules(data: unknown): TimesheetRules {
     if (!data || typeof data !== 'object') return NO_RULES;
-    const raw = data as { hoursPerDay?: unknown; reviewKey?: unknown; leaveKey?: unknown; posts?: unknown };
+    const raw = data as { hoursPerDay?: unknown; reviewKey?: unknown; adhocKey?: unknown; leaveKey?: unknown; posts?: unknown };
     const hours = typeof raw.hoursPerDay === 'number' && raw.hoursPerDay > 0 && raw.hoursPerDay <= 12 ? raw.hoursPerDay : 8;
     const posts = Array.isArray(raw.posts)
         ? raw.posts.flatMap((p: Partial<FixedPost>): FixedPost[] =>
@@ -45,6 +45,7 @@ export function parseRules(data: unknown): TimesheetRules {
     return {
         hoursPerDay: hours,
         reviewKey: typeof raw.reviewKey === 'string' && raw.reviewKey ? raw.reviewKey.toUpperCase() : null,
+        adhocKey: typeof raw.adhocKey === 'string' && raw.adhocKey ? raw.adhocKey.toUpperCase() : null,
         leaveKey: typeof raw.leaveKey === 'string' && raw.leaveKey ? raw.leaveKey.toUpperCase() : null,
         posts,
     };

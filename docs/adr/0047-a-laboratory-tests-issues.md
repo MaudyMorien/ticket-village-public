@@ -1,6 +1,6 @@
 # 0047. A laboratory tests issues
 
-- **Status:** Accepted, amended by [0049](0049-the-laboratory-shows-its-tests.md)
+- **Status:** Accepted, amended by [0049](0049-the-laboratory-shows-its-tests.md), [0077](0077-the-laboratory-looks-into-questions.md)
 - **Date:** 2026-12-07
 
 ## Context

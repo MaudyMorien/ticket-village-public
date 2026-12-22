@@ -7,9 +7,11 @@ import {
     bundleMark,
     findBundle,
     findLabelGroup,
+    findLab,
     findLibrary,
     type HelperSession,
     labelMark,
+    LAB_MARK,
     LIBRARY_MARK,
 } from '../domain/helper-session.js';
 import type { TaskCatalog } from '../domain/task.js';
@@ -88,6 +90,8 @@ export interface StartHelperRequest {
     bundle?: string | null;
     /** A session about a topic, at the library (ADR 0071); its prompt carries the mark. */
     library?: boolean;
+    /** A question looked into from the laboratory (ADR 0077); its prompt carries the mark. */
+    lab?: boolean;
     /** The label group it is the foreman of (ADR 0073); its prompt carries the mark. */
     labelGroup?: string | null;
 }
@@ -119,6 +123,7 @@ export class StartHelper {
         purpose = null,
         bundle = null,
         library = false,
+        lab = false,
         labelGroup = null,
     }: StartHelperRequest): StartResult {
         if (!prompt.trim()) {
@@ -133,17 +138,20 @@ export class StartHelper {
             (bundle ? `Bundle ${bundle}` : null) ||
             (labelGroup ? `Label ${labelGroup}` : null) ||
             (library ? `Library${title ? `: ${title}` : ''}` : null) ||
+            (lab ? `Lab${title ? `: ${title}` : ''}` : null) ||
             key ||
             title ||
             'Helper';
         const marked =
             library && !findLibrary(prompt)
                 ? `${LIBRARY_MARK} ${prompt}`
-                : labelGroup && !findLabelGroup(prompt)
-                  ? `${labelMark(labelGroup)} ${prompt}`
-                  : prompt;
+                : lab && !findLab(prompt)
+                  ? `${LAB_MARK} ${prompt}`
+                  : labelGroup && !findLabelGroup(prompt)
+                    ? `${labelMark(labelGroup)} ${prompt}`
+                    : prompt;
         return this.starter.start({
-            key: project || bundle || library || labelGroup ? null : key,
+            key: project || bundle || library || lab || labelGroup ? null : key,
             project,
             title: worktree ? `${label} ⎇` : label,
             cwd: place?.path || this.settings.cwd,
@@ -184,6 +192,7 @@ export class ContinueHelper {
             (session.project && this.projects.find(session.project)?.name) ||
             (session.bundle ? `Bundle ${session.bundle}` : null) ||
             (session.library ? 'Library' : null) ||
+            (session.lab ? 'Lab' : null) ||
             (session.labelGroup ? `Label ${session.labelGroup}` : null) ||
             session.key ||
             'Helper';
@@ -239,16 +248,17 @@ export class SendTask {
     async execute(request: SendTaskRequest): Promise<SendTaskOutcome> {
         const terminals = this.runtime.list();
         const route = routeTask({
-            // A topic from the library always gets a fresh helper (ADR 0071).
-            home: request.library
-                ? { key: null, project: null }
-                : request.labelGroup
-                  ? { key: null, project: null, labelGroup: request.labelGroup }
-                  : request.bundle
-                    ? { key: null, project: null, bundle: request.bundle }
-                    : request.project
-                      ? { key: null, project: request.project }
-                      : { key: request.key, project: null, pr: request.pr ?? null },
+            // A topic from the library and a question from the laboratory always get a fresh helper (ADR 0071, 0077).
+            home:
+                request.library || request.lab
+                    ? { key: null, project: null }
+                    : request.labelGroup
+                      ? { key: null, project: null, labelGroup: request.labelGroup }
+                      : request.bundle
+                        ? { key: null, project: null, bundle: request.bundle }
+                        : request.project
+                          ? { key: null, project: request.project }
+                          : { key: request.key, project: null, pr: request.pr ?? null },
             forceNew: request.forceNew,
             terminals,
             running: this.store.running(),

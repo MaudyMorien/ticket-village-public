@@ -1,6 +1,6 @@
 # 0049. The laboratory shows its tests
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0077](0077-the-laboratory-looks-into-questions.md)
 - **Date:** 2026-12-07
 
 ## Context

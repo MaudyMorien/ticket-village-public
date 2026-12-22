@@ -297,6 +297,8 @@ export interface Session {
     bundle?: string | null;
     /** A session about a topic, started from the library (ADR 0071): it stands there. */
     library?: boolean;
+    /** A question looked into from the laboratory, `[lab]` in its first message (ADR 0077): it stands there. */
+    lab?: boolean;
     /** The label group it is the foreman of, from `[label: name]` in its first message (ADR 0073). */
     labelGroup?: string | null;
     /** The issues a library session's first message names (ADR 0072). */
@@ -413,6 +415,8 @@ export interface Tasks {
     grab?: PrTask;
     /** Testing an issue from the laboratory (ADR 0047); {key}, {title}. */
     lab?: PrTask;
+    /** A question looked into from the laboratory, without an issue (ADR 0077); {question}. */
+    question?: PrTask;
     /** Writing out a new issue from the mayor's form (ADR 0048); {type}, {title}, {description}. */
     draft?: PrTask;
     /** Sending a helper to find out why Jira or GitHub cannot be read (ADR 0059); {source}, {error}. */
@@ -505,8 +509,8 @@ export interface ErrorResponse {
 }
 
 /** A task for a work item or pull request; the server routes it to the helper that already knows the work item. */
-/** What a helper was started for, when the village needs to know: `test`, from the laboratory. */
-export type HelperPurpose = 'test';
+/** What a helper was started for, when the village needs to know: `test` or `research`, both from the laboratory. */
+export type HelperPurpose = 'test' | 'research';
 
 export interface SendTaskRequest {
     /** The work item, or null for a pull request without one or a private project. */
@@ -528,6 +532,8 @@ export interface SendTaskRequest {
     bundle?: string | null;
     /** A session about a topic at the library (ADR 0071): always a new helper. */
     library?: boolean;
+    /** A question looked into from the laboratory (ADR 0077): always a new helper. */
+    lab?: boolean;
     /** The label group the helper is the foreman of (ADR 0073): a helper already on it gets the task. */
     labelGroup?: string | null;
     cols?: number;

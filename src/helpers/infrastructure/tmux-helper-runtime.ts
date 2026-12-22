@@ -179,7 +179,7 @@ export class TmuxHelperRuntime implements HelperRuntime, TerminalConsole {
                 key: parseIssueKey(key),
                 project: parseProjectId(project),
                 title: title.join('|') || name,
-                purpose: purpose === 'test' ? 'test' : null,
+                purpose: purpose === 'test' || purpose === 'research' ? purpose : null,
                 createdAt: Number(created) * 1000,
             });
             restored++;

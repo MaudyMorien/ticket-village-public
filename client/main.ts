@@ -37,7 +37,7 @@ const renderer = createRenderer(byId<HTMLCanvasElement>('cv'), () => view?.camer
 const dock = createDock({
     toast,
     onChange: () => {
-        st.testing = dock.live().filter(t => t.alive && t.purpose === 'test').length;
+        st.testing = dock.live().filter(t => t.alive && (t.purpose === 'test' || t.purpose === 'research')).length;
         changed();
     },
 });

@@ -407,6 +407,8 @@ export interface LabTest {
     /** Its terminal. */
     id: string;
     key: string;
+    /** A question looked into without an issue (ADR 0077), not a test. */
+    research?: boolean;
     since: number;
     state: SessionState | null;
 }
@@ -417,30 +419,31 @@ const LAB_STATE: Record<SessionState, string> = {
     idle: 'done: read the report',
     ended: 'ended',
 };
+const RESEARCH_STATE: Record<SessionState, string> = { ...LAB_STATE, working: 'looking into it', idle: 'done: read the answer' };
 
 const labTestsBox = (tests: LabTest[]): string =>
     tests.length
-        ? `<p class="section-title">Tests running <span class="muted">(${tests.length})</span></p>
+        ? `<p class="section-title">Running <span class="muted">(${tests.length})</span></p>
             <ul class="list board">${tests
                 .map(
                     test =>
-                        `<li><span class="board-line"><b>${esc(test.key)}</b> ${test.state ? LAB_STATE[test.state] : 'starting'} <span class="muted">· ${ago(test.since)}</span></span>${button('open-term', 'Open terminal', test.state === 'waiting' || test.state === 'idle', ` data-id="${esc(test.id)}"`)}</li>`,
+                        `<li><span class="board-line"><b>${esc(test.key)}</b> ${test.state ? (test.research ? RESEARCH_STATE : LAB_STATE)[test.state] : 'starting'} <span class="muted">· ${ago(test.since)}</span></span>${button('open-term', 'Open terminal', test.state === 'waiting' || test.state === 'idle', ` data-id="${esc(test.id)}"`)}</li>`,
                 )
                 .join('')}</ul>`
         : '';
 
-export function labPanel(ready: boolean, worktree: boolean, tests: LabTest[] = []): string {
+export function labPanel(ready: boolean, worktree: boolean, tests: LabTest[] = [], questions = false): string {
     return `
         <div class="p-head"><span>Laboratory</span><span class="type t-tower">Testing</span></div>
         <div class="p-body">
-            <p>A helper tests an issue for you: it reads the issue, its comments and test cases, and tests it.</p>
+            <p>A helper tests an issue for you: it reads the issue, its comments and test cases, and tests it.${questions ? ' Without an issue, it looks into your question instead.' : ''}</p>
             ${labTestsBox(tests)}
             ${
                 ready
-                    ? `<p class="section-title">What do you want to test?</p>
-            <input id="labIssue" class="text-field" type="text" placeholder="An issue link or key, like CAM-1234" aria-label="Issue">
-            <textarea id="labNote" class="prompt" rows="3" maxlength="5000" placeholder="Anything to pay attention to? (optional)" aria-label="Note"></textarea>
-            <div class="actions">${button('lab-start', 'Start testing', true)}</div>
+                    ? `<p class="section-title">${questions ? 'What do you want to test or look into?' : 'What do you want to test?'}</p>
+            <input id="labIssue" class="text-field" type="text" placeholder="An issue link or key, like CAM-1234${questions ? ' (optional)' : ''}" aria-label="Issue">
+            <textarea id="labNote" class="prompt" rows="3" maxlength="5000" placeholder="${questions ? 'With an issue: anything to pay attention to? Without: your question' : 'Anything to pay attention to? (optional)'}" aria-label="Note"></textarea>
+            <div class="actions">${button('lab-start', questions ? 'Start' : 'Start testing', true)}</div>
             <label class="check"><input type="checkbox" id="useWorktree"${worktree ? ' checked' : ''}> New helpers get their own worktree</label>`
                     : '<p class="muted">Add a <code>lab</code> task to tasks.json (or tasks.local.json) to test from here.</p>'
             }

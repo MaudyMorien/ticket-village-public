@@ -375,9 +375,15 @@ export function syncHelpers(): void {
         const flat = home ? undefined : flatOf(session.labelGroup ? labelFlatKey(session.labelGroup) : session.key);
         const site = home || flat ? undefined : siteOf(session.bundle);
         const library = home || flat || site || !session.library ? null : st.lay?.library;
+        const lab = home || flat || site || library || !session.lab ? null : st.lay?.lab;
         let tx: number;
         let ty: number;
-        if (library) {
+        if (lab) {
+            // A question from the laboratory stands left of its door (ADR 0077).
+            const n = (perHome.lab = (perHome.lab || 0) + 1);
+            tx = lab.hx - 12 - (n - 1) * 10;
+            ty = lab.hy + 30;
+        } else if (library) {
             // A session about a topic stands right of the library, where it was started (ADR 0071).
             const n = (perHome.library = (perHome.library || 0) + 1);
             tx = library.hx + 50 + (n - 1) * 10;

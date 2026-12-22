@@ -29,7 +29,7 @@ export interface TerminalSize {
 
 /** A helper in a village terminal, as the page lists it. */
 /** What a helper was started for, when the village needs to know: `test`, from the laboratory (ADR 0047). */
-export type HelperPurpose = 'test';
+export type HelperPurpose = 'test' | 'research';
 
 export interface RuntimeTerminal extends VillageTerminal {
     title: string;

@@ -44,7 +44,7 @@ describe('GetTimesheet', () => {
                 isPrivate: () => false,
                 workOwners: ['acme'],
                 sprint: async () => ({ start: '2026-12-21', days: 14 }),
-                rules: () => ({ hoursPerDay: 8, reviewKey: 'CAM-1020', leaveKey: null, posts: [] }),
+                rules: () => ({ hoursPerDay: 8, reviewKey: 'CAM-1020', adhocKey: null, leaveKey: null, posts: [] }),
             },
             { now: () => at('18:00') },
         ).execute('2026-12-14', 1);
@@ -57,6 +57,27 @@ describe('GetTimesheet', () => {
             ],
         );
         assert.equal(day.unplaced, 15);
+    });
+
+    it('books a question from the laboratory on the ad hoc issue', async () => {
+        const sheet = await new GetTimesheet(
+            {
+                tracker: tracker(),
+                activity: { sessions: () => [session('q', '[lab] Why does the cron job stop?')] },
+                reviews: { keys: async () => ({ reviewed: new Set<string>(), mine: new Set<string>() }) },
+                session: () => null,
+                bundle: () => [],
+                isPrivate: () => false,
+                workOwners: [],
+                sprint: async () => null,
+                rules: () => ({ hoursPerDay: 8, reviewKey: 'CAM-1020', adhocKey: 'CAM-1099', leaveKey: null, posts: [] }),
+            },
+            { now: () => at('18:00') },
+        ).execute('2026-12-14', 1);
+        assert.deepEqual(
+            sheet.days[0]!.proposed.map(l => l.key),
+            ['CAM-1099'],
+        );
     });
 });
 

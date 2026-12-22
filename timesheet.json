@@ -1,6 +1,7 @@
 {
   "hoursPerDay": 8,
   "reviewKey": null,
+  "adhocKey": null,
   "leaveKey": null,
   "posts": [
     {

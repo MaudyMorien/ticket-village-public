@@ -54,6 +54,7 @@ export interface KnownSession {
     bundle?: string | null;
     labelGroup?: string | null;
     library?: boolean;
+    lab?: boolean;
     mentions?: string[];
     pr?: { repo: string; num: number } | null;
 }
@@ -194,6 +195,7 @@ export class GetTimesheet {
         const bundle = known?.bundle ?? firstPrompt.match(/\[bundle: ([^\]\n]+)\]/)?.[1]?.trim();
         if (bundle) return this.sources.bundle(bundle)[0] ?? null;
         if (known?.labelGroup || /\[label: [^\]\n]+\]/.test(firstPrompt)) return null;
+        if (known?.lab || firstPrompt.includes('[lab]')) return rules.adhocKey;
         if (known?.library || firstPrompt.includes('[library]')) return known?.mentions?.[0] ?? null;
         const key = known?.key ?? null;
         if (key) return review && reviews.reviewed.has(key) && !reviews.mine.has(key) ? review : key;

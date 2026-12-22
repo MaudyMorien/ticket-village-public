@@ -98,9 +98,10 @@ export const helperRoutes =
                 forceNew: Boolean(body.forceNew),
                 pr: pullRequestFrom(body.pr),
                 worktree: Boolean(body.worktree),
-                purpose: body.purpose === 'test' ? 'test' : null,
+                purpose: body.purpose === 'test' || body.purpose === 'research' ? body.purpose : null,
                 bundle: bundleName(body.bundle),
                 library: body.library === true,
+                lab: body.lab === true,
                 labelGroup: typeof body.labelGroup === 'string' && body.labelGroup.trim() ? body.labelGroup.trim().slice(0, 40) : null,
                 size: sizeOf(body),
             });
