@@ -208,6 +208,12 @@ button.stat {
 .zoom {
     display: inline-flex;
 }
+/* Toolbar buttons with only an icon: square, the explanation in their tooltip. */
+.btn.icon-only {
+    min-width: 38px;
+    padding-inline: 8px;
+    justify-content: center;
+}
 .zoom .btn {
     border-radius: 0;
     min-width: 38px;

@@ -1,6 +1,6 @@
 // The bar above the map: counters that take you somewhere, your view choices, sound and the workday sun.
 import { byId } from './dom.js';
-import { icon, type IconName, withIcon } from './icons.js';
+import { icon, iconOnly, type IconName, withIcon } from './icons.js';
 import { liveProblems } from './live.js';
 import { esc, hhmm, lineReason } from './panel.js';
 import { changed, mayorBoard, prefs, type Selectable, st, type TimeMode, towerRinging, unreadMail, villageAsleep } from './state.js';
@@ -38,7 +38,8 @@ export function createToolbar(deps: {
 
     const dayNight = byId('dayNight');
     const MODE_ICON: Record<TimeMode, IconName> = { auto: 'clock', dawn: 'dawn', day: 'sun', dusk: 'dusk', night: 'moon' };
-    const syncMode = (): void => withIcon(dayNight, MODE_ICON[st.mode] ?? 'clock', MODE_LABEL[st.mode] ?? MODE_LABEL.auto);
+    const syncMode = (): void =>
+        iconOnly(dayNight, MODE_ICON[st.mode] ?? 'clock', `${MODE_LABEL[st.mode] ?? MODE_LABEL.auto}. Click for the next part of the day.`);
     dayNight.addEventListener('click', () => {
         st.mode = NEXT_MODE[st.mode] ?? 'auto';
         prefs.set('mode', st.mode);
@@ -49,7 +50,7 @@ export function createToolbar(deps: {
 
     // Another world for the same village (ADR 0079): the page reloads to draw it.
     const themeBtn = byId('themeBtn');
-    withIcon(themeBtn, 'house', `Theme: ${THEMES[theme].name}`);
+    iconOnly(themeBtn, theme === 'space' ? 'planet' : 'house', `Theme: ${THEMES[theme].name}. Click for ${THEMES[nextTheme(theme)].name}.`);
     themeBtn.addEventListener('click', () => chooseTheme(nextTheme(theme)));
 
     // The legend under the map takes room; it can be put away, and stays so after a reload.
@@ -59,7 +60,7 @@ export function createToolbar(deps: {
         const shown = prefs.get('legend', true);
         legendEl.hidden = !shown;
         legendBtn.setAttribute('aria-pressed', String(shown));
-        withIcon(legendBtn, 'legend', shown ? 'Legend: on' : 'Legend: off');
+        iconOnly(legendBtn, 'legend', shown ? 'Legend: on. Click to put it away.' : 'Legend: off. Click to show it under the map.');
     };
     legendBtn.addEventListener('click', () => {
         prefs.set('legend', !prefs.get('legend', true));
@@ -74,18 +75,34 @@ export function createToolbar(deps: {
     const syncSound = (): void => {
         const nature = sound.nature();
         natureBtn.setAttribute('aria-pressed', String(nature));
-        withIcon(
+        iconOnly(
             natureBtn,
             nature ? 'bird' : 'birdOff',
-            nature ? (sound.blocked() ? 'Nature: click to hear' : 'Nature: on') : 'Nature: off',
+            nature
+                ? sound.blocked()
+                    ? 'Nature: click to hear.'
+                    : 'Nature: on. Click to stop the birds and crickets.'
+                : 'Nature: off. Click for birds and crickets that follow the time of day.',
         );
         const on = sound.effects();
         soundBtn.setAttribute('aria-pressed', String(on));
-        withIcon(soundBtn, on ? 'soundOn' : 'soundOff', on ? 'Sound: on' : 'Sound: off');
+        iconOnly(
+            soundBtn,
+            on ? 'soundOn' : 'soundOff',
+            on ? 'Sound: on. The bell, chimes and clicks; click to mute.' : 'Sound: off. Click for the bell, chimes and clicks.',
+        );
         const music = sound.music();
         musicBtn.setAttribute('aria-pressed', String(music));
         // After a reload the browser waits for a click before the tune may play.
-        withIcon(musicBtn, music ? 'musicOn' : 'musicOff', music ? (sound.blocked() ? 'Music: click to play' : 'Music: on') : 'Music: off');
+        iconOnly(
+            musicBtn,
+            music ? 'musicOn' : 'musicOff',
+            music
+                ? sound.blocked()
+                    ? 'Music: click to play.'
+                    : 'Music: on. Click to stop the tune.'
+                : 'Music: off. Click for a quiet tune.',
+        );
     };
     sound.setEffects(prefs.get('sound', true));
     sound.setMusic(prefs.get('music', false));

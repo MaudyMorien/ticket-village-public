@@ -38,6 +38,7 @@ const MAPS = {
     house: ['....r....', '...rrr...', '..rrrrr..', '.rrrrrrr.', '..ccccc..', '..cbcuc..', '..cbcuc..', '..cbccc..', '.........'],
     check: ['.........', '........g', '.......gg', '......gg.', 'g....gg..', 'gg..gg...', '.gggg....', '..gg.....', '.........'],
     legend: ['.........', 'r.kkkkkk.', '.........', 'g.kkkkkk.', '.........', 'u.kkkkkk.', '.........', 'y.kkkkkk.', '.........'],
+    planet: ['.........', '...uuu...', '..uuuuu.y', '.uuuuuyy.', '.uuuyyuu.', '.yyuuuuu.', 'y.uuuuu..', '...uuu...', '.........'],
     warning: ['....r....', '...rrr...', '...rwr...', '..rrwrr..', '..rrwrr..', '.rrrrrrr.', '.rrrwrrr.', 'rrrrrrrrr', '.........'],
 } as const;
 
@@ -64,4 +65,12 @@ export function icon(name: IconName, size = 18): string {
 /** Puts an icon in front of an element's text; the text itself is set elsewhere. */
 export function withIcon(el: HTMLElement, name: IconName, text: string): void {
     el.innerHTML = `${icon(name)}<span>${text}</span>`;
+}
+
+/** A button with only an icon; what it is and does shows when you hover over it, and screen readers read it. */
+export function iconOnly(el: HTMLElement, name: IconName, label: string): void {
+    el.innerHTML = icon(name);
+    el.title = label;
+    el.setAttribute('aria-label', label);
+    el.classList.add('icon-only');
 }
