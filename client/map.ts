@@ -1,7 +1,19 @@
 // Map geometry and the background: where the villages, roads and pens are, in tiles of T pixels.
 import type { Season } from './clock.js';
 import { GROUND, TREES } from './seasons.js';
-import { barn as barnSprite, type Light, mulberry32, R, tree } from './sprites.js';
+import {
+    spaceBale,
+    spaceBench,
+    spacePost,
+    spaceTerrace,
+    spaceTile,
+    type SpaceTile as SpaceTileKind,
+    spaceTrough,
+    spaceTub,
+    spaceWall,
+} from './space.js';
+import { type Light, mulberry32, R } from './sprites.js';
+import { D, theme } from './theme.js';
 
 export interface Pen {
     id: 'shelter' | 'farm';
@@ -16,6 +28,8 @@ export interface Pen {
 export interface Background {
     canvas: HTMLCanvasElement;
     lanterns: Light[];
+    /** Stars in open space that twinkle over the background (the space station theme, ADR 0079). */
+    stars: [number, number, number][];
 }
 
 type Tile = 'g' | 'v' | 'm' | 'p' | 's' | 'w' | 'd' | 'i' | 'k';
@@ -333,6 +347,8 @@ export function buildBackground(season: Season = 'summer'): Background {
     c.scale(BG_SCALE, BG_SCALE);
     const rnd = mulberry32(11);
     const lanterns: Light[] = [];
+    const stars: [number, number, number][] = [];
+    const starRnd = mulberry32(77);
     // g: grass, v: village, m: meadow (pens), p: path, s: the cobbles of the square.
     const g: Tile[][] = Array.from({ length: ROWS }, () => Array<Tile>(COLS).fill('g'));
     const set = (x: number, y: number, v: Tile): void => {
@@ -416,6 +432,11 @@ export function buildBackground(season: Season = 'summer'): Background {
             const px = x * T,
                 py = y * T,
                 t = g[y][x];
+            if (theme === 'space') {
+                if (t === 'w' && starRnd() < 0.5) stars.push([px + 1 + starRnd() * 14, py + 1 + starRnd() * 14, starRnd() * Math.PI * 2]);
+                spaceTile(c, px, py, t as SpaceTileKind, (dx, dy) => isT(x + dx, y + dy, t), rnd);
+                continue;
+            }
             if (t === 'p') {
                 R(c, px, py, T, T, '#cfa86c');
                 if (!isT(x, y - 1, 'p')) R(c, px, py, T, 1, '#b48d56');
@@ -550,46 +571,49 @@ export function buildBackground(season: Season = 'summer'): Background {
             edge = (hill.vy + 4) * T + 1,
             foot = (hill.vy + 5) * T,
             bottom = (hill.vy + hill.h - 1) * T;
-        // The terrace catches more sun; the land below lies a little in its shadow.
-        R(c, x0, top, x1 - x0, edge - top, 'rgba(255,255,210,.16)');
-        R(c, x0, foot, x1 - x0, bottom - foot, 'rgba(0,30,0,.05)');
-        // Its rim: light along the top, slopes on the sides.
-        R(c, x0, top, x1 - x0, 1, 'rgba(255,255,230,.35)');
-        R(c, x0, top, 2, edge - top, ground.tufts[1]);
-        R(c, x1 - 2, top, 2, edge - top, ground.tufts[1]);
-        R(c, x0 + 2, top + 1, 1, edge - top - 1, 'rgba(255,255,230,.25)');
-        // The wall: three courses of stones on earth, grass hanging over the edge.
-        R(c, x0, edge, x1 - x0, foot - edge, '#7c5c40');
-        for (let course = 0; course < 3; course++) {
-            const y = edge + 1.5 + course * 4.5;
-            for (let x = x0 + (course % 2) * 3 - 3; x < x1; x += 6) {
-                const sx0 = Math.max(x0, x + 0.5),
-                    w = Math.min(x1, x + 5.5) - sx0;
-                if (w <= 0) continue;
-                R(c, sx0, y, w, 4, ['#aa9b86', '#9c8c77', '#b3a690'][Math.floor(rnd() * 3)] ?? '#aa9b86');
-                R(c, sx0, y, w, 0.5, '#cbc0ac');
-                R(c, sx0, y + 3.5, w, 0.5, '#7d6f5e');
+        if (theme === 'space') spaceTerrace(c, x0, x1, top, edge, foot, (hill.vx + Math.floor(PLOT_W / 2)) * T - 1, T + 2);
+        else {
+            // The terrace catches more sun; the land below lies a little in its shadow.
+            R(c, x0, top, x1 - x0, edge - top, 'rgba(255,255,210,.16)');
+            R(c, x0, foot, x1 - x0, bottom - foot, 'rgba(0,30,0,.05)');
+            // Its rim: light along the top, slopes on the sides.
+            R(c, x0, top, x1 - x0, 1, 'rgba(255,255,230,.35)');
+            R(c, x0, top, 2, edge - top, ground.tufts[1]);
+            R(c, x1 - 2, top, 2, edge - top, ground.tufts[1]);
+            R(c, x0 + 2, top + 1, 1, edge - top - 1, 'rgba(255,255,230,.25)');
+            // The wall: three courses of stones on earth, grass hanging over the edge.
+            R(c, x0, edge, x1 - x0, foot - edge, '#7c5c40');
+            for (let course = 0; course < 3; course++) {
+                const y = edge + 1.5 + course * 4.5;
+                for (let x = x0 + (course % 2) * 3 - 3; x < x1; x += 6) {
+                    const sx0 = Math.max(x0, x + 0.5),
+                        w = Math.min(x1, x + 5.5) - sx0;
+                    if (w <= 0) continue;
+                    R(c, sx0, y, w, 4, ['#aa9b86', '#9c8c77', '#b3a690'][Math.floor(rnd() * 3)] ?? '#aa9b86');
+                    R(c, sx0, y, w, 0.5, '#cbc0ac');
+                    R(c, sx0, y + 3.5, w, 0.5, '#7d6f5e');
+                }
             }
+            R(c, x0, edge - 0.5, x1 - x0, 2, ground.tufts[1]);
+            for (let x = x0; x < x1; x += 2.5)
+                R(c, x + rnd() * 1.5, edge + 1, 1, 1 + rnd() * 2.5, rnd() < 0.5 ? ground.tufts[0] : ground.tufts[1]);
+            R(c, x0, edge - 1, x1 - x0, 0.5, ground.tip);
+            R(c, x0, foot, x1 - x0, 2.5, 'rgba(0,0,0,.2)');
+            // Stairs down in the middle, to the gate, between two low side walls.
+            const sx = (hill.vx + Math.floor(PLOT_W / 2)) * T - 1;
+            const sw = T + 2;
+            R(c, sx - 3, edge - 4, sw + 6, foot - edge + 6, '#6e5e4c');
+            for (let y = edge - 4, i = 0; y < foot + 2; y += 3, i++) {
+                R(c, sx, y, sw, 3, i % 2 ? '#cfc5b1' : '#ddd4c1');
+                R(c, sx, y, sw, 0.5, '#eee7d8');
+                R(c, sx, y + 2.5, sw, 0.5, '#8f8270');
+            }
+            R(c, sx - 3, edge - 5, 3, foot - edge + 7, '#b0a28c');
+            R(c, sx - 3, edge - 5, 3, 1, '#d4c9b4');
+            R(c, sx + sw, edge - 5, 3, foot - edge + 7, '#8a7b66');
+            R(c, sx + sw, edge - 5, 3, 1, '#c2b6a0');
+            R(c, sx + sw + 3, edge - 4, 1, foot - edge + 6, 'rgba(0,0,0,.2)');
         }
-        R(c, x0, edge - 0.5, x1 - x0, 2, ground.tufts[1]);
-        for (let x = x0; x < x1; x += 2.5)
-            R(c, x + rnd() * 1.5, edge + 1, 1, 1 + rnd() * 2.5, rnd() < 0.5 ? ground.tufts[0] : ground.tufts[1]);
-        R(c, x0, edge - 1, x1 - x0, 0.5, ground.tip);
-        R(c, x0, foot, x1 - x0, 2.5, 'rgba(0,0,0,.2)');
-        // Stairs down in the middle, to the gate, between two low side walls.
-        const sx = (hill.vx + Math.floor(PLOT_W / 2)) * T - 1;
-        const sw = T + 2;
-        R(c, sx - 3, edge - 4, sw + 6, foot - edge + 6, '#6e5e4c');
-        for (let y = edge - 4, i = 0; y < foot + 2; y += 3, i++) {
-            R(c, sx, y, sw, 3, i % 2 ? '#cfc5b1' : '#ddd4c1');
-            R(c, sx, y, sw, 0.5, '#eee7d8');
-            R(c, sx, y + 2.5, sw, 0.5, '#8f8270');
-        }
-        R(c, sx - 3, edge - 5, 3, foot - edge + 7, '#b0a28c');
-        R(c, sx - 3, edge - 5, 3, 1, '#d4c9b4');
-        R(c, sx + sw, edge - 5, 3, foot - edge + 7, '#8a7b66');
-        R(c, sx + sw, edge - 5, 3, 1, '#c2b6a0');
-        R(c, sx + sw + 3, edge - 4, 1, foot - edge + 6, 'rgba(0,0,0,.2)');
     }
 
     // Hay bales on the farm, a water trough in the shelter.
@@ -602,6 +626,7 @@ export function buildBackground(season: Season = 'summer'): Background {
     ].forEach(([x, y]) => {
         const px = x * T,
             py = y * T;
+        if (theme === 'space') return spaceBale(c, px, py);
         R(c, px + 1, py + 13, 14, 2, 'rgba(0,0,0,.15)');
         R(c, px + 1, py + 4, 14, 10, '#e2c060');
         R(c, px + 1, py + 7, 14, 1, '#c9a440');
@@ -613,14 +638,17 @@ export function buildBackground(season: Season = 'summer'): Background {
         c.save();
         c.translate(barn.x, barn.y);
         c.scale(BARN_SCALE, BARN_SCALE);
-        barnSprite(c, 0, 0);
+        D.barn(c, 0, 0);
         c.restore();
     }
     const ty0 = (py0 + 5) * T;
     const troughX = (shelterPen.vx + shelterPen.w - 4) * T;
-    R(c, troughX, ty0 + 13, 26, 2, 'rgba(0,0,0,.15)');
-    R(c, troughX, ty0 + 7, 26, 7, '#8a5a3b');
-    R(c, troughX + 2, ty0 + 8, 22, 3, '#4d8fc0');
+    if (theme === 'space') spaceTrough(c, troughX, ty0);
+    else {
+        R(c, troughX, ty0 + 13, 26, 2, 'rgba(0,0,0,.15)');
+        R(c, troughX, ty0 + 7, 26, 7, '#8a5a3b');
+        R(c, troughX + 2, ty0 + 8, 22, 3, '#4d8fc0');
+    }
 
     if (SQUARE) {
         // Benches at both ends of the row (SQUARE_ROW) and flower tubs on the corners.
@@ -630,6 +658,10 @@ export function buildBackground(season: Season = 'summer'): Background {
             sh = SQUARE.h * T;
         for (const bx of SQUARE_ROW.benches.map(b => sx + b)) {
             const by = sy + sh - 30;
+            if (theme === 'space') {
+                spaceBench(c, bx, by);
+                continue;
+            }
             R(c, bx, by + 7, 28, 2, 'rgba(0,0,0,.18)');
             R(c, bx, by, 28, 3, '#9a6b3f');
             R(c, bx, by + 3, 28, 1, '#7a5434');
@@ -643,6 +675,10 @@ export function buildBackground(season: Season = 'summer'): Background {
             [sx + 6, sy + sh - 16],
             [sx + sw - 18, sy + sh - 16],
         ]) {
+            if (theme === 'space') {
+                spaceTub(c, fx, fy);
+                continue;
+            }
             R(c, fx, fy + 4, 12, 8, '#8a5a3b');
             R(c, fx, fy + 4, 12, 2, '#a8754a');
             R(c, fx + 1, fy, 10, 5, '#3e7a37');
@@ -660,6 +696,7 @@ export function buildBackground(season: Season = 'summer'): Background {
     const leaves = TREES[season];
     // A hedge seen from above: a light top with a bumpy edge, a darker front, and the season on it.
     const hedge = (x: number, y: number, w: number, h: number): void => {
+        if (theme === 'space') return spaceWall(c, x, y, w, h);
         const along = w >= h;
         const top = along ? h * 0.6 : h;
         R(c, x, y, w, h, leaves.rim);
@@ -705,7 +742,7 @@ export function buildBackground(season: Season = 'summer'): Background {
             hedge(gx1 + 1, y1 - 2, x1 + 6 - (gx1 + 1), 10);
             return;
         }
-        const rail = '#a8754a',
+        const rail = theme === 'space' ? '#5d6678' : '#a8754a',
             post = '#74482c';
         for (let x = x0; x < x1; x++) {
             const inGate = x >= gx0 && x < gx1;
@@ -726,6 +763,7 @@ export function buildBackground(season: Season = 'summer'): Background {
         }
         // Posts with a lighter cap and a dark side.
         const fencePost = (px: number, py: number): void => {
+            if (theme === 'space') return spacePost(c, px, py);
             R(c, px, py, 3, 6, post);
             R(c, px, py, 3, 1, '#9a6b45');
             R(c, px + 2, py + 1, 1, 5, '#5a3520');
@@ -773,7 +811,7 @@ export function buildBackground(season: Season = 'summer'): Background {
         ])
             trees.push([x * T, y * T]);
     }
-    trees.sort((a, b) => a[1] - b[1]).forEach(([x, y]) => tree(c, x, y, TREES[season]));
+    trees.sort((a, b) => a[1] - b[1]).forEach(([x, y]) => D.tree(c, x, y, TREES[season]));
 
     roads.forEach(row =>
         sideRoads.forEach(col =>
@@ -792,5 +830,5 @@ export function buildBackground(season: Season = 'summer'): Background {
             }),
         ),
     );
-    return { canvas, lanterns };
+    return { canvas, lanterns, stars };
 }

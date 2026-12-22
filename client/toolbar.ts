@@ -7,6 +7,7 @@ import { changed, mayorBoard, prefs, type Selectable, st, type TimeMode, towerRi
 import { type NatureNow, sound } from './sound.js';
 import { PART_OF_DAY_HOUR, skyAt, skyByClock } from './clock.js';
 import { currentSeason } from './sprites.js';
+import { chooseTheme, nextTheme, theme, THEMES } from './theme.js';
 import { toast } from './toast.js';
 
 const MODE_LABEL: Record<TimeMode, string> = {
@@ -45,6 +46,11 @@ export function createToolbar(deps: {
         changed();
     });
     syncMode();
+
+    // Another world for the same village (ADR 0079): the page reloads to draw it.
+    const themeBtn = byId('themeBtn');
+    withIcon(themeBtn, 'house', `Theme: ${THEMES[theme].name}`);
+    themeBtn.addEventListener('click', () => chooseTheme(nextTheme(theme)));
 
     // Sounds are on unless you turned them off; the tune only when you turned it on. Both are remembered.
     const soundBtn = byId('sound');

@@ -3600,3 +3600,6 @@ export function mayor(c: Ctx, x: number, y: number, t: number): void {
     // Now and then he lifts his hat a little.
     if (Math.sin(t * 0.7) > 0.96) R(c, px + 1.5, py - 4, 4, 1, '#1a1822');
 }
+
+/** Stars that twinkle over the background: the village has none; a theme may draw them (ADR 0079). */
+export function twinkle(_c: Ctx, _stars: [number, number, number][], _t: number): void {}

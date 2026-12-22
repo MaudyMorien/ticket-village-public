@@ -5,6 +5,7 @@ import { context2d } from './map.js';
 import { BUILDING_NAMES, STAGES } from './panel.js';
 import { GROUND } from './seasons.js';
 import * as S from './sprites.js';
+import { D, theme } from './theme.js';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -64,7 +65,7 @@ function legendItem(parent: HTMLElement, label: string, drawFn: (x: Ctx) => void
 
 /** The ground of the village in the current season; `meadow` is the lighter grass of the pens. */
 const grass = (x: Ctx, w: number, h: number, kind: 'village' | 'meadow' = 'village'): void => {
-    x.fillStyle = GROUND[S.currentSeason()][kind];
+    x.fillStyle = theme === 'space' ? (kind === 'meadow' ? '#5f7f66' : '#8c8f99') : GROUND[D.currentSeason()][kind];
     x.fillRect(0, 0, w, h);
 };
 
@@ -111,18 +112,18 @@ const BOWLS: [string, 0 | 1 | 2 | 3][] = [
 
 /** The signs beside a private project's building for its live site, each drawn on its own. */
 const LIVE: [string, (x: Ctx) => void][] = [
-    ['Deploy went live', x => S.deployFlag(x, 12, 3, 'live', 0.4)],
-    ['Deploy failed', x => S.deployFlag(x, 12, 3, 'failed', 0.4)],
-    ['Not live yet', x => S.crates(x, 8, 14, 3)],
-    ['Certificate runs out', x => S.lockSign(x, 11, 8, 'warn')],
-    ['Name points elsewhere', x => S.fallenSignpost(x, 7, 18)],
-    ['Slow', x => S.snail(x, 10, 18, 0)],
-    ['Server idle', x => S.cobweb(x, 12, 10)],
+    ['Deploy went live', x => D.deployFlag(x, 12, 3, 'live', 0.4)],
+    ['Deploy failed', x => D.deployFlag(x, 12, 3, 'failed', 0.4)],
+    ['Not live yet', x => D.crates(x, 8, 14, 3)],
+    ['Certificate runs out', x => D.lockSign(x, 11, 8, 'warn')],
+    ['Name points elsewhere', x => D.fallenSignpost(x, 7, 18)],
+    ['Slow', x => D.snail(x, 10, 18, 0)],
+    ['Server idle', x => D.cobweb(x, 12, 10)],
     [
         'Broken or down',
         x => {
-            S.smoke(x, 12, 26, 1.2);
-            S.warningSign(x, 12, 18);
+            D.smoke(x, 12, 26, 1.2);
+            D.warningSign(x, 12, 18);
         },
     ],
 ];
@@ -132,7 +133,7 @@ const ROWS = ['legType', 'legStage', 'legCare', 'legLamp', 'legPack', 'legPr', '
 /** Draws the legend in the current season, and again whenever the season changes. */
 export function drawLegend(): void {
     paint();
-    S.onSeasonChange(paint);
+    D.onSeasonChange(paint);
 }
 
 function paint(): void {
@@ -140,32 +141,32 @@ function paint(): void {
     const types = byId('legType');
     legendItem(types, 'Story: house', x => {
         grass(x, 64, 54);
-        S.drawBuilding(x, 8, 3, 'story', 'done', 0.6, null);
+        D.drawBuilding(x, 8, 3, 'story', 'done', 0.6, null);
     });
     legendItem(types, 'Bug: leaky roof', x => {
         grass(x, 64, 54);
-        S.drawBuilding(x, 8, 3, 'bug', 'review', 0.6, null);
+        D.drawBuilding(x, 8, 3, 'bug', 'review', 0.6, null);
     });
     legendItem(types, 'Spike: scouting tent', x => {
         grass(x, 64, 54);
-        S.drawBuilding(x, 8, 3, 'spike', 'done', 0.6, null);
+        D.drawBuilding(x, 8, 3, 'spike', 'done', 0.6, null);
     });
     for (const building of ['windmill', 'workshop', 'treehouse', 'victorian', 'chapel'] as const)
         legendItem(types, `Private project: ${BUILDING_NAMES[building].toLowerCase()}`, x => {
             grass(x, 64, 54);
-            S.drawProjectBuilding(x, 8, 3, building, 0.6, null);
+            D.drawProjectBuilding(x, 8, 3, building, 0.6, null);
         });
     for (const [key, label] of STAGES)
         legendItem(byId('legStage'), label, x => {
             grass(x, 64, 54);
-            S.drawBuilding(x, 8, 3, 'story', key, 0.6, null);
+            D.drawBuilding(x, 8, 3, 'story', key, 0.6, null);
         });
     // Testing: whether its tester was asked; weeds after workdays without a change in Jira (ADR 0036).
     // Close up, like the animals: the figure is what tells them apart.
     const TESTERS: [string, (x: CanvasRenderingContext2D) => void][] = [
-        ['Tester to ask', x => S.askTesterSign(x, 11, 9, 0.6)],
-        ['Tester asked', x => S.person(x, 16, 10, '#3c5fa8', '#2a3550', { clip: true })],
-        ['Tester to poke', x => S.dozingTester(x, 13, 12, 0.4)],
+        ['Tester to ask', x => D.askTesterSign(x, 11, 9, 0.6)],
+        ['Tester asked', x => D.person(x, 16, 10, '#3c5fa8', '#2a3550', { clip: true })],
+        ['Tester to poke', x => D.dozingTester(x, 13, 12, 0.4)],
     ];
     for (const [label, draw] of TESTERS)
         legendItem(
@@ -186,8 +187,8 @@ function paint(): void {
     ] as const)
         legendItem(byId('legCare'), label, x => {
             grass(x, 64, 54);
-            S.drawBuilding(x, 8, 3, 'story', 'review', 0.6, null);
-            S.weeds(x, 8, 3, level, 7);
+            D.drawBuilding(x, 8, 3, 'story', 'review', 0.6, null);
+            D.weeds(x, 8, 3, level, 7);
         });
     for (const [label, state] of LAMPS)
         legendItem(
@@ -195,7 +196,7 @@ function paint(): void {
             label,
             x => {
                 grass(x, 20, 44);
-                S.lamp(x, 6, 5, '#c98a12', state, 0, null);
+                D.lamp(x, 6, 5, '#c98a12', state, 0, null);
             },
             20,
             44,
@@ -207,7 +208,7 @@ function paint(): void {
             label,
             x => {
                 grass(x, 24, 26);
-                S.person(x, 12, 9, '#e07a3c', '#f3d35c', { pack, sweat: pack === 'full' ? 0.3 : undefined });
+                D.person(x, 12, 9, '#e07a3c', '#f3d35c', { pack, sweat: pack === 'full' ? 0.3 : undefined });
             },
             24,
             26,
@@ -241,7 +242,7 @@ function paint(): void {
             label,
             x => {
                 grass(x, 64, 84);
-                S.flat(
+                D.flat(
                     x,
                     8,
                     80,
@@ -273,7 +274,7 @@ function paint(): void {
             'Deploy: may be merged',
             x => {
                 grass(x, 48, 30, 'meadow');
-                S.movingVan(x, 10, 6, 0.3, null);
+                D.movingVan(x, 10, 6, 0.3, null);
             },
             48,
             30,
@@ -286,13 +287,13 @@ function paint(): void {
             x => {
                 grass(x, 32, 30, 'meadow');
                 if (mood === 'asleep') {
-                    S.kennel(x, 9, 14, '#b24e37', c => S.animal(c, species, 6, 17, { lie: true }));
-                    S.heart(x, 14, 10, 0.3);
+                    D.kennel(x, 9, 14, '#b24e37', c => D.animal(c, species, 6, 17, { lie: true }));
+                    D.heart(x, 14, 10, 0.3);
                     return;
                 }
-                S.animal(x, species, 9, 16, { graze: mood === 'merged', sick: mood === 'sick' });
-                S.moodFx(x, mood, 9, 16, 0.4);
-                if (mood === 'hungry' || mood === 'sick' || mood === 'restless' || mood === 'chatty') S.bubble(x, 12, 3, mood);
+                D.animal(x, species, 9, 16, { graze: mood === 'merged', sick: mood === 'sick' });
+                D.moodFx(x, mood, 9, 16, 0.4);
+                if (mood === 'hungry' || mood === 'sick' || mood === 'restless' || mood === 'chatty') D.bubble(x, 12, 3, mood);
             },
             32,
             30,
@@ -305,8 +306,8 @@ function paint(): void {
             label,
             x => {
                 grass(x, 32, 30, 'meadow');
-                S.animal(x, 'dog', 13, 13, { flip: true });
-                S.foodBowl(x, 5, 20, hunger, 0.6);
+                D.animal(x, 'dog', 13, 13, { flip: true });
+                D.foodBowl(x, 5, 20, hunger, 0.6);
             },
             32,
             30,

@@ -37,7 +37,8 @@ import { movingOut } from './layout.js';
 import { type NextStep, nextStep } from './next-stage.js';
 import type { Board, BoardItem } from './overview.js';
 import { type Crystal, CRYSTAL_STEPS, crystalSize, DECORATION_NAMES, MINERALS, toNextSize } from './decorations.js';
-import { appColor, crystalImage, ENV_COLORS, librarianImage } from './sprites.js';
+import { appColor, crystalImage, ENV_COLORS } from './sprites.js';
+import { D } from './theme.js';
 import { STAGE_COLOR } from './sprites.js';
 import type { Helper } from './state.js';
 
@@ -1411,7 +1412,7 @@ function libraryAsksBox(asks: Session[] | undefined): string {
 }
 
 function topicBox(topics: LibraryTopics): string {
-    const img = librarianImage();
+    const img = D.librarianImage();
     return `<div class="box librarian">
         <p class="section-title">The librarian</p>
         <div class="librarian-desk">

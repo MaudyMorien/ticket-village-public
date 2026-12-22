@@ -7,6 +7,7 @@ import * as M from './map.js';
 import { context2d } from './map.js';
 import { PART_OF_DAY_HOUR, type Season, SEASONS, seasonOf, type Sky, skyAt, skyByClock } from './clock.js';
 import * as S from './sprites.js';
+import { D, theme } from './theme.js';
 import { festivity, type Festivity } from './festivity.js';
 import { postmanNow, undelivered, updatePostman } from './postman.js';
 import { liveSigns, type LiveSigns } from './live.js';
@@ -152,9 +153,10 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
     const silctx = context2d(sil);
     // The season by the date; `?season=autumn` in the address shows another one.
     const asked = new URLSearchParams(location.search).get('season') as Season | null;
-    const fixed = asked && SEASONS.includes(asked) ? asked : null;
+    // The space station has no seasons (ADR 0079): no snow, blossom or leaves; it is drawn as in summer.
+    const fixed = theme === 'space' ? 'summer' : asked && SEASONS.includes(asked) ? asked : null;
     let season: Season = fixed ?? seasonOf(new Date());
-    S.setSeason(season);
+    D.setSeason(season);
     let bg = M.buildBackground(season);
     // At midnight on the first of March, June, September and December the season changes by itself.
     if (!fixed)
@@ -162,7 +164,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             const now = seasonOf(new Date());
             if (now === season) return;
             season = now;
-            S.setSeason(season);
+            D.setSeason(season);
             bg = M.buildBackground(season);
             redraw();
         }, 60 * 1000);
@@ -204,7 +206,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
     const lampAt = (x: number, y: number): number =>
         (((Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(y), 19349663)) >>> 0) % 1000) / 2000;
 
-    const srnd = S.mulberry32(3);
+    const srnd = D.mulberry32(3);
     /** What falls over the view per season: snow, cherry blossom, autumn leaves; nothing in summer. */
     const FALL: Record<Season, { count: number; colours: string[]; speed: number; sway: number }> = {
         winter: { count: 90, colours: ['rgba(255,255,255,.85)'], speed: 1, sway: 1 },
@@ -278,7 +280,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 : 'stand';
         // Just after a hop it is a pixel up in the air.
         const lift = !bird.flying && t > bird.hop - 0.15 ? 1 : 0;
-        S.bird(sctx, Math.round(bird.x), Math.round(bird.y) - lift, pose, bird.facing);
+        D.bird(sctx, Math.round(bird.x), Math.round(bird.y) - lift, pose, bird.facing);
     }
 
     // The square on the sprint's last day and the morning after (ADR 0038): asked once a second, like the bell.
@@ -383,7 +385,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             // The engine starts, then it pulls away, faster and faster, and is gone down the street.
             const go = Math.max(0, e - 1);
             sctx.globalAlpha = e > DRIVE_OFF - 1.5 ? Math.max(0, (DRIVE_OFF - e) / 1.5) : 1;
-            S.movingVan(sctx, Math.round(van.x + 6 * go * go), van.y, t, null, true);
+            D.movingVan(sctx, Math.round(van.x + 6 * go * go), van.y, t, null, true);
             sctx.globalAlpha = 1;
         }
     }
@@ -526,32 +528,33 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         const lights: S.Light[] = [];
         onScreen(mainCtx);
         mainCtx.globalAlpha = 1;
-        mainCtx.fillStyle = '#79b35a';
+        mainCtx.fillStyle = theme === 'space' ? '#0d1226' : '#79b35a';
         mainCtx.fillRect(0, 0, PW, PH);
         onMap(mainCtx, cam);
         mainCtx.drawImage(bg.canvas, 0, 0, bg.canvas.width / M.BG_SCALE, bg.canvas.height / M.BG_SCALE);
+        if (bg.stars.length) D.twinkle(mainCtx, bg.stars, reduceMotion ? 0 : t);
         const party = festive();
         const sq = squareRect();
         // The morning after: confetti on the cobbles, less of it as the sweeping goes on.
         if (party?.kind === 'cleanup' && sq)
-            S.confetti(mainCtx, sq.x + 4, sq.y + 4, sq.w - 8, sq.h - 8, Math.round(90 * (1 - party.swept)));
+            D.confetti(mainCtx, sq.x + 4, sq.y + 4, sq.w - 8, sq.h - 8, Math.round(90 * (1 - party.swept)));
         onScreen(sctx);
         sctx.clearRect(0, 0, PW, PH);
         onMap(sctx, cam);
         // Beside a private project's building: how its live site is doing (ADR 0025).
         const drawLive = (hx: number, hy: number, signs: LiveSigns): void => {
             if (signs.cobweb) {
-                S.cobweb(sctx, hx + 6, hy + 18);
-                S.cobweb(sctx, hx + 36, hy + 20);
+                D.cobweb(sctx, hx + 6, hy + 18);
+                D.cobweb(sctx, hx + 36, hy + 20);
             }
-            if (signs.flag) S.deployFlag(sctx, hx - 7, hy + 14, signs.flag, t);
-            if (signs.lock) S.lockSign(sctx, hx - 12, hy + 30, signs.lock);
-            if (signs.crates) S.crates(sctx, hx + 2, hy + 36, signs.crates);
-            if (signs.fallenSign) S.fallenSignpost(sctx, hx + 28, hy + 46);
-            if (signs.snail) S.snail(sctx, hx + 12, hy + 45, t);
+            if (signs.flag) D.deployFlag(sctx, hx - 7, hy + 14, signs.flag, t);
+            if (signs.lock) D.lockSign(sctx, hx - 12, hy + 30, signs.lock);
+            if (signs.crates) D.crates(sctx, hx + 2, hy + 36, signs.crates);
+            if (signs.fallenSign) D.fallenSignpost(sctx, hx + 28, hy + 46);
+            if (signs.snail) D.snail(sctx, hx + 12, hy + 45, t);
             if (signs.smoke) {
-                S.smoke(sctx, hx + 26, hy + 4, t);
-                S.warningSign(sctx, hx + 38, hy + 24);
+                D.smoke(sctx, hx + 26, hy + 4, t);
+                D.warningSign(sctx, hx + 38, hy + 24);
             }
         };
         const lay = st.lay;
@@ -561,22 +564,22 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 .filter(it => seen(it.hx, it.hy))
                 .sort((a, b) => a.hy - b.hy)
                 .forEach(it => {
-                    S.drawBuilding(sctx, it.hx, it.hy, it.type, it.status, t, lights, it.testerAskedAt !== null && !it.pokeTester);
+                    D.drawBuilding(sctx, it.hx, it.hy, it.type, it.status, t, lights, it.testerAskedAt !== null && !it.pokeTester);
                     // Weeds on a house that has not changed in a while; a sign while its tester is not asked yet (ADR 0036).
-                    if (it.overgrown) S.weeds(sctx, it.hx, it.hy, it.overgrown, Number(it.key.split('-').pop()) || 1);
-                    if (it.testerAskedAt === null) S.askTesterSign(sctx, it.hx + 9, it.hy + 34, t);
-                    if (it.pokeTester) S.dozingTester(sctx, it.hx + 14, it.hy + 36, t);
-                    if (bundled(it.key)) S.pennant(sctx, it.hx + 4, it.hy - 14, reduceMotion ? 0 : t);
-                    if (it.owner) S.lamp(sctx, it.hx + 49, it.hy + 10, lay.people[it.owner].color, lampState(it), t, lights);
-                    else S.forSale(sctx, it.hx, it.hy);
+                    if (it.overgrown) D.weeds(sctx, it.hx, it.hy, it.overgrown, Number(it.key.split('-').pop()) || 1);
+                    if (it.testerAskedAt === null) D.askTesterSign(sctx, it.hx + 9, it.hy + 34, t);
+                    if (it.pokeTester) D.dozingTester(sctx, it.hx + 14, it.hy + 36, t);
+                    if (bundled(it.key)) D.pennant(sctx, it.hx + 4, it.hy - 14, reduceMotion ? 0 : t);
+                    if (it.owner) D.lamp(sctx, it.hx + 49, it.hy + 10, lay.people[it.owner].color, lampState(it), t, lights);
+                    else D.forSale(sctx, it.hx, it.hy);
                     // Your mailbox always stands; someone else's only when a letter there mentions you.
                     const unread = mail.get(it.key) ?? 0;
-                    if (it.owner === 'me' || unread) S.mailbox(sctx, it.hx - 1, it.hy + 33, unread > 0, t);
+                    if (it.owner === 'me' || unread) D.mailbox(sctx, it.hx - 1, it.hy + 33, unread > 0, t);
                 });
             // A moving van in front of a house whose pull request may be merged (ADR 0033).
             for (const it of lay.moving) {
                 if (!seen(it.hx, it.hy)) continue;
-                S.movingVan(sctx, it.hx + 10, it.hy + 60, t, lights);
+                D.movingVan(sctx, it.hx + 10, it.hy + 60, t, lights);
             }
             trackVans(lay, t);
             drawDeparting(t);
@@ -588,28 +591,28 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     color: floor.owner ? (lay.people[floor.owner]?.color ?? null) : null,
                     blocked: Boolean(floor.blockedBy?.length),
                 }));
-                S.flat(sctx, f.hx, f.hy, floors, f.look, t, lights);
+                D.flat(sctx, f.hx, f.hy, floors, f.look, t, lights);
                 // The foreman of an epic with work left (ADR 0050).
-                if (f.done < f.total) S.foreman(sctx, f.hx + S.FLAT_W + 6, f.hy - 12, reduceMotion ? 0 : t);
+                if (f.done < f.total) D.foreman(sctx, f.hx + S.FLAT_W + 6, f.hy - 12, reduceMotion ? 0 : t);
             }
             // A site hut per bundle, with its site manager in front (ADR 0067); the shown bundle flies a pennant.
             for (const site of lay.sites) {
                 if (!seen(site.hx, site.hy - S.SITE_H)) continue;
                 // A finished bundle leaves a memorial stone (ADR 0074).
                 if (site.finishedAt) {
-                    S.memorial(sctx, site.hx + 12, site.hy);
+                    D.memorial(sctx, site.hx + 12, site.hy);
                     continue;
                 }
-                S.siteHut(sctx, site.hx, site.hy);
-                S.siteManager(sctx, site.hx - 6, site.hy - 12, reduceMotion ? 0 : t);
-                if (site.name === st.bundleShown) S.pennant(sctx, site.hx + S.SITE_W - 4, site.hy - S.SITE_H - 15, reduceMotion ? 0 : t);
+                D.siteHut(sctx, site.hx, site.hy);
+                D.siteManager(sctx, site.hx - 6, site.hy - 12, reduceMotion ? 0 : t);
+                if (site.name === st.bundleShown) D.pennant(sctx, site.hx + S.SITE_W - 4, site.hy - S.SITE_H - 15, reduceMotion ? 0 : t);
             }
             sctx.globalAlpha = 1;
-            for (const d of lay.decorations) if (seen(d.hx, d.hy)) S.decoration(sctx, d.hx, d.hy, d.look, t, lights);
-            if (lay.library) S.library(sctx, lay.library.hx, lay.library.hy, lights);
+            for (const d of lay.decorations) if (seen(d.hx, d.hy)) D.decoration(sctx, d.hx, d.hy, d.look, t, lights);
+            if (lay.library) D.library(sctx, lay.library.hx, lay.library.hy, lights);
             if (lay.generator && generatorShown() && st.generator) {
                 const g = st.generator;
-                S.generator(
+                D.generator(
                     sctx,
                     lay.generator.hx,
                     lay.generator.hy,
@@ -618,21 +621,21 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     lights,
                 );
             }
-            if (lay.barn) S.barnTally(sctx, lay.barn.hx - 26, lay.barn.hy + 44 * M.BARN_SCALE - 19, lay.barn.inside);
-            if (lay.lab) S.laboratory(sctx, lay.lab.hx, lay.lab.hy, reduceMotion ? 0 : t, lights, st.testing > 0);
-            if (lay.museum) S.museum(sctx, lay.museum.hx, lay.museum.hy, lay.museum.crystals.slice(-3), t, lights);
+            if (lay.barn) D.barnTally(sctx, lay.barn.hx - 26, lay.barn.hy + 44 * M.BARN_SCALE - 19, lay.barn.inside);
+            if (lay.lab) D.laboratory(sctx, lay.lab.hx, lay.lab.hy, reduceMotion ? 0 : t, lights, st.testing > 0);
+            if (lay.museum) D.museum(sctx, lay.museum.hx, lay.museum.hy, lay.museum.crystals.slice(-3), t, lights);
             if (lay.tower) {
-                S.clockTower(sctx, lay.tower.hx, lay.tower.hy, new Date(), bell(), t, lights);
+                D.clockTower(sctx, lay.tower.hx, lay.tower.hy, new Date(), bell(), t, lights);
                 // This morning's paper on the step, until you read the stand-up (ADR 0037).
-                if (ringing.paper) S.newspaper(sctx, lay.tower.hx + 21, lay.tower.hy + 60);
+                if (ringing.paper) D.newspaper(sctx, lay.tower.hx + 21, lay.tower.hy + 60);
             }
             if (lay.mayor) {
-                S.mayorHouse(sctx, lay.mayor.hx, lay.mayor.hy, boardNotes(), lights);
-                S.mayor(sctx, lay.mayor.hx + 36, lay.mayor.hy + 35, reduceMotion ? 0 : t);
+                D.mayorHouse(sctx, lay.mayor.hx, lay.mayor.hy, boardNotes(), lights);
+                D.mayor(sctx, lay.mayor.hx + 36, lay.mayor.hy + 35, reduceMotion ? 0 : t);
             }
             if (party?.kind === 'party' && sq) {
-                S.partyPole(sctx, sq.x + 6, sq.y + 14);
-                S.partyPole(sctx, sq.x + sq.w - 8, sq.y + 14);
+                D.partyPole(sctx, sq.x + 6, sq.y + 14);
+                D.partyPole(sctx, sq.x + sq.w - 8, sq.y + 14);
             }
             if (party?.kind === 'cleanup' && sq) {
                 // Someone sweeps the left half of the square, to and fro.
@@ -640,22 +643,22 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 const along = reduceMotion ? 0.5 : (Math.sin(t * 0.25) + 1) / 2;
                 const x = sq.x + 24 + along * span;
                 const y = sq.y + sq.h - 30;
-                S.person(sctx, x, y, '#5a8ac0', '#3a3346', { step: reduceMotion ? 0 : Math.floor(t * 3) % 2 });
-                S.broom(sctx, x + 3, y + 7, reduceMotion ? 0 : Math.sin(t * 5));
+                D.person(sctx, x, y, '#5a8ac0', '#3a3346', { step: reduceMotion ? 0 : Math.floor(t * 3) % 2 });
+                D.broom(sctx, x + 3, y + 7, reduceMotion ? 0 : Math.sin(t * 5));
             }
             // The sweeper by his heap of worktrees that can go (ADR 0060); now and then he sweeps a little.
             if (lay.sweeper && sweeperShown() && seen(lay.sweeper.hx, lay.sweeper.hy)) {
                 const { hx, hy } = lay.sweeper;
                 const n = st.sweeper ? sweepRows(st.sweeper).length : 0;
-                S.leafPile(sctx, hx + 16, hy + 17, n > 15 ? 3 : n > 5 ? 2 : 1);
+                D.leafPile(sctx, hx + 16, hy + 17, n > 15 ? 3 : n > 5 ? 2 : 1);
                 const sweeping = !reduceMotion && (!!st.sweeper?.sweeping || t % 6 < 1.5);
-                S.person(sctx, hx, hy, '#5a8ac0', '#3a3346');
-                S.broom(sctx, hx + 3, hy + 7, sweeping ? Math.sin(t * 6) : 0.6);
+                D.person(sctx, hx, hy, '#5a8ac0', '#3a3346');
+                D.broom(sctx, hx + 3, hy + 7, sweeping ? Math.sin(t * 6) : 0.6);
             }
             for (const b of lay.booths) {
                 if (!seen(b.hx, b.hy)) continue;
-                const pennants = b.apps.map(app => S.appColor(lay.accApps, app.app));
-                S.booth(
+                const pennants = b.apps.map(app => D.appColor(lay.accApps, app.app));
+                D.booth(
                     sctx,
                     b.hx,
                     b.hy,
@@ -668,11 +671,11 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             if (M.PIERS && lay.acc) {
                 // The boat lies at the island right after one of your deploys, and at the village otherwise.
                 const docked = recent(lay.acc.lastDeployAt, BOAT_STAYS) ? M.PIERS.island : M.PIERS.land;
-                S.boat(sctx, docked.x, docked.y, t);
+                D.boat(sctx, docked.x, docked.y, t);
             }
             // The lighthouse burns while the VPN is on (or when it cannot be told).
             if (M.LIGHTHOUSE && lay.acc && seen(M.LIGHTHOUSE.x, M.LIGHTHOUSE.y))
-                S.lighthouse(sctx, M.LIGHTHOUSE.x, M.LIGHTHOUSE.y, t, lights, lay.acc.vpn?.up !== false);
+                D.lighthouse(sctx, M.LIGHTHOUSE.x, M.LIGHTHOUSE.y, t, lights, lay.acc.vpn?.up !== false);
             // A tester walks past your booths that are in Testing.
             const testing = lay.booths.filter(b => b.stage === 'acc');
             if (testing.length) {
@@ -681,21 +684,21 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 const to = testing[(Math.floor(leg) + 1) % testing.length]!;
                 const f = leg % 1;
                 const walking = Math.floor(t * 4) % 2;
-                S.person(sctx, from.hx + 16 + (to.hx - from.hx) * f, from.hy + 36 + (to.hy - from.hy) * f, '#3c5fa8', '#2a3550', {
+                D.person(sctx, from.hx + 16 + (to.hx - from.hx) * f, from.hy + 36 + (to.hy - from.hy) * f, '#3c5fa8', '#2a3550', {
                     clip: true,
                     step: walking,
                 });
             }
             for (const project of lay.projectHouses) {
                 if (!seen(project.hx, project.hy)) continue;
-                S.drawProjectBuilding(sctx, project.hx, project.hy, project.building, t, lights);
-                S.lamp(sctx, project.hx + 49, project.hy + 10, lay.people.me.color, lampState(project), t, lights);
+                D.drawProjectBuilding(sctx, project.hx, project.hy, project.building, t, lights);
+                D.lamp(sctx, project.hx + 49, project.hy + 10, lay.people.me.color, lampState(project), t, lights);
                 if (project.live) drawLive(project.hx, project.hy, liveSigns(project.live, Date.now()));
             }
             // The shelter's kennels, also the empty ones.
             const occupied = new Set(lay.shelter.filter(pr => pr.place === 'shelter').map(pr => `${pr.kennel?.x},${pr.kennel?.y}`));
             for (const k of M.shelterKennels()) {
-                if (seen(k.x, k.y) && !occupied.has(`${k.x},${k.y}`)) S.kennel(sctx, k.x, k.y, '#5b7fa6');
+                if (seen(k.x, k.y) && !occupied.has(`${k.x},${k.y}`)) D.kennel(sctx, k.x, k.y, '#5b7fa6');
             }
             for (const pr of allPrs()) {
                 // A pack shares one big kennel (ADR 0078): the one in front draws it with the two in its doors.
@@ -706,30 +709,30 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 if (pr.pack && pr.kennel && seen(pr.kennel.x, pr.kennel.y)) {
                     const mates = lay.housePrs.filter(p => p.house === pr.house && p.pack && p.pack.slot > 0);
                     mates.sort((a, b) => a.pack!.slot - b.pack!.slot);
-                    S.bigKennel(
+                    D.bigKennel(
                         sctx,
                         pr.kennel.x,
                         pr.kennel.y,
                         '#b24e37',
-                        mates.slice(0, 2).map(m => (c, dx, dy) => S.animal(c, species(m), dx, dy, { lie: m.mood === 'asleep' })),
+                        mates.slice(0, 2).map(m => (c, dx, dy) => D.animal(c, species(m), dx, dy, { lie: m.mood === 'asleep' })),
                         pr.pack.size > 3,
                     );
                 } else if (pr.kennel && pr.place !== 'leaving' && seen(pr.kennel.x, pr.kennel.y)) {
                     const k = pr.kennel;
                     const sp = species(pr);
                     // Ready to merge: it lies in its kennel, with a heart over the roof.
-                    S.kennel(
+                    D.kennel(
                         sctx,
                         k.x,
                         k.y,
                         pr.place === 'shelter' ? '#5b7fa6' : '#b24e37',
-                        inKennel(pr) ? c => S.animal(c, sp, k.x - 3, k.y + 3, { lie: true }) : undefined,
+                        inKennel(pr) ? c => D.animal(c, sp, k.x - 3, k.y + 3, { lie: true }) : undefined,
                     );
                 }
                 if (inKennel(pr) && pr.kennel) {
                     pr.cx = pr.kennel.x;
                     pr.cy = pr.kennel.y + 2;
-                    S.heart(sctx, pr.kennel.x + 5, pr.kennel.y - 3, t + pr.ph);
+                    D.heart(sctx, pr.kennel.x + 5, pr.kennel.y - 3, t + pr.ph);
                     continue;
                 }
                 const pose = pr.place === 'leaving' ? leavingPose(pr, t) : prPose(pr, t);
@@ -744,10 +747,10 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 // its house, where it stands still; below its spot elsewhere, where it wanders.
                 if (pr.hunger !== undefined && pr.place !== 'leaving') {
                     const [bx, by] = pr.house ? [pr.bx - 8, pr.by + 7] : [pr.bx + 4, pr.by + 12];
-                    S.foodBowl(sctx, bx, by, pr.hunger, reduceMotion ? 0 : t + pr.ph);
+                    D.foodBowl(sctx, bx, by, pr.hunger, reduceMotion ? 0 : t + pr.ph);
                 }
-                S.animal(sctx, species(pr), pose.x, pose.y, { ...pose, wag: Math.floor(t * 6 + pr.ph) % 2, sick: pr.mood === 'sick' });
-                S.moodFx(sctx, pr.mood, pose.x, pose.y, t);
+                D.animal(sctx, species(pr), pose.x, pose.y, { ...pose, wag: Math.floor(t * 6 + pr.ph) % 2, sick: pr.mood === 'sick' });
+                D.moodFx(sctx, pr.mood, pose.x, pose.y, t);
                 if (pr.place === 'leaving') {
                     // The helper that prepared the review walks it out on its lead; when you approved alone, its
                     // author comes to fetch it, in their own colour.
@@ -758,17 +761,17 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                     const [shirt, hair] = helped ? ['#e07a3c', '#f3d35c'] : [author?.color ?? '#5a6f8f', '#3a3346'];
                     // Behind the animal, whichever way it walks.
                     const hx = pose.flip ? pose.x + 16 : pose.x - 12;
-                    S.person(sctx, hx, pose.y - 7, shirt, hair, { step: Math.floor(t * 6) % 2 });
-                    S.lead(sctx, hx + 5, pose.y - 2, pose.x + (pose.flip ? 2 : 12), pose.y + 5);
+                    D.person(sctx, hx, pose.y - 7, shirt, hair, { step: Math.floor(t * 6) % 2 });
+                    D.lead(sctx, hx + 5, pose.y - 2, pose.x + (pose.flip ? 2 : 12), pose.y + 5);
                 }
                 if (pr.house && pr.idleDays >= 3 && pr.mood !== 'asleep' && pr.mood !== 'merged')
-                    S.cobweb(sctx, pr.house.hx + 54, pr.house.hy + 19);
+                    D.cobweb(sctx, pr.house.hx + 54, pr.house.hy + 19);
             }
         }
         // Reviewers visiting your houses, shifting from foot to foot.
         for (const v of lay?.visitors ?? []) {
             if (!seen(v.hx, v.hy)) continue;
-            S.person(sctx, v.hx, v.hy - 9, v.color, '#3a3346', { step: Math.floor(t * 1.5 + v.hx) % 2 });
+            D.person(sctx, v.hx, v.hy - 9, v.color, '#3a3346', { step: Math.floor(t * 1.5 + v.hx) % 2 });
         }
 
         for (const helper of st.helpers.values()) {
@@ -780,7 +783,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
             const working = !walking && helper.session.state === 'working';
             const brushing = adopted && working && !reduceMotion;
             const pack = helper.session.memory?.backpack;
-            S.person(sctx, helper.x, helper.y - 9, '#e07a3c', '#f3d35c', {
+            D.person(sctx, helper.x, helper.y - 9, '#e07a3c', '#f3d35c', {
                 pack: pack && pack !== 'none' ? pack : undefined,
                 sweat: pack === 'full' && !reduceMotion ? t : undefined,
                 step: walking ? Math.floor(t * 6) % 2 : 0,
@@ -788,13 +791,13 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
                 hammer: working && !adopted ? Math.floor(t * 4) % 2 === 0 : undefined,
                 brush: brushing ? (Math.sin(t * 5) + 1) / 2 : adopted && working ? 0.5 : undefined,
             });
-            if (brushing) S.brushFx(sctx, adopted.cx, adopted.cy, t);
-            else if (adopted && !working) S.lead(sctx, helper.x + 5, helper.y - 4, adopted.cx + 12, adopted.cy + 5);
+            if (brushing) D.brushFx(sctx, adopted.cx, adopted.cy, t);
+            else if (adopted && !working) D.lead(sctx, helper.x + 5, helper.y - 4, adopted.cx + 12, adopted.cy + 5);
         }
         for (const leaver of st.leavers) {
             if (!seen(leaver.x, leaver.y)) continue;
             const waving = performance.now() < leaver.waveUntil;
-            S.person(sctx, leaver.x, leaver.y - 9, '#e07a3c', '#f3d35c', {
+            D.person(sctx, leaver.x, leaver.y - 9, '#e07a3c', '#f3d35c', {
                 pack: leaver.pack,
                 step: waving ? 0 : Math.floor(t * 6) % 2,
                 wave: waving ? Math.floor(t * 4) % 2 : undefined,
@@ -802,15 +805,15 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         }
         drawBird(t);
         const post = postmanNow();
-        if (post) S.postman(sctx, post.x, post.y - 9, post.walking ? Math.floor(t * 6) % 2 : 0, post.carrying);
+        if (post) D.postman(sctx, post.x, post.y - 9, post.walking ? Math.floor(t * 6) % 2 : 0, post.carrying);
         composite();
         onMap(mainCtx, cam);
         if (party?.kind === 'party' && sq && lay?.tower) {
             // Bunting from the poles in the top corners to the clock tower.
             const sway = reduceMotion ? 0 : Math.sin(t * 1.3) * 0.8;
             const { hx, hy } = lay.tower;
-            S.bunting(mainCtx, sq.x + 7, sq.y - 8, hx + 5, hy + 22, lights, sway);
-            S.bunting(mainCtx, hx + 27, hy + 22, sq.x + sq.w - 7, sq.y - 8, lights, sway);
+            D.bunting(mainCtx, sq.x + 7, sq.y - 8, hx + 5, hy + 22, lights, sway);
+            D.bunting(mainCtx, hx + 27, hy + 22, sq.x + sq.w - 7, sq.y - 8, lights, sway);
         }
 
         const sel = selected();
@@ -820,10 +823,10 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         const island = M.ISLAND;
         if (lay?.acc && island) {
             const [ix, iy, iw, ih] = [(island.vx - 2) * T, island.vy * T, (island.w + 4) * T, island.h * T];
-            if (lay.acc.vpn?.up === false) S.mist(mainCtx, ix, iy, iw, ih, t);
-            else if (lay.acc.storm) S.storm(mainCtx, ix, iy, iw, ih, t);
+            if (lay.acc.vpn?.up === false) D.mist(mainCtx, ix, iy, iw, ih, t);
+            else if (lay.acc.storm) D.storm(mainCtx, ix, iy, iw, ih, t);
             else if (recent(lay.acc.lastDeployAt, RAINBOW_STAYS))
-                S.rainbow(mainCtx, (island.vx + island.w / 2) * T, (island.vy + 7) * T, (island.w / 2 - 2) * T, 0.45);
+                D.rainbow(mainCtx, (island.vx + island.w / 2) * T, (island.vy + 7) * T, (island.w / 2 - 2) * T, 0.45);
         }
 
         // The vignette and the night lie over the view, not over the map.
@@ -857,12 +860,12 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
         drawFireworks(night);
         for (const pr of allPrs()) {
             if (pr.draft || !['hungry', 'sick', 'restless', 'chatty'].includes(pr.mood)) continue;
-            S.bubble(mainCtx, pr.cx + 3, pr.cy - 13 + (reduceMotion ? 0 : Math.round(Math.sin(t * 3 + pr.ph))), pr.mood);
+            D.bubble(mainCtx, pr.cx + 3, pr.cy - 13 + (reduceMotion ? 0 : Math.round(Math.sin(t * 3 + pr.ph))), pr.mood);
         }
-        for (const v of lay?.visitors ?? []) S.reviewBadge(mainCtx, v.hx - 2, v.hy - 17, v.state);
+        for (const v of lay?.visitors ?? []) D.reviewBadge(mainCtx, v.hx - 2, v.hy - 17, v.state);
         for (const helper of st.helpers.values()) {
             if (helper.session.state !== 'waiting' || helper.path.length) continue;
-            S.bubble(mainCtx, helper.x - 4, helper.y - 25 + (reduceMotion ? 0 : Math.round(Math.sin(t * 5))), 'wait');
+            D.bubble(mainCtx, helper.x - 4, helper.y - 25 + (reduceMotion ? 0 : Math.round(Math.sin(t * 5))), 'wait');
         }
         const fall = FALL[season];
         if (fall.count && !reduceMotion) {

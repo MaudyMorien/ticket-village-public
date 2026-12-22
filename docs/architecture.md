@@ -141,6 +141,8 @@ flowchart TB
 | Projects | `ListProjects`                                                              | `GetVillage`, and the helpers (through `ProjectDirectory`) |
 | Work     | `ListMyStatusMoves`                                                         | `GetStandup`                                               |
 
+The page can draw the village in another world: a theme replaces drawing functions of `client/sprites.ts` by name, and the renderer, the legend and the ground draw through `D` in `client/theme.ts` ([ADR 0079](adr/0079-themes-draw-the-village-in-another-world.md)). The first is the space station in `client/space.ts`.
+
 The Time context makes the clock tower's timesheet ([ADR 0076](adr/0076-the-clock-tower-proposes-your-hours.md)): `GetTimesheet` reads your Tempo worklogs (`TempoTracker`, with `TEMPO_TOKEN`), the bursts of work in Claude Code's transcripts (`ClaudeTranscriptActivity`) and the pull requests you reviewed (`GhReviewSource`), and proposes per day the fixed posts of `timesheet.json` plus your helpers' issues by their time (`time/domain/timesheet.ts`). `BookDay` books a day you agreed with, behind `GET /api/timesheet` and `POST /api/timesheet/book`.
 | Work | `AskTester` | "<name> is testing" in a house in Testing |
 | Work | `MoveWorkItem` | "Move to …" in a house of yours ([ADR 0046](adr/0046-a-house-moves-on-by-hand-behind-its-gate.md)) |

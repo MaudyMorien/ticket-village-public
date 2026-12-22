@@ -54,6 +54,8 @@ The village follows the clock and the calendar: night until 07:00, a rosy sunris
 
 ![Your village at night in winter: snow on the roofs, lit windows, and the lamp posts burning where a helper works](docs/readme/night.png)
 
+The **Theme** button in the bar draws the same village in another world, with the same behaviour: the first is a **space station**, with modules on landing pads, robots for pull requests, astronauts for helpers and stars for the sea. `?theme=space` in the address shows it without keeping it.
+
 The bar has three sound switches: **Sound** (the bell, chimes and clicks), **Music** (a quiet tune) and **Nature**: birds by day, crickets in the evening and an owl at night while a helper works late, following the time of day and the season.
 
 The browser tab tells you too: the house in its icon gets an orange lamp when a helper waits for you (and the title shows how many), a gold one when the stand-up bell rings and a red one when new mail lies in a mailbox.
