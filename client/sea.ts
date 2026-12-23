@@ -14,7 +14,10 @@ import {
     type LampState,
     type Light,
     type PersonOptions,
+    portrait,
     R,
+    scientistHands,
+    scientistHead,
     type Species,
     STAGE_COLOR,
 } from './sprites.js';
@@ -1956,4 +1959,31 @@ export function librarianImage(): string {
     R(c, 0, 21, 20, 1, '#6a96a6');
     librarianUrl = canvas.toDataURL();
     return librarianUrl;
+}
+
+let scientistUrl: string | null = null;
+
+/** The scientist under the sea: a diving mask pushed up, a wetsuit with an orange stripe, a jar with a little glowing jellyfish. */
+export function scientistImage(): string {
+    if (scientistUrl) return scientistUrl;
+    scientistUrl = portrait(c => {
+        R(c, 3, 13, 14, 9, '#1f4a5a');
+        R(c, 15, 13, 2, 9, '#163a48');
+        R(c, 3, 14, 1.5, 8, '#f0a040');
+        R(c, 15.5, 14, 1.5, 8, '#c07a20');
+        R(c, 8, 13, 4, 1, '#163a48');
+        scientistHead(c, '#9ad8e8', '#f0a040');
+        // The jar with a jellyfish in it.
+        R(c, 6.5, 14, 7, 1, BRASS);
+        R(c, 7, 15, 6, 6, 'rgba(150,220,230,.55)');
+        R(c, 8.5, 16, 3, 2, '#e0a8ff');
+        R(c, 9, 15.5, 2, 0.5, '#e0a8ff');
+        for (const x of [8.75, 9.75, 10.75]) R(c, x, 18, 0.5, 2, '#b080e0');
+        R(c, 7.25, 15.5, 0.5, 4, 'rgba(255,255,255,.6)');
+        scientistHands(c);
+        R(c, 17, 5, 1.5, 1.5, 'rgba(200,240,255,.8)');
+        R(c, 17.5, 2.5, 1, 1, 'rgba(200,240,255,.7)');
+        R(c, 0, 21, 20, 1, '#6a96a6');
+    });
+    return scientistUrl;
 }

@@ -434,20 +434,25 @@ const labTestsBox = (tests: LabTest[]): string =>
         : '';
 
 export function labPanel(ready: boolean, worktree: boolean, tests: LabTest[] = [], questions = false): string {
+    const img = D.scientistImage();
     return `
         <div class="p-head"><span>Laboratory</span><span class="type t-tower">Testing</span></div>
         <div class="p-body">
-            <p>A helper tests an issue for you: it reads the issue, its comments and test cases, and tests it.${questions ? ' Without an issue, it looks into your question instead.' : ''}</p>
+            <div class="desk">
+                ${img ? `<img class="desk-img" src="${img}" width="80" height="88" alt="The scientist at the bench">` : ''}
+                <div class="desk-ask">
+                    <p class="speech">Give me an issue and I'll have a helper read it, its comments and test cases, and test it.${questions ? " No issue? Then ask me a question and I'll look into it." : ''}</p>
+                    ${
+                        ready
+                            ? `<input id="labIssue" class="text-field" type="text" placeholder="An issue link or key, like CAM-1234${questions ? ' (optional)' : ''}" aria-label="Issue">
+                    <textarea id="labNote" class="prompt" rows="3" maxlength="5000" placeholder="${questions ? 'With an issue: anything to pay attention to? Without: your question' : 'Anything to pay attention to? (optional)'}" aria-label="Note"></textarea>
+                    <div class="actions">${button('lab-start', questions ? 'Start' : 'Start testing', true)}</div>`
+                            : '<p class="muted">Add a <code>lab</code> task to tasks.json (or tasks.local.json) to test from here.</p>'
+                    }
+                </div>
+            </div>
             ${labTestsBox(tests)}
-            ${
-                ready
-                    ? `<p class="section-title">${questions ? 'What do you want to test or look into?' : 'What do you want to test?'}</p>
-            <input id="labIssue" class="text-field" type="text" placeholder="An issue link or key, like CAM-1234${questions ? ' (optional)' : ''}" aria-label="Issue">
-            <textarea id="labNote" class="prompt" rows="3" maxlength="5000" placeholder="${questions ? 'With an issue: anything to pay attention to? Without: your question' : 'Anything to pay attention to? (optional)'}" aria-label="Note"></textarea>
-            <div class="actions">${button('lab-start', questions ? 'Start' : 'Start testing', true)}</div>
-            <label class="check"><input type="checkbox" id="useWorktree"${worktree ? ' checked' : ''}> New helpers get their own worktree</label>`
-                    : '<p class="muted">Add a <code>lab</code> task to tasks.json (or tasks.local.json) to test from here.</p>'
-            }
+            ${ready ? `<label class="check"><input type="checkbox" id="useWorktree"${worktree ? ' checked' : ''}> New helpers get their own worktree</label>` : ''}
         </div>`;
 }
 
@@ -1415,9 +1420,9 @@ function topicBox(topics: LibraryTopics): string {
     const img = D.librarianImage();
     return `<div class="box librarian">
         <p class="section-title">The librarian</p>
-        <div class="librarian-desk">
-            ${img ? `<img class="librarian-img" src="${img}" width="80" height="88" alt="The librarian behind her desk">` : ''}
-            <div class="librarian-ask">
+        <div class="desk">
+            ${img ? `<img class="desk-img" src="${img}" width="80" height="88" alt="The librarian behind her desk">` : ''}
+            <div class="desk-ask">
                 <p class="speech">What would you like to know? I'll look it up on the shelves, read the issues and pull requests you name, and answer. Ask on as long as you like.</p>
                 <textarea id="topicQuestion" rows="3" aria-label="Your question for the librarian" placeholder="CAM-9856 should be solved after CAM-9017: how often and with which options should that command run?"></textarea>
                 <div class="actions">${button('topic-start', esc(topics.label), true)}</div>

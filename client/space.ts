@@ -14,7 +14,10 @@ import {
     type LampState,
     type Light,
     type PersonOptions,
+    portrait,
     R,
+    scientistHands,
+    scientistHead,
     type Species,
     STAGE_COLOR,
 } from './sprites.js';
@@ -1717,4 +1720,28 @@ export function twinkle(c: Ctx, stars: [number, number, number][], t: number): v
             R(c, x + 0.125, y - 1, 0.25, 2.5, `rgba(${col},${a})`);
         }
     }
+}
+
+let scientistUrl: string | null = null;
+
+/** The scientist as the station's researcher: goggles up, a white suit with an orange stripe, a glowing sample tube held up. */
+export function scientistImage(): string {
+    if (scientistUrl) return scientistUrl;
+    scientistUrl = portrait(c => {
+        R(c, 3, 13, 14, 9, HULL);
+        R(c, 15, 13, 2, 9, HULL_S);
+        R(c, 3, 15, 14, 1, '#e0783a');
+        R(c, 7, 13, 6, 1.5, HULL_D);
+        R(c, 13, 16.5, 2, 1.5, '#7fd6ff');
+        scientistHead(c, '#7fd6ff', '#3a4458');
+        // The sample tube, lit from inside.
+        R(c, 9, 14, 2, 7, '#3a4458');
+        R(c, 9.25, 15, 1.5, 5.5, '#7fd6ff');
+        R(c, 9.25, 15, 0.5, 5.5, '#e8f8ff');
+        R(c, 8.5, 13.5, 3, 1, '#9aa3b4');
+        R(c, 7.5, 15, 5, 5, 'rgba(127,214,255,.18)');
+        scientistHands(c);
+        R(c, 0, 21, 20, 1, '#5d6678');
+    });
+    return scientistUrl;
 }

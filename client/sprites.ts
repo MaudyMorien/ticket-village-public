@@ -1451,6 +1451,103 @@ export function crystalImage(look: Crystal): string {
     return url;
 }
 
+/**
+ * The scientist's head for the laboratory's portrait, the same in every theme: dark curly hair, a warm brown face
+ * with a smile, safety goggles pushed up on the forehead. On a canvas already scaled to the 20 by 22 grid.
+ */
+export function scientistHead(c: Ctx, goggles = '#9ad8e8', band = '#2a2233'): void {
+    const hair = '#2e2018',
+        skin = '#c68a5a',
+        shade = '#a8703f';
+    // Curls all round.
+    R(c, 5, 1, 10, 4, hair);
+    R(c, 4, 3, 2, 7, hair);
+    R(c, 14, 3, 2, 7, hair);
+    for (const [x, y] of [
+        [5, 0.5],
+        [8, 0],
+        [11, 0.5],
+        [4, 2],
+        [15, 2],
+    ] as const)
+        R(c, x, y, 2, 1.5, '#4a3428');
+    // The face.
+    R(c, 6, 5, 8, 7, skin);
+    R(c, 13, 5, 1, 7, shade);
+    R(c, 7, 8, 1.5, 1.5, '#2a1a12');
+    R(c, 11.5, 8, 1.5, 1.5, '#2a1a12');
+    R(c, 7.25, 8, 0.5, 0.5, '#ffffff');
+    R(c, 11.75, 8, 0.5, 0.5, '#ffffff');
+    R(c, 6.5, 10, 1, 1, '#d88a6a');
+    R(c, 12.5, 10, 1, 1, '#d88a6a');
+    R(c, 8.5, 10.5, 3, 0.5, '#7a3a2a');
+    R(c, 8, 10, 0.5, 0.5, '#7a3a2a');
+    R(c, 11.5, 10, 0.5, 0.5, '#7a3a2a');
+    // Goggles up on the forehead, on a band.
+    R(c, 4, 4.5, 12, 1, band);
+    R(c, 6, 3.5, 3.5, 2.5, band);
+    R(c, 10.5, 3.5, 3.5, 2.5, band);
+    R(c, 6.5, 4, 2.5, 1.5, goggles);
+    R(c, 11, 4, 2.5, 1.5, goggles);
+    R(c, 6.75, 4.1, 0.75, 0.5, 'rgba(255,255,255,.7)');
+    R(c, 11.25, 4.1, 0.75, 0.5, 'rgba(255,255,255,.7)');
+    R(c, 9, 12, 2, 1, shade);
+}
+
+/** The scientist's hands round something held up in front, at the bottom of the portrait. */
+export function scientistHands(c: Ctx): void {
+    R(c, 4, 18, 2, 2, '#c68a5a');
+    R(c, 14, 18, 2, 2, '#c68a5a');
+}
+
+/** A portrait drawn on a canvas of 80 by 88 at four times, as a data URL; empty without a canvas. */
+export function portrait(draw: (c: Ctx) => void): string {
+    if (typeof document === 'undefined') return '';
+    const canvas = document.createElement('canvas');
+    canvas.width = 80;
+    canvas.height = 88;
+    const c = canvas.getContext('2d');
+    if (!c) return '';
+    c.scale(4, 4);
+    draw(c);
+    return canvas.toDataURL();
+}
+
+let scientistUrl: string | null = null;
+
+/**
+ * The scientist at the bench, as a portrait for the laboratory's details: goggles up, a white lab coat with pens
+ * in the pocket over a teal shirt, a flask of something green that bubbles held up to look at.
+ */
+export function scientistImage(): string {
+    if (scientistUrl) return scientistUrl;
+    scientistUrl = portrait(c => {
+        R(c, 3, 13, 14, 9, '#f4f6f8');
+        R(c, 15, 13, 2, 9, '#c8ced6');
+        R(c, 8, 13, 4, 4, '#2f9a8c');
+        R(c, 7, 13, 1.5, 5, '#dde2e8');
+        R(c, 11.5, 13, 1.5, 5, '#dde2e8');
+        R(c, 13, 15, 2.5, 2.5, '#dde2e8');
+        R(c, 13.5, 14, 0.5, 1.5, '#3d86c6');
+        R(c, 14.5, 14, 0.5, 1.5, '#d23b2b');
+        scientistHead(c);
+        // The flask: a round bottom with a neck, green and bubbling.
+        R(c, 8, 14, 4, 3.5, '#7a9aa4');
+        R(c, 6.5, 16.5, 7, 5, '#7a9aa4');
+        R(c, 8.5, 14.5, 3, 3, '#d8f0f4');
+        R(c, 7, 17, 6, 4, '#d8f0f4');
+        R(c, 7.5, 18, 5, 2.5, '#5fd49a');
+        R(c, 8, 17.5, 4, 0.5, '#8fe8b8');
+        R(c, 9, 18.5, 0.75, 0.75, '#e8fff2');
+        R(c, 10.5, 16, 0.75, 0.75, '#e8fff2');
+        R(c, 9.5, 13.5, 0.75, 0.75, '#e8fff2');
+        R(c, 7.5, 17.5, 0.5, 2, 'rgba(255,255,255,.7)');
+        scientistHands(c);
+        R(c, 0, 21, 20, 1, '#6a7a88');
+    });
+    return scientistUrl;
+}
+
 let librarianUrl: string | null = null;
 
 /**

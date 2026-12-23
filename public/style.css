@@ -1189,22 +1189,23 @@ button.stat:active {
 .legend h3 {
     color: var(--label);
 }
-.librarian-desk {
+.desk {
     display: flex;
     gap: 12px;
     align-items: flex-start;
 }
-.librarian-img {
+.desk-img {
     flex: none;
     image-rendering: pixelated;
 }
-.librarian-ask {
+.desk-ask {
     flex: 1;
     display: flex;
     flex-direction: column;
     gap: 6px;
 }
-.librarian-ask textarea {
+.desk-ask textarea,
+.desk-ask input {
     width: 100%;
     box-sizing: border-box;
 }

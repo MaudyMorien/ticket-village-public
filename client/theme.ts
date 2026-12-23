@@ -105,6 +105,7 @@ export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites>; 
             partyPole: space.partyPole,
             decoration: space.decoration,
             librarianImage: space.librarianImage,
+            scientistImage: space.scientistImage,
         },
     },
     sea: {
@@ -169,6 +170,7 @@ export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites>; 
             decoration: sea.decoration,
             rainbow: sea.rainbow,
             librarianImage: sea.librarianImage,
+            scientistImage: sea.scientistImage,
         },
     },
 };
