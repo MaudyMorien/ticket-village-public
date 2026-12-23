@@ -1837,6 +1837,7 @@ button.stat:active {
 :root[data-world='space'] .modal,
 :root[data-world='space'] .legend-zoom,
 :root[data-world='space'] .dock {
+    --bg: #29244a;
     --paper: #1f1b3a;
     --paper-edge: #3c3470;
     --paper-ink: #ece8ff;
@@ -1908,6 +1909,7 @@ button.stat:active {
 :root[data-world='sea'] .modal,
 :root[data-world='sea'] .legend-zoom,
 :root[data-world='sea'] .dock {
+    --bg: #154258;
     --paper: #0f3346;
     --paper-edge: #1f5a6e;
     --paper-ink: #e0f4f8;
@@ -1979,6 +1981,7 @@ button.stat:active {
 :root[data-world='japan'] .modal,
 :root[data-world='japan'] .legend-zoom,
 :root[data-world='japan'] .dock {
+    --bg: #fffaf0;
     --paper: #f8f2e4;
     --paper-edge: #d8c8a8;
     --paper-ink: #2a2018;
