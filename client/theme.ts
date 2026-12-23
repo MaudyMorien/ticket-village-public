@@ -1,11 +1,13 @@
 // Themes (ADR 0079): the same village in another world. A theme only draws differently; what is where and
 // what it does stays the same. A theme replaces drawing functions of sprites.ts by name; what it does not
 // replace is drawn as in the village.
+import type { Season } from './clock.js';
+import * as japan from './japan.js';
 import * as sea from './sea.js';
 import * as space from './space.js';
 import * as village from './sprites.js';
 
-export type ThemeId = 'village' | 'space' | 'sea';
+export type ThemeId = 'village' | 'space' | 'sea' | 'japan';
 
 type Sprites = typeof village;
 type Ctx = CanvasRenderingContext2D;
@@ -18,10 +20,12 @@ export type TileKind = 'g' | 'v' | 'm' | 'p' | 's' | 'w' | 'd' | 'i' | 'k';
  * of the page around the map. The village has none of this; it draws its own ground, with the seasons.
  */
 export interface World {
+    /** Whether it follows the seasons (ADR 0081); without, it is drawn as in summer all year. */
+    seasons?: boolean;
     /** One tile of 16 by 16; `same` says whether a neighbour is the same kind. */
-    tile(c: Ctx, px: number, py: number, t: TileKind, same: (dx: number, dy: number) => boolean, rnd: () => number): void;
+    tile(c: Ctx, px: number, py: number, t: TileKind, same: (dx: number, dy: number) => boolean, rnd: () => number, season: Season): void;
     /** Where the village has hedges around your villages. */
-    wall(c: Ctx, x: number, y: number, w: number, h: number): void;
+    wall(c: Ctx, x: number, y: number, w: number, h: number, season: Season): void;
     /** A post of the low fences around the pens and other villages, and the colour of their rails. */
     post(c: Ctx, px: number, py: number): void;
     rail: string;
@@ -29,11 +33,11 @@ export interface World {
     trough(c: Ctx, x: number, y: number): void;
     bench(c: Ctx, bx: number, by: number): void;
     tub(c: Ctx, fx: number, fy: number): void;
-    terrace(c: Ctx, x0: number, x1: number, top: number, edge: number, foot: number, sx: number, sw: number): void;
+    terrace(c: Ctx, x0: number, x1: number, top: number, edge: number, foot: number, sx: number, sw: number, season: Season): void;
     /** Around the map, where there is no map. */
     fill: string;
-    /** The ground in the legend. */
-    legendGround: { village: string; meadow: string };
+    /** The ground in the legend, in this season. */
+    legendGround(season: Season): { village: string; meadow: string };
     /** What the lighthouse is called here. */
     lighthouseName: string;
     /** Over the whole view, under the night: the water of the underwater city, say. Drawn in screen pixels. */
@@ -57,7 +61,7 @@ export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites>; 
             tub: space.spaceTub,
             terrace: space.spaceTerrace,
             fill: '#0c0b24',
-            legendGround: { village: '#6b5a92', meadow: '#1f5a5e' },
+            legendGround: () => ({ village: '#6b5a92', meadow: '#1f5a5e' }),
             lighthouseName: 'Beacon',
             terminal: { background: '#0f0d24', foreground: '#ece8ff', cursor: '#5fe0d0', selectionBackground: '#3c3470' },
         },
@@ -121,7 +125,7 @@ export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites>; 
             tub: sea.seaTub,
             terrace: sea.seaTerrace,
             fill: '#0b2746',
-            legendGround: { village: '#94bab0', meadow: '#2a6a64' },
+            legendGround: () => ({ village: '#94bab0', meadow: '#2a6a64' }),
             overlay: sea.water,
             lighthouseName: 'Lighthouse',
             terminal: { background: '#0a1e30', foreground: '#e0f4f8', cursor: '#ffa860', selectionBackground: '#1f4a60' },
@@ -173,6 +177,72 @@ export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites>; 
             scientistImage: sea.scientistImage,
         },
     },
+    japan: {
+        name: 'Japanese village',
+        world: {
+            seasons: true,
+            tile: japan.japanTile,
+            wall: japan.japanWall,
+            post: japan.japanPost,
+            rail: '#a8a050',
+            bale: japan.japanBale,
+            trough: japan.japanTrough,
+            bench: japan.japanBench,
+            tub: japan.japanTub,
+            terrace: japan.japanTerrace,
+            fill: '#5f9a48',
+            legendGround: season =>
+                season === 'winter' ? { village: '#e6ecf2', meadow: '#e4ecf2' } : { village: '#d8d4c8', meadow: '#7ab858' },
+            lighthouseName: 'Lighthouse',
+            terminal: { background: '#1e1a16', foreground: '#f2ece0', cursor: '#d8452e', selectionBackground: '#4a3a2a' },
+        },
+        sprites: {
+            drawBuilding: japan.drawBuilding,
+            tree: japan.tree,
+            library: japan.library,
+            generator: japan.generator,
+            clockTower: japan.clockTower,
+            mayorHouse: japan.mayorHouse,
+            museum: japan.museum,
+            laboratory: japan.laboratory,
+            barn: japan.barn,
+            boat: japan.boat,
+            lighthouse: japan.lighthouse,
+            booth: japan.booth,
+            flat: japan.flat,
+            drawProjectBuilding: japan.drawProjectBuilding,
+            person: japan.person,
+            animal: japan.animal,
+            kennel: japan.kennel,
+            bigKennel: japan.bigKennel,
+            lamp: japan.lamp,
+            mayor: japan.mayor,
+            postman: japan.postman,
+            foreman: japan.foreman,
+            siteManager: japan.siteManager,
+            dozingTester: japan.dozingTester,
+            siteHut: japan.siteHut,
+            memorial: japan.memorial,
+            movingVan: japan.movingVan,
+            mailbox: japan.mailbox,
+            bird: japan.bird,
+            weeds: japan.weeds,
+            leafPile: japan.leafPile,
+            broom: japan.broom,
+            foodBowl: japan.foodBowl,
+            barnTally: japan.barnTally,
+            newspaper: japan.newspaper,
+            lead: japan.lead,
+            forSale: japan.forSale,
+            fallenSignpost: japan.fallenSignpost,
+            partyPole: japan.partyPole,
+            decoration: japan.decoration,
+            twinkle: japan.twinkle,
+            rainbow: japan.rainbow,
+            librarianImage: japan.librarianImage,
+            scientistImage: japan.scientistImage,
+        },
+    },
 };
 
 const KEY = 'ticket-village:theme';
@@ -199,7 +269,7 @@ if (typeof document !== 'undefined') document.documentElement.dataset.world = th
 /** The drawing functions of the theme, falling back to the village's. */
 export const D: Sprites = { ...village, ...THEMES[theme].sprites };
 
-/** The theme's own ground and page colours, or nothing in the village. Themes have no seasons. */
+/** The theme's own ground and page colours, or nothing in the village. */
 export const world: World | undefined = THEMES[theme].world;
 
 /** Keeps another theme and reloads the page to draw it. */

@@ -153,8 +153,8 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: () => Camera |
     const silctx = context2d(sil);
     // The season by the date; `?season=autumn` in the address shows another one.
     const asked = new URLSearchParams(location.search).get('season') as Season | null;
-    // Themes have no seasons (ADR 0079, 0080): no snow, blossom or leaves; they are drawn as in summer.
-    const fixed = world ? 'summer' : asked && SEASONS.includes(asked) ? asked : null;
+    // A theme without seasons (ADR 0079, 0080, 0081) has no snow, blossom or leaves; it is drawn as in summer.
+    const fixed = world && !world.seasons ? 'summer' : asked && SEASONS.includes(asked) ? asked : null;
     let season: Season = fixed ?? seasonOf(new Date());
     D.setSeason(season);
     let bg = M.buildBackground(season);

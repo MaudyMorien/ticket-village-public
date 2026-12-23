@@ -65,7 +65,7 @@ function legendItem(parent: HTMLElement, label: string, drawFn: (x: Ctx) => void
 
 /** The ground of the village in the current season; `meadow` is the lighter grass of the pens. */
 const grass = (x: Ctx, w: number, h: number, kind: 'village' | 'meadow' = 'village'): void => {
-    x.fillStyle = world ? world.legendGround[kind] : GROUND[D.currentSeason()][kind];
+    x.fillStyle = world ? world.legendGround(D.currentSeason())[kind] : GROUND[D.currentSeason()][kind];
     x.fillRect(0, 0, w, h);
 };
 

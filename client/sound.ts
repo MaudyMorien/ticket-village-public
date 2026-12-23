@@ -304,6 +304,57 @@ function scheduleSea(c: Ctx, night: boolean): void {
     }
 }
 
+// The Japanese village (ADR 0081): a koto plucked slowly in the old "in" scale with long pauses between the
+// phrases, a low string now and then, a bamboo flute that breathes a long note and bends it, and now and then a
+// wind chime. Softer and lower at night.
+const KOTO = [50, 51, 55, 57, 58, 62, 63, 67, 69, 70, 74];
+const JAPAN_STEP = 60 / 60 / 2; // eighth notes at 60 bpm
+let koto = 5;
+let phrase = 0;
+
+/** A koto string: a bright pluck that dies away, with a little twang above it. */
+function pluck(at: number, freq: number, volume: number): void {
+    tone(at, freq, 1.8, { type: 'triangle', volume, out: filter ?? undefined, attack: 0.004 });
+    tone(at, freq * 2, 0.5, { type: 'sine', volume: volume * 0.35, out: filter ?? undefined, attack: 0.004 });
+}
+
+function scheduleJapan(c: Ctx, night: boolean): void {
+    if (!filter || !musicBus) return;
+    filter.frequency.value = night ? 1100 : 2200;
+    echoFor(c, JAPAN_STEP * 2);
+    while (nextAt < c.currentTime + 0.3) {
+        const inBar = step % 16;
+        if (inBar === 0 && Math.floor(step / 16) % 2 === 0) pluck(nextAt, hz(38), night ? 0.12 : 0.16);
+        // A phrase of a few notes, then a rest: the silence is part of it.
+        if (phrase > 0) {
+            if (Math.random() < 0.7) {
+                const move = Math.random() < 0.75 ? (Math.random() < 0.55 ? -1 : 1) : Math.random() < 0.5 ? -2 : 2;
+                koto = Math.max(0, Math.min(KOTO.length - 1, koto + move));
+                pluck(nextAt, hz(KOTO[koto]!), night ? 0.06 : 0.09);
+            }
+            phrase--;
+        } else if (inBar % 4 === 0 && Math.random() < 0.3) phrase = 3 + Math.floor(Math.random() * 4);
+        if (step % 32 === 20 && Math.random() < 0.6) {
+            // The flute: a long breath that swells in and bends at the end.
+            const note = KOTO[5 + Math.floor(Math.random() * 5)]!;
+            tone(nextAt, hz(note), JAPAN_STEP * 7, {
+                type: 'sine',
+                volume: 0.05,
+                to: hz(note) * 0.97,
+                out: sparkle ?? undefined,
+                attack: 0.6,
+            });
+        }
+        if (Math.random() < 0.025) {
+            // A wind chime.
+            const f = 2000 + Math.random() * 800;
+            tone(nextAt, f, 1.2, { type: 'sine', volume: 0.02, out: sparkle ?? undefined, attack: 0.002 });
+        }
+        nextAt += JAPAN_STEP;
+        step++;
+    }
+}
+
 function scheduleMusic(): void {
     const c = ctx;
     if (!c || !musicBus || !filter) return;
@@ -311,6 +362,7 @@ function scheduleMusic(): void {
     const night = h < 8 || h >= 18;
     if (theme === 'space') return scheduleSpace(c, night);
     if (theme === 'sea') return scheduleSea(c, night);
+    if (theme === 'japan') return scheduleJapan(c, night);
     filter.frequency.value = night ? 900 : 1800;
     while (nextAt < c.currentTime + 0.3) {
         const chord = (night ? NIGHT : DAY)[Math.floor(step / 8) % 4] ?? DAY[0]!;

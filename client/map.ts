@@ -465,7 +465,7 @@ export function buildBackground(season: Season = 'summer'): Background {
                 t = g[y][x];
             if (world) {
                 if (t === 'w' && starRnd() < 0.5) stars.push([px + 1 + starRnd() * 14, py + 1 + starRnd() * 14, starRnd() * Math.PI * 2]);
-                world.tile(c, px, py, t, (dx, dy) => isT(x + dx, y + dy, t), rnd);
+                world.tile(c, px, py, t, (dx, dy) => isT(x + dx, y + dy, t), rnd, season);
                 continue;
             }
             if (t === 'p') {
@@ -608,7 +608,7 @@ export function buildBackground(season: Season = 'summer'): Background {
             edge = (hill.vy + 4) * T + 1,
             foot = (hill.vy + 5) * T,
             bottom = (hill.vy + hill.h - 1) * T;
-        if (world) world.terrace(c, x0, x1, top, edge, foot, (hill.vx + Math.floor(PLOT_W / 2)) * T - 1, T + 2);
+        if (world) world.terrace(c, x0, x1, top, edge, foot, (hill.vx + Math.floor(PLOT_W / 2)) * T - 1, T + 2, season);
         else {
             // The terrace catches more sun; the land below lies a little in its shadow.
             R(c, x0, top, x1 - x0, edge - top, 'rgba(255,255,210,.16)');
@@ -733,7 +733,7 @@ export function buildBackground(season: Season = 'summer'): Background {
     const leaves = TREES[season];
     // A hedge seen from above: a light top with a bumpy edge, a darker front, and the season on it.
     const hedge = (x: number, y: number, w: number, h: number): void => {
-        if (world) return world.wall(c, x, y, w, h);
+        if (world) return world.wall(c, x, y, w, h, season);
         const along = w >= h;
         const top = along ? h * 0.6 : h;
         R(c, x, y, w, h, leaves.rim);

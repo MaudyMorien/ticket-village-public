@@ -1974,3 +1974,74 @@ button.stat:active {
     background: #ffa860;
     color: #06182a;
 }
+
+/* ---------- Japanese village theme (ADR 0081): the windows are paper in a frame of black lacquer with gold ---------- */
+:root[data-world='japan'] .modal,
+:root[data-world='japan'] .legend-zoom,
+:root[data-world='japan'] .dock {
+    --paper: #f8f2e4;
+    --paper-edge: #d8c8a8;
+    --paper-ink: #2a2018;
+    --panel: #f8f2e4;
+    --ink: #2a2018;
+    --muted: #6a5a48;
+    --line: #d8c8a8;
+    --chip: #fffaf0;
+    --box: #fffaf0;
+    --frame: #120e10;
+    --label: #c8302a;
+    --accent: #c8302a;
+    --wood: #2a2226;
+    --wood-hi: #c8a040;
+    --grain:
+        repeating-radial-gradient(circle at 50% 120%, rgba(200, 160, 64, 0.16) 0 1px, transparent 1px 5px),
+        radial-gradient(circle at 8px 50%, #c8a040 0 2px, transparent 3px);
+    color-scheme: light;
+}
+:root[data-world='japan'] .modal::backdrop,
+:root[data-world='japan'] .legend-zoom::backdrop {
+    background: rgba(24, 16, 14, 0.5);
+}
+:root[data-world='japan'] .modal .panel {
+    box-shadow:
+        0 0 0 3px var(--frame),
+        inset 0 0 0 2px var(--paper-edge),
+        0 0 0 5px #c8a040,
+        0 18px 60px rgba(0, 0, 0, 0.45);
+}
+:root[data-world='japan'] .modal-close {
+    background: #c8302a;
+}
+:root[data-world='japan'] .modal-close:hover {
+    background: #e04a3a;
+}
+:root[data-world='japan'] .legend-zoom {
+    border: 4px solid var(--wood);
+    border-radius: 4px;
+    box-shadow:
+        0 0 0 3px var(--frame),
+        inset 0 0 0 2px var(--paper-edge),
+        0 0 0 5px #c8a040;
+}
+:root[data-world='japan'] .legend-zoom-group {
+    color: var(--label);
+}
+
+/* The terminals: dark ink on a lacquer console, the open tab in vermilion. */
+:root[data-world='japan'] .dock {
+    background: #1e1a16;
+    box-shadow:
+        0 0 0 2px var(--frame),
+        0 0 0 4px #c8a040;
+}
+:root[data-world='japan'] .dock-head {
+    background: var(--grain), var(--wood);
+    padding-left: 18px;
+}
+:root[data-world='japan'] .tab {
+    color: #f2ece0;
+}
+:root[data-world='japan'] .tab.on {
+    background: #c8302a;
+    color: #fff8f0;
+}

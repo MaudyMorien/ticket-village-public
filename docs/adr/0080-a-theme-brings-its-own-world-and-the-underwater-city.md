@@ -1,6 +1,6 @@
 # 0080. A theme brings its own world, and the underwater city
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0081](0081-a-theme-can-follow-the-seasons-and-the-japanese-village.md)
 - **Date:** 2026-12-22
 
 ## Context

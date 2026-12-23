@@ -54,7 +54,7 @@ The village follows the clock and the calendar: night until 07:00, a rosy sunris
 
 ![Your village at night in winter: snow on the roofs, lit windows, and the lamp posts burning where a helper works](docs/readme/night.png)
 
-The **Theme** drop-down in the bar draws the same village in another world, with the same behaviour: a **space station**, with modules on landing pads, robots for pull requests, astronauts for helpers and stars for the sea, or an **underwater city**, with stone houses under shell roofs, sea creatures for pull requests and divers for helpers. `?theme=space` or `?theme=sea` in the address shows one without keeping it.
+The **Theme** drop-down in the bar draws the same village in another world, with the same behaviour: a **space station**, with modules on landing pads, robots for pull requests, astronauts for helpers and stars for the sea, an **underwater city**, with stone houses under shell roofs, sea creatures for pull requests and divers for helpers, or a **Japanese village** that follows the seasons, with tiled roofs, cherry blossom and snow, animals of Japan for pull requests and helpers in kimonos. `?theme=space`, `?theme=sea` or `?theme=japan` in the address shows one without keeping it.
 
 The bar has three sound switches: **Sound** (the bell, chimes and clicks), **Music** (a quiet tune) and **Nature**: birds by day, crickets in the evening and an owl at night while a helper works late, following the time of day and the season.
 
