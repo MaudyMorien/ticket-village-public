@@ -2195,3 +2195,76 @@ button.stat:active {
     background: #e0406a;
     color: #fff8f4;
 }
+
+/* Elderglen (ADR 0084): windows of old parchment in a frame of oak, edged with moss and a thread of gold. */
+:root[data-world='fantasy'] .modal,
+:root[data-world='fantasy'] .legend-zoom,
+:root[data-world='fantasy'] .dock {
+    --bg: #f6eedc;
+    --paper: #f2e6cc;
+    --paper-edge: #c8b088;
+    --paper-ink: #3a2c1c;
+    --panel: #f2e6cc;
+    --ink: #3a2c1c;
+    --muted: #7a6a50;
+    --line: #c8b088;
+    --chip: #f6eedc;
+    --box: #f6eedc;
+    --frame: #2a1e12;
+    --label: #4a7a34;
+    --accent: #4a7a34;
+    --wood: #6a4a2c;
+    --wood-hi: #d8b060;
+    --grain:
+        repeating-linear-gradient(90deg, rgba(42, 30, 18, 0.18) 0 2px, transparent 2px 9px),
+        linear-gradient(rgba(216, 176, 96, 0.12), transparent);
+    color-scheme: light;
+}
+:root[data-world='fantasy'] .modal::backdrop,
+:root[data-world='fantasy'] .legend-zoom::backdrop {
+    background: rgba(30, 26, 20, 0.5);
+}
+:root[data-world='fantasy'] .modal .panel {
+    box-shadow:
+        0 0 0 3px var(--frame),
+        inset 0 0 0 2px var(--paper-edge),
+        0 0 0 5px #5f9e48,
+        0 0 0 6px #d8b060,
+        0 18px 60px rgba(30, 26, 20, 0.45);
+}
+:root[data-world='fantasy'] .modal-close {
+    background: #4a7a34;
+}
+:root[data-world='fantasy'] .modal-close:hover {
+    background: #5f9e48;
+}
+:root[data-world='fantasy'] .legend-zoom {
+    border: 4px solid var(--wood);
+    border-radius: 4px;
+    box-shadow:
+        0 0 0 3px var(--frame),
+        inset 0 0 0 2px var(--paper-edge),
+        0 0 0 5px #5f9e48;
+}
+:root[data-world='fantasy'] .legend-zoom-group {
+    color: var(--label);
+}
+
+/* The terminals: a dark hearth-stone console under an oak beam, the open tab in moss green. */
+:root[data-world='fantasy'] .dock {
+    background: #1e1a14;
+    box-shadow:
+        0 0 0 2px var(--frame),
+        0 0 0 4px #5f9e48;
+}
+:root[data-world='fantasy'] .dock-head {
+    background: var(--grain), var(--wood);
+    padding-left: 18px;
+}
+:root[data-world='fantasy'] .tab {
+    color: #f0e8d4;
+}
+:root[data-world='fantasy'] .tab.on {
+    background: #4a7a34;
+    color: #f6eedc;
+}

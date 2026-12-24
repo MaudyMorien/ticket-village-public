@@ -4,12 +4,13 @@
 import type { Season } from './clock.js';
 import * as candy from './candy.js';
 import * as cyber from './cyber.js';
+import * as fantasy from './fantasy.js';
 import * as japan from './japan.js';
 import * as sea from './sea.js';
 import * as space from './space.js';
 import * as village from './sprites.js';
 
-export type ThemeId = 'village' | 'space' | 'sea' | 'japan' | 'cyber' | 'candy';
+export type ThemeId = 'village' | 'space' | 'sea' | 'japan' | 'cyber' | 'candy' | 'fantasy';
 
 type Sprites = typeof village;
 type Ctx = CanvasRenderingContext2D;
@@ -312,6 +313,78 @@ export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites>; 
             rainbow: candy.rainbow,
             librarianImage: candy.librarianImage,
             scientistImage: candy.scientistImage,
+        },
+    },
+    fantasy: {
+        name: 'Elderglen',
+        world: {
+            seasons: true,
+            tile: fantasy.fantasyTile,
+            wall: fantasy.fantasyWall,
+            post: fantasy.fantasyPost,
+            rail: '#7a6a58',
+            bale: fantasy.fantasyBale,
+            trough: fantasy.fantasyTrough,
+            bench: fantasy.fantasyBench,
+            tub: fantasy.fantasyTub,
+            terrace: fantasy.fantasyTerrace,
+            fill: '#5f9e48',
+            legendGround: season =>
+                season === 'winter'
+                    ? { village: '#e8eef4', meadow: '#e8eef4' }
+                    : {
+                          village: season === 'autumn' ? '#9a9a48' : '#5f9e48',
+                          meadow: season === 'spring' ? '#78b85a' : season === 'autumn' ? '#9a9a48' : '#5f9e48',
+                      },
+            overlay: fantasy.motes,
+            lighthouseName: 'Lighthouse',
+            terminal: { background: '#1e1a14', foreground: '#f0e8d4', cursor: '#8ad8ff', selectionBackground: '#3a3424' },
+        },
+        sprites: {
+            drawBuilding: fantasy.drawBuilding,
+            tree: fantasy.tree,
+            library: fantasy.library,
+            generator: fantasy.generator,
+            clockTower: fantasy.clockTower,
+            mayorHouse: fantasy.mayorHouse,
+            museum: fantasy.museum,
+            laboratory: fantasy.laboratory,
+            barn: fantasy.barn,
+            boat: fantasy.boat,
+            lighthouse: fantasy.lighthouse,
+            booth: fantasy.booth,
+            flat: fantasy.flat,
+            drawProjectBuilding: fantasy.drawProjectBuilding,
+            person: fantasy.person,
+            animal: fantasy.animal,
+            kennel: fantasy.kennel,
+            bigKennel: fantasy.bigKennel,
+            lamp: fantasy.lamp,
+            mayor: fantasy.mayor,
+            postman: fantasy.postman,
+            foreman: fantasy.foreman,
+            siteManager: fantasy.siteManager,
+            dozingTester: fantasy.dozingTester,
+            siteHut: fantasy.siteHut,
+            memorial: fantasy.memorial,
+            movingVan: fantasy.movingVan,
+            mailbox: fantasy.mailbox,
+            bird: fantasy.bird,
+            weeds: fantasy.weeds,
+            leafPile: fantasy.leafPile,
+            broom: fantasy.broom,
+            foodBowl: fantasy.foodBowl,
+            barnTally: fantasy.barnTally,
+            newspaper: fantasy.newspaper,
+            lead: fantasy.lead,
+            forSale: fantasy.forSale,
+            fallenSignpost: fantasy.fallenSignpost,
+            partyPole: fantasy.partyPole,
+            decoration: fantasy.decoration,
+            twinkle: fantasy.twinkle,
+            rainbow: fantasy.rainbow,
+            librarianImage: fantasy.librarianImage,
+            scientistImage: fantasy.scientistImage,
         },
     },
     cyber: {

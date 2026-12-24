@@ -430,6 +430,58 @@ function scheduleCandy(c: Ctx, night: boolean): void {
     }
 }
 
+// Elderglen (ADR 0084): a folk air in D dorian. A harp rolls up and down each chord in six-eight, a low drone hums
+// under it like a hurdy-gurdy, and a wooden flute plays a slow tune that steps through the mode and rests between
+// phrases. Now and then a bell rings from the far tower. Slower and softer at night, like a song by the fire.
+const FANTASY = [
+    [38, 50, 57, 62, 65],
+    [36, 48, 55, 60, 64],
+    [41, 53, 57, 60, 65],
+    [43, 55, 59, 62, 67],
+];
+const FANTASY_STEP = 60 / 100 / 2; // eighth notes at 100 bpm, six to a bar
+const HARP = [1, 2, 3, 4, 3, 2];
+const DORIAN = [62, 64, 65, 67, 69, 71, 72, 74, 76];
+let flute = 74;
+
+function scheduleFantasy(c: Ctx, night: boolean): void {
+    if (!filter || !musicBus) return;
+    filter.frequency.value = night ? 1100 : 2000;
+    echoFor(c, FANTASY_STEP * 3);
+    const step6 = night ? FANTASY_STEP * 1.3 : FANTASY_STEP;
+    while (nextAt < c.currentTime + 0.3) {
+        const chord = FANTASY[Math.floor(step / 12) % 4] ?? FANTASY[0]!;
+        const inBar = step % 6;
+        if (step % 12 === 0) {
+            // The drone: the root and its fifth, held for two bars.
+            tone(nextAt, hz(chord[0]!), step6 * 12, { type: 'sawtooth', volume: 0.018, out: filter, attack: 0.4 });
+            tone(nextAt, hz(chord[0]! + 7), step6 * 12, { type: 'triangle', volume: 0.03, out: filter, attack: 0.4 });
+        }
+        // The harp: a plucked roll through the chord.
+        tone(nextAt, hz(chord[HARP[inBar]!]!), step6 * 2.5, { type: 'triangle', volume: night ? 0.05 : 0.07, out: filter, attack: 0.004 });
+        if ((inBar === 0 || inBar === 3) && step % 24 < 18 && Math.random() < 0.8) {
+            // The flute: on the downbeat it lands on a note of the chord, halfway the bar it may step through
+            // the mode. Played dry, so no echo doubles it.
+            if (inBar === 0) {
+                const tones = chord.slice(1).map(n => n + 12);
+                flute = tones.reduce((best, n) => (Math.abs(n - flute) < Math.abs(best - flute) ? n : best), tones[0]!);
+            } else {
+                const i = DORIAN.indexOf(flute - 12);
+                const move = Math.random() < 0.5 ? -1 : 1;
+                flute = i < 0 ? flute : DORIAN[Math.max(0, Math.min(DORIAN.length - 1, i + move))]! + 12;
+            }
+            tone(nextAt, hz(flute), step6 * 2.6, { type: 'sine', volume: night ? 0.035 : 0.05, out: filter, attack: 0.08 });
+        }
+        if (step % 96 === 90 && Math.random() < 0.6) {
+            // A bell from the far tower.
+            tone(nextAt, hz(chord[0]! + 36), 2.5, { type: 'sine', volume: 0.025, out: sparkle ?? undefined, attack: 0.002 });
+            tone(nextAt, hz(chord[0]! + 36) * 2.76, 1.2, { type: 'sine', volume: 0.008, out: sparkle ?? undefined, attack: 0.002 });
+        }
+        nextAt += step6;
+        step++;
+    }
+}
+
 function scheduleMusic(): void {
     const c = ctx;
     if (!c || !musicBus || !filter) return;
@@ -440,6 +492,7 @@ function scheduleMusic(): void {
     if (theme === 'japan') return scheduleJapan(c, night);
     if (theme === 'cyber') return scheduleCyber(c, night);
     if (theme === 'candy') return scheduleCandy(c, night);
+    if (theme === 'fantasy') return scheduleFantasy(c, night);
     filter.frequency.value = night ? 900 : 1800;
     while (nextAt < c.currentTime + 0.3) {
         const chord = (night ? NIGHT : DAY)[Math.floor(step / 8) % 4] ?? DAY[0]!;
