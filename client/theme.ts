@@ -2,12 +2,13 @@
 // what it does stays the same. A theme replaces drawing functions of sprites.ts by name; what it does not
 // replace is drawn as in the village.
 import type { Season } from './clock.js';
+import * as cyber from './cyber.js';
 import * as japan from './japan.js';
 import * as sea from './sea.js';
 import * as space from './space.js';
 import * as village from './sprites.js';
 
-export type ThemeId = 'village' | 'space' | 'sea' | 'japan';
+export type ThemeId = 'village' | 'space' | 'sea' | 'japan' | 'cyber';
 
 type Sprites = typeof village;
 type Ctx = CanvasRenderingContext2D;
@@ -241,6 +242,71 @@ export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites>; 
             rainbow: japan.rainbow,
             librarianImage: japan.librarianImage,
             scientistImage: japan.scientistImage,
+        },
+    },
+    cyber: {
+        name: 'Cybercity',
+        world: {
+            tile: cyber.cyberTile,
+            wall: cyber.cyberWall,
+            post: cyber.cyberPost,
+            rail: '#3ae0f0',
+            bale: cyber.cyberBale,
+            trough: cyber.cyberTrough,
+            bench: cyber.cyberBench,
+            tub: cyber.cyberTub,
+            terrace: cyber.cyberTerrace,
+            fill: '#0d0b18',
+            legendGround: () => ({ village: '#2a2738', meadow: '#16231e' }),
+            overlay: cyber.rain,
+            lighthouseName: 'Beacon',
+            terminal: { background: '#0a0814', foreground: '#e8f6ff', cursor: '#ff3ea5', selectionBackground: '#3a1a4a' },
+        },
+        sprites: {
+            drawBuilding: cyber.drawBuilding,
+            tree: cyber.tree,
+            library: cyber.library,
+            generator: cyber.generator,
+            clockTower: cyber.clockTower,
+            mayorHouse: cyber.mayorHouse,
+            museum: cyber.museum,
+            laboratory: cyber.laboratory,
+            barn: cyber.barn,
+            boat: cyber.boat,
+            lighthouse: cyber.lighthouse,
+            booth: cyber.booth,
+            flat: cyber.flat,
+            drawProjectBuilding: cyber.drawProjectBuilding,
+            person: cyber.person,
+            animal: cyber.animal,
+            kennel: cyber.kennel,
+            bigKennel: cyber.bigKennel,
+            lamp: cyber.lamp,
+            mayor: cyber.mayor,
+            postman: cyber.postman,
+            foreman: cyber.foreman,
+            siteManager: cyber.siteManager,
+            dozingTester: cyber.dozingTester,
+            siteHut: cyber.siteHut,
+            memorial: cyber.memorial,
+            movingVan: cyber.movingVan,
+            mailbox: cyber.mailbox,
+            bird: cyber.bird,
+            weeds: cyber.weeds,
+            leafPile: cyber.leafPile,
+            broom: cyber.broom,
+            foodBowl: cyber.foodBowl,
+            barnTally: cyber.barnTally,
+            newspaper: cyber.newspaper,
+            lead: cyber.lead,
+            forSale: cyber.forSale,
+            fallenSignpost: cyber.fallenSignpost,
+            partyPole: cyber.partyPole,
+            decoration: cyber.decoration,
+            twinkle: cyber.twinkle,
+            rainbow: cyber.rainbow,
+            librarianImage: cyber.librarianImage,
+            scientistImage: cyber.scientistImage,
         },
     },
 };

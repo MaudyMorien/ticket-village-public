@@ -355,6 +355,39 @@ function scheduleJapan(c: Ctx, night: boolean): void {
     }
 }
 
+// The cybercity (ADR 0082): synthwave in the rain. A pulsing bass in eighths, an arpeggio that runs up and down
+// the chord through an echo, a soft kick and a closed hi-hat, and a wide pad under it. Slower and darker at night.
+const CYBER = [
+    [45, 57, 60, 64, 69],
+    [41, 57, 60, 65, 69],
+    [43, 55, 59, 62, 67],
+    [40, 55, 59, 64, 67],
+];
+const CYBER_STEP = 60 / 96 / 2; // eighth notes at 96 bpm
+const ARP = [1, 2, 3, 4, 3, 2, 1, 2];
+
+function scheduleCyber(c: Ctx, night: boolean): void {
+    if (!filter || !musicBus) return;
+    // The filter opens and closes slowly, the sweep of a synth.
+    filter.frequency.value = (night ? 700 : 1300) + Math.sin(c.currentTime * 0.25) * 400;
+    echoFor(c, CYBER_STEP * 3);
+    while (nextAt < c.currentTime + 0.3) {
+        const chord = CYBER[Math.floor(step / 16) % 4] ?? CYBER[0]!;
+        const inChord = step % 16;
+        if (inChord === 0) for (const note of chord.slice(1, 4)) pad(nextAt, hz(note - 12), CYBER_STEP * 16);
+        tone(nextAt, hz(chord[0]! - 12), CYBER_STEP * 0.9, { type: 'sawtooth', volume: 0.05, out: filter, attack: 0.01 });
+        if (step % 2 === 0 || !night) {
+            const note = chord[ARP[step % 8]!]! + 12;
+            tone(nextAt, hz(note), CYBER_STEP * 0.8, { type: 'square', volume: 0.018, out: sparkle ?? undefined, attack: 0.005 });
+        }
+        if (inChord % 4 === 0) tone(nextAt, 120, 0.18, { type: 'sine', volume: 0.3, to: 45, out: musicBus, attack: 0.002 });
+        if (inChord % 2 === 1 && !night)
+            tone(nextAt, 7000 + Math.random() * 2000, 0.03, { type: 'square', volume: 0.006, out: musicBus, attack: 0.001 });
+        nextAt += CYBER_STEP;
+        step++;
+    }
+}
+
 function scheduleMusic(): void {
     const c = ctx;
     if (!c || !musicBus || !filter) return;
@@ -363,6 +396,7 @@ function scheduleMusic(): void {
     if (theme === 'space') return scheduleSpace(c, night);
     if (theme === 'sea') return scheduleSea(c, night);
     if (theme === 'japan') return scheduleJapan(c, night);
+    if (theme === 'cyber') return scheduleCyber(c, night);
     filter.frequency.value = night ? 900 : 1800;
     while (nextAt < c.currentTime + 0.3) {
         const chord = (night ? NIGHT : DAY)[Math.floor(step / 8) % 4] ?? DAY[0]!;
