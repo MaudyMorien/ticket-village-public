@@ -2,13 +2,14 @@
 // what it does stays the same. A theme replaces drawing functions of sprites.ts by name; what it does not
 // replace is drawn as in the village.
 import type { Season } from './clock.js';
+import * as candy from './candy.js';
 import * as cyber from './cyber.js';
 import * as japan from './japan.js';
 import * as sea from './sea.js';
 import * as space from './space.js';
 import * as village from './sprites.js';
 
-export type ThemeId = 'village' | 'space' | 'sea' | 'japan' | 'cyber';
+export type ThemeId = 'village' | 'space' | 'sea' | 'japan' | 'cyber' | 'candy';
 
 type Sprites = typeof village;
 type Ctx = CanvasRenderingContext2D;
@@ -242,6 +243,75 @@ export const THEMES: Record<ThemeId, { name: string; sprites: Partial<Sprites>; 
             rainbow: japan.rainbow,
             librarianImage: japan.librarianImage,
             scientistImage: japan.scientistImage,
+        },
+    },
+    candy: {
+        name: 'Sugar Town',
+        world: {
+            seasons: true,
+            tile: candy.candyTile,
+            wall: candy.candyWall,
+            post: candy.candyPost,
+            rail: '#d0303a',
+            bale: candy.candyBale,
+            trough: candy.candyTrough,
+            bench: candy.candyBench,
+            tub: candy.candyTub,
+            terrace: candy.candyTerrace,
+            fill: '#a8e8c8',
+            legendGround: season =>
+                season === 'winter'
+                    ? { village: '#ecdcc4', meadow: '#eef2f8' }
+                    : { village: '#e8c48a', meadow: season === 'spring' ? '#f8c8d8' : season === 'autumn' ? '#e8b070' : '#a8e8c8' },
+            overlay: candy.sprinkles,
+            lighthouseName: 'Lighthouse',
+            terminal: { background: '#2a1e24', foreground: '#fff4f8', cursor: '#ff6a9a', selectionBackground: '#5a3a4a' },
+        },
+        sprites: {
+            drawBuilding: candy.drawBuilding,
+            tree: candy.tree,
+            library: candy.library,
+            generator: candy.generator,
+            clockTower: candy.clockTower,
+            mayorHouse: candy.mayorHouse,
+            museum: candy.museum,
+            laboratory: candy.laboratory,
+            barn: candy.barn,
+            boat: candy.boat,
+            lighthouse: candy.lighthouse,
+            booth: candy.booth,
+            flat: candy.flat,
+            drawProjectBuilding: candy.drawProjectBuilding,
+            person: candy.person,
+            animal: candy.animal,
+            kennel: candy.kennel,
+            bigKennel: candy.bigKennel,
+            lamp: candy.lamp,
+            mayor: candy.mayor,
+            postman: candy.postman,
+            foreman: candy.foreman,
+            siteManager: candy.siteManager,
+            dozingTester: candy.dozingTester,
+            siteHut: candy.siteHut,
+            memorial: candy.memorial,
+            movingVan: candy.movingVan,
+            mailbox: candy.mailbox,
+            bird: candy.bird,
+            weeds: candy.weeds,
+            leafPile: candy.leafPile,
+            broom: candy.broom,
+            foodBowl: candy.foodBowl,
+            barnTally: candy.barnTally,
+            newspaper: candy.newspaper,
+            lead: candy.lead,
+            forSale: candy.forSale,
+            fallenSignpost: candy.fallenSignpost,
+            partyPole: candy.partyPole,
+            decoration: candy.decoration,
+            twinkle: candy.twinkle,
+            rainbow: candy.rainbow,
+            librarianImage: candy.librarianImage,
+            scientistImage: candy.scientistImage,
         },
     },
     cyber: {

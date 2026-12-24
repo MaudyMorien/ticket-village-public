@@ -388,6 +388,48 @@ function scheduleCyber(c: Ctx, night: boolean): void {
     }
 }
 
+// Sugar Town (ADR 0083): a music box waltz. A tinkling tune in a major key that turns round the chord, an
+// oom-pah-pah of soft chords under it in three, and now and then a little run up the scale like a sprinkle of
+// sugar. Slower and softer at night, like a box winding down.
+const CANDY = [
+    [48, 64, 67, 72],
+    [45, 64, 69, 72],
+    [41, 65, 69, 72],
+    [43, 62, 67, 71],
+];
+const CANDY_STEP = 60 / 132 / 2; // eighth notes at 132 bpm, six to a bar of three
+const TUNE = [3, 2, 1, 2, 3, 3, 2, 1, 0, 1, 2, 1];
+
+/** A music box tine: a bright, short ping with a soft ring above it. */
+function tine(at: number, freq: number, volume: number): void {
+    tone(at, freq, 0.9, { type: 'sine', volume, out: sparkle ?? undefined, attack: 0.003 });
+    tone(at, freq * 3, 0.25, { type: 'sine', volume: volume * 0.25, out: sparkle ?? undefined, attack: 0.003 });
+}
+
+function scheduleCandy(c: Ctx, night: boolean): void {
+    if (!filter || !musicBus) return;
+    filter.frequency.value = night ? 1400 : 2600;
+    echoFor(c, CANDY_STEP * 2);
+    const step6 = night ? CANDY_STEP * 1.25 : CANDY_STEP;
+    while (nextAt < c.currentTime + 0.3) {
+        const chord = CANDY[Math.floor(step / 12) % 4] ?? CANDY[0]!;
+        const inBar = step % 6;
+        if (inBar === 0) tone(nextAt, hz(chord[0]!), step6 * 5, { type: 'triangle', volume: 0.12, out: filter, attack: 0.01 });
+        if (inBar === 2 || inBar === 4)
+            for (const note of chord.slice(1))
+                tone(nextAt, hz(note - 12), step6 * 1.5, { type: 'triangle', volume: 0.025, out: filter, attack: 0.01 });
+        if (step % 2 === 0 || Math.random() < 0.25) {
+            const note = chord[TUNE[step % 12]!]! + 12;
+            tine(nextAt, hz(note), night ? 0.035 : 0.05);
+        }
+        if (step % 48 === 46 && Math.random() < 0.7)
+            // A sprinkle: a quick run up the chord.
+            chord.slice(1).forEach((note, i) => tine(nextAt + i * 0.06, hz(note + 24), 0.02));
+        nextAt += step6;
+        step++;
+    }
+}
+
 function scheduleMusic(): void {
     const c = ctx;
     if (!c || !musicBus || !filter) return;
@@ -397,6 +439,7 @@ function scheduleMusic(): void {
     if (theme === 'sea') return scheduleSea(c, night);
     if (theme === 'japan') return scheduleJapan(c, night);
     if (theme === 'cyber') return scheduleCyber(c, night);
+    if (theme === 'candy') return scheduleCandy(c, night);
     filter.frequency.value = night ? 900 : 1800;
     while (nextAt < c.currentTime + 0.3) {
         const chord = (night ? NIGHT : DAY)[Math.floor(step / 8) % 4] ?? DAY[0]!;
